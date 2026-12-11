@@ -1,4 +1,5 @@
 # Local services for development. Redis joins at step 6 (Celery worker).
+# Ports are published on 127.0.0.1 only: nothing is reachable from the local network.
 #   docker compose up -d --wait   start PostgreSQL
 #   docker compose down           stop (data kept in the pgdata volume)
 services:
@@ -9,7 +10,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edt}
       POSTGRES_DB: ${POSTGRES_DB:-edt_optim}
     ports:
-      - "${POSTGRES_PORT:-5434}:5432"
+      # Local machine only: the database is not exposed to the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
       # Creates the test database on first start.
