@@ -20,7 +20,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["solver*"]
+include = ["solver*", "bench*"]
 
 [tool.setuptools.package-data]
 solver = ["py.typed"]

@@ -1,0 +1,731 @@
+{
+  "grid": {
+    "days": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT"
+    ],
+    "periods": [
+      {
+        "start": "08:30:00",
+        "end": "10:00:00",
+        "starts_block": true
+      },
+      {
+        "start": "10:15:00",
+        "end": "11:45:00",
+        "starts_block": false
+      },
+      {
+        "start": "13:00:00",
+        "end": "14:30:00",
+        "starts_block": true
+      },
+      {
+        "start": "14:45:00",
+        "end": "16:15:00",
+        "starts_block": false
+      }
+    ]
+  },
+  "teachers": [
+    {
+      "id": "T01",
+      "name": "Enseignant 01",
+      "unavailable": [],
+      "avoid": [
+        {
+          "day": "WED",
+          "period": 3
+        },
+        {
+          "day": "THU",
+          "period": 2
+        },
+        {
+          "day": "MON",
+          "period": 0
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "name": "Enseignant 02",
+      "unavailable": [],
+      "avoid": [
+        {
+          "day": "WED",
+          "period": 3
+        },
+        {
+          "day": "THU",
+          "period": 1
+        },
+        {
+          "day": "FRI",
+          "period": 3
+        },
+        {
+          "day": "MON",
+          "period": 0
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "name": "Enseignant 03",
+      "unavailable": [],
+      "avoid": [
+        {
+          "day": "MON",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "name": "Enseignant 04",
+      "unavailable": [
+        {
+          "day": "WED",
+          "period": 0
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "T05",
+      "name": "Enseignant 05",
+      "unavailable": [],
+      "avoid": [
+        {
+          "day": "WED",
+          "period": 0
+        },
+        {
+          "day": "THU",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "name": "Enseignant 06",
+      "unavailable": [],
+      "avoid": [
+        {
+          "day": "SAT",
+          "period": 1
+        },
+        {
+          "day": "THU",
+          "period": 2
+        },
+        {
+          "day": "TUE",
+          "period": 2
+        },
+        {
+          "day": "SAT",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "id": "T07",
+      "name": "Enseignant 07",
+      "unavailable": [
+        {
+          "day": "SAT",
+          "period": 2
+        },
+        {
+          "day": "TUE",
+          "period": 2
+        },
+        {
+          "day": "MON",
+          "period": 1
+        },
+        {
+          "day": "WED",
+          "period": 2
+        },
+        {
+          "day": "WED",
+          "period": 3
+        },
+        {
+          "day": "TUE",
+          "period": 1
+        },
+        {
+          "day": "MON",
+          "period": 0
+        },
+        {
+          "day": "WED",
+          "period": 0
+        },
+        {
+          "day": "SAT",
+          "period": 1
+        },
+        {
+          "day": "MON",
+          "period": 3
+        },
+        {
+          "day": "TUE",
+          "period": 0
+        },
+        {
+          "day": "SAT",
+          "period": 0
+        },
+        {
+          "day": "TUE",
+          "period": 3
+        },
+        {
+          "day": "MON",
+          "period": 2
+        },
+        {
+          "day": "SAT",
+          "period": 3
+        },
+        {
+          "day": "WED",
+          "period": 1
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "T08",
+      "name": "Enseignant 08",
+      "unavailable": [
+        {
+          "day": "THU",
+          "period": 1
+        },
+        {
+          "day": "FRI",
+          "period": 1
+        },
+        {
+          "day": "TUE",
+          "period": 2
+        },
+        {
+          "day": "MON",
+          "period": 1
+        },
+        {
+          "day": "FRI",
+          "period": 0
+        },
+        {
+          "day": "TUE",
+          "period": 1
+        },
+        {
+          "day": "MON",
+          "period": 0
+        },
+        {
+          "day": "THU",
+          "period": 3
+        },
+        {
+          "day": "THU",
+          "period": 0
+        },
+        {
+          "day": "FRI",
+          "period": 3
+        },
+        {
+          "day": "MON",
+          "period": 3
+        },
+        {
+          "day": "TUE",
+          "period": 0
+        },
+        {
+          "day": "FRI",
+          "period": 2
+        },
+        {
+          "day": "TUE",
+          "period": 3
+        },
+        {
+          "day": "MON",
+          "period": 2
+        },
+        {
+          "day": "THU",
+          "period": 2
+        }
+      ],
+      "avoid": []
+    }
+  ],
+  "rooms": [
+    {
+      "id": "S101",
+      "name": "Salle 101",
+      "capacity": 24,
+      "kind": "standard",
+      "unavailable": [
+        {
+          "day": "WED",
+          "period": 3
+        },
+        {
+          "day": "FRI",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "id": "S102",
+      "name": "Salle 102",
+      "capacity": 30,
+      "kind": "standard",
+      "unavailable": []
+    },
+    {
+      "id": "S103",
+      "name": "Salle 103",
+      "capacity": 35,
+      "kind": "standard",
+      "unavailable": [
+        {
+          "day": "THU",
+          "period": 0
+        },
+        {
+          "day": "MON",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "id": "S104",
+      "name": "Salle 104",
+      "capacity": 32,
+      "kind": "standard",
+      "unavailable": []
+    },
+    {
+      "id": "S105",
+      "name": "Salle 105",
+      "capacity": 35,
+      "kind": "standard",
+      "unavailable": []
+    },
+    {
+      "id": "LAB1",
+      "name": "Labo informatique 1",
+      "capacity": 24,
+      "kind": "lab_info",
+      "unavailable": []
+    }
+  ],
+  "groups": [
+    {
+      "id": "INFO-01",
+      "name": "Informatique 1",
+      "size": 16,
+      "unavailable": []
+    },
+    {
+      "id": "INFO-02",
+      "name": "Informatique 2",
+      "size": 23,
+      "unavailable": []
+    },
+    {
+      "id": "GEST-01",
+      "name": "Gestion 1",
+      "size": 30,
+      "unavailable": []
+    },
+    {
+      "id": "GEST-02",
+      "name": "Gestion 2",
+      "size": 30,
+      "unavailable": []
+    }
+  ],
+  "subjects": [
+    {
+      "id": "MATH",
+      "name": "Mathématiques",
+      "room_kind": "standard"
+    },
+    {
+      "id": "FR",
+      "name": "Français",
+      "room_kind": "standard"
+    },
+    {
+      "id": "ANG",
+      "name": "Anglais",
+      "room_kind": "standard"
+    },
+    {
+      "id": "AR",
+      "name": "Arabe",
+      "room_kind": "standard"
+    },
+    {
+      "id": "COMM",
+      "name": "Communication",
+      "room_kind": "standard"
+    },
+    {
+      "id": "GEST",
+      "name": "Gestion",
+      "room_kind": "standard"
+    },
+    {
+      "id": "COMPTA",
+      "name": "Comptabilité",
+      "room_kind": "standard"
+    },
+    {
+      "id": "ECO",
+      "name": "Économie",
+      "room_kind": "standard"
+    },
+    {
+      "id": "DROIT",
+      "name": "Droit",
+      "room_kind": "standard"
+    },
+    {
+      "id": "MARK",
+      "name": "Marketing",
+      "room_kind": "standard"
+    },
+    {
+      "id": "ALGO",
+      "name": "Algorithmique",
+      "room_kind": "lab_info"
+    },
+    {
+      "id": "PROG",
+      "name": "Programmation",
+      "room_kind": "lab_info"
+    },
+    {
+      "id": "BDD",
+      "name": "Bases de données",
+      "room_kind": "lab_info"
+    },
+    {
+      "id": "RES",
+      "name": "Réseaux",
+      "room_kind": "lab_info"
+    },
+    {
+      "id": "WEB",
+      "name": "Développement web",
+      "room_kind": "lab_info"
+    },
+    {
+      "id": "BUR",
+      "name": "Bureautique",
+      "room_kind": "lab_info"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "INFO-01-MATH",
+      "group_id": "INFO-01",
+      "subject_id": "MATH",
+      "teacher_id": "T01",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "INFO-01-FR",
+      "group_id": "INFO-01",
+      "subject_id": "FR",
+      "teacher_id": "T03",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "INFO-01-ANG",
+      "group_id": "INFO-01",
+      "subject_id": "ANG",
+      "teacher_id": "T01",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "INFO-01-COMM",
+      "group_id": "INFO-01",
+      "subject_id": "COMM",
+      "teacher_id": "T05",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "INFO-01-ALGO",
+      "group_id": "INFO-01",
+      "subject_id": "ALGO",
+      "teacher_id": "T02",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-01-PROG",
+      "group_id": "INFO-01",
+      "subject_id": "PROG",
+      "teacher_id": "T02",
+      "sessions_per_week": 2,
+      "duration": 2
+    },
+    {
+      "id": "INFO-01-BDD",
+      "group_id": "INFO-01",
+      "subject_id": "BDD",
+      "teacher_id": "T04",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-01-RES",
+      "group_id": "INFO-01",
+      "subject_id": "RES",
+      "teacher_id": "T04",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-01-WEB",
+      "group_id": "INFO-01",
+      "subject_id": "WEB",
+      "teacher_id": "T03",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-02-MATH",
+      "group_id": "INFO-02",
+      "subject_id": "MATH",
+      "teacher_id": "T01",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "INFO-02-FR",
+      "group_id": "INFO-02",
+      "subject_id": "FR",
+      "teacher_id": "T03",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "INFO-02-ANG",
+      "group_id": "INFO-02",
+      "subject_id": "ANG",
+      "teacher_id": "T01",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "INFO-02-COMM",
+      "group_id": "INFO-02",
+      "subject_id": "COMM",
+      "teacher_id": "T05",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "INFO-02-ALGO",
+      "group_id": "INFO-02",
+      "subject_id": "ALGO",
+      "teacher_id": "T02",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-02-PROG",
+      "group_id": "INFO-02",
+      "subject_id": "PROG",
+      "teacher_id": "T06",
+      "sessions_per_week": 2,
+      "duration": 2
+    },
+    {
+      "id": "INFO-02-BDD",
+      "group_id": "INFO-02",
+      "subject_id": "BDD",
+      "teacher_id": "T04",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-02-RES",
+      "group_id": "INFO-02",
+      "subject_id": "RES",
+      "teacher_id": "T04",
+      "sessions_per_week": 1,
+      "duration": 2
+    },
+    {
+      "id": "INFO-02-AR",
+      "group_id": "INFO-02",
+      "subject_id": "AR",
+      "teacher_id": "T02",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-MATH",
+      "group_id": "GEST-01",
+      "subject_id": "MATH",
+      "teacher_id": "T01",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-FR",
+      "group_id": "GEST-01",
+      "subject_id": "FR",
+      "teacher_id": "T03",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-ANG",
+      "group_id": "GEST-01",
+      "subject_id": "ANG",
+      "teacher_id": "T01",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-AR",
+      "group_id": "GEST-01",
+      "subject_id": "AR",
+      "teacher_id": "T05",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-GEST",
+      "group_id": "GEST-01",
+      "subject_id": "GEST",
+      "teacher_id": "T03",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-COMPTA",
+      "group_id": "GEST-01",
+      "subject_id": "COMPTA",
+      "teacher_id": "T05",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-ECO",
+      "group_id": "GEST-01",
+      "subject_id": "ECO",
+      "teacher_id": "T02",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-DROIT",
+      "group_id": "GEST-01",
+      "subject_id": "DROIT",
+      "teacher_id": "T05",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "GEST-01-COMM",
+      "group_id": "GEST-01",
+      "subject_id": "COMM",
+      "teacher_id": "T05",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-MATH",
+      "group_id": "GEST-02",
+      "subject_id": "MATH",
+      "teacher_id": "T07",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-FR",
+      "group_id": "GEST-02",
+      "subject_id": "FR",
+      "teacher_id": "T03",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-ANG",
+      "group_id": "GEST-02",
+      "subject_id": "ANG",
+      "teacher_id": "T08",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-GEST",
+      "group_id": "GEST-02",
+      "subject_id": "GEST",
+      "teacher_id": "T03",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-COMPTA",
+      "group_id": "GEST-02",
+      "subject_id": "COMPTA",
+      "teacher_id": "T05",
+      "sessions_per_week": 2,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-ECO",
+      "group_id": "GEST-02",
+      "subject_id": "ECO",
+      "teacher_id": "T06",
+      "sessions_per_week": 1,
+      "duration": 1
+    },
+    {
+      "id": "GEST-02-DROIT",
+      "group_id": "GEST-02",
+      "subject_id": "DROIT",
+      "teacher_id": "T07",
+      "sessions_per_week": 1,
+      "duration": 1
+    }
+  ],
+  "weights": {
+    "group_gap": 10,
+    "teacher_gap": 6,
+    "teacher_day": 8,
+    "teacher_avoid": 4,
+    "lesson_spread": 2
+  }
+}
