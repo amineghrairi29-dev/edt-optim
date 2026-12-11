@@ -28,13 +28,48 @@ class Assignment(FrozenModel):
     room_id: Id
 
 
+class Criterion(StrEnum):
+    GROUP_GAP = "GROUP_GAP"
+    TEACHER_GAP = "TEACHER_GAP"
+    TEACHER_DAY = "TEACHER_DAY"
+    TEACHER_AVOID = "TEACHER_AVOID"
+    LESSON_SPREAD = "LESSON_SPREAD"
+
+
+class Penalty(FrozenModel):
+    criterion: Criterion
+    message: str
+
+
+class CriterionScore(FrozenModel):
+    criterion: Criterion
+    weight: NonNegativeInt
+    count: NonNegativeInt
+    penalty: NonNegativeInt  # weight * count
+
+
+class ScoreReport(FrozenModel):
+    total: NonNegativeInt
+    criteria: tuple[CriterionScore, ...]  # only criteria with a weight > 0
+    penalties: tuple[Penalty, ...]
+
+
 class ModelStats(FrozenModel):
     num_variables: NonNegativeInt
     num_constraints: NonNegativeInt
 
 
 class SolveResult(FrozenModel):
+    """``objective_value``, ``best_bound`` and ``score`` are set only when a solution exists.
+
+    ``objective_value`` equals ``score.total`` when the status is OPTIMAL, and is greater
+    than or equal to it otherwise.
+    """
+
     status: SolveStatus
     assignments: tuple[Assignment, ...] = Field(default=())
     solve_time_s: NonNegativeFloat
     stats: ModelStats
+    objective_value: NonNegativeInt | None = None
+    best_bound: NonNegativeInt | None = None
+    score: ScoreReport | None = None
