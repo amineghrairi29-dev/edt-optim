@@ -63,7 +63,7 @@ V3 — Plateforme : multi-établissements, app mobile, tableau de bord, abonneme
 ## Commandes
 ```
 copy .env.example .env               # une fois (racine du dépôt)
-docker compose up -d --wait          # PostgreSQL (port 5434)
+docker compose up -d --wait          # PostgreSQL (port 5434) + Redis (6379)
 
 cd backend
 python -m venv .venv
@@ -71,8 +71,10 @@ python -m venv .venv
 pip install -e ".[dev]"
 alembic upgrade head                 # schéma de la base
 uvicorn app.main:app --reload        # API : http://localhost:8000/docs
-pytest                               # tests API ignorés si PostgreSQL est arrêté
-ruff format --check . && ruff check . && mypy solver app tests bench
+celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
+# worker en conteneur (optionnel) : docker compose --profile worker up -d --build
+pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés
+ruff format --check . && ruff check . && mypy solver app worker tests bench
 ```
 
 ## Façon de travailler

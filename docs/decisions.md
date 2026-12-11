@@ -208,3 +208,82 @@ worker. La règle « `solver/` ne dépend ni de FastAPI ni de la base » est vé
   trancher avant d'ajouter cette dépendance.
 - Pas de pagination des listes en V1 (quelques centaines de lignes au plus par établissement).
 - Pas d'authentification avant l'étape 9.
+
+## 2026-12-12 — Worker Celery et progression en SSE (V1, étape 6)
+
+### Dépendances ajoutées
+| Paquet | Raison |
+|---|---|
+| `celery[redis]` | File de tâches imposée par la stack : le calcul tourne dans un worker, jamais dans une requête HTTP. |
+| `redis` | Client Redis (sync pour le worker, `redis.asyncio` pour le flux SSE). Il sert aussi de courtier Celery. |
+
+Redis 8 tourne en conteneur, publié sur `127.0.0.1:6379` seulement (comme PostgreSQL). Si la
+licence de Redis 8 pose problème au déploiement, Valkey est une alternative compatible.
+
+### Retenu
+- **Pool du worker** :
+  - en local sous Windows : `--pool=solo` (prefork n'est pas supporté sous Windows) ;
+  - en Docker (profil `worker`) : `--pool=prefork`, concurrence 1 par défaut
+    (`WORKER_CONCURRENCY`). CP-SAT utilise déjà plusieurs cœurs (`SOLVER_NUM_WORKERS`).
+  - `acks_late`, `prefetch_multiplier=1` : une tâche perdue avec le worker est relivrée.
+- **Un seul calcul actif par établissement** : index unique partiel sur `solve_run`
+  (`job_status IN ('queued', 'running')`). L'API répond 409 `solve_in_progress` ; une course
+  entre deux requêtes est aussi rattrapée (violation d'unicité → 409).
+- **Démarrage** : l'`Instance` est validée (422 avec la liste structurée), puis figée dans
+  `instance_snapshot`. La tâche ne lit que cet instantané : modifier les données pendant le
+  calcul ne le perturbe pas. Si le courtier est injoignable, le run passe `failed` et l'API
+  répond 503.
+- **Réservation atomique** : le worker passe le run de `queued` à `running` par un seul
+  `UPDATE ... RETURNING`. Une tâche relivrée ou un run déjà annulé est ignoré.
+- **Annulation** :
+  - run `queued` : passé `cancelled` directement par l'API ;
+  - run `running` : l'API pose un drapeau Redis ; le worker le surveille et lève un
+    `threading.Event` ; le solveur appelle `CpSolver.stop_search()`. Le run finit `cancelled`
+    avec la meilleure solution trouvée (vérifiée et enregistrée), ou sans solution.
+  - La phase des salles (rapide) n'est pas interrompue ; pas de repli en mode direct après
+    une annulation.
+- **Vérificateur dans le worker** : chaque résultat passe par `verify` avant d'être écrit.
+  Une violation fait échouer le run (`failed`) au lieu d'enregistrer un EDT faux.
+- **Deux filets contre un run bloqué en `running`** :
+  - un `time_limit` Celery dur, égal à `time_limit_s` du run + `STALE_MARGIN_S` (120 s), passé
+    à l'envoi de la tâche. Il tue le processus enfant du pool prefork (Docker).
+    **Il ne s'applique pas au pool solo sous Windows** : Celery n'y applique pas de limite dure,
+    et seul le reaper protège.
+  - le **reaper paresseux** : à chaque démarrage ou lecture de runs, l'API marque `failed` les
+    runs `running` dont `started_at + time_limit_s + marge` est dépassé. Il ne touche pas aux
+    runs `queued` (un worker arrêté les reprendra).
+- **Progression par Redis Streams** (et non pub/sub, qui perd tout message publié sans
+  abonné) :
+  - `solve:{id}:events` : événements `status`, `progress`, `final` (longueur max 1000, TTL 24 h,
+    1 h après la fin) ;
+  - `solve:{id}:progress` : dernier `progress`, pour l'état initial d'un nouveau client ;
+  - `solve:{id}:cancel` : drapeau d'annulation.
+- **SSE** (`GET .../solves/{id}/events`) :
+  - chaque événement porte l'id de l'entrée du stream ; une reconnexion avec `Last-Event-ID`
+    reprend exactement après le dernier événement reçu ;
+  - sans `Last-Event-ID`, l'API lit **d'abord** l'id de la dernière entrée (`XREVRANGE COUNT 1`),
+    **puis** l'état en base, puis fait `XREAD` à partir de cet id. Un événement publié entre la
+    lecture de la base et le premier `XREAD` n'est donc pas perdu (testé). Au pire, un
+    événement est reçu en double, ce que le client tolère (l'état est idempotent) ;
+  - envoi : l'état courant, puis la progression, puis un événement `final` qui clôt le flux ;
+  - keepalive toutes les 15 s ; à chaque keepalive, la base est relue : si le run est terminé
+    sans événement `final` (stream expiré, worker tué), l'API envoie quand même le `final`.
+- **Instantanés pour l'animation** : le solveur limite lui-même les instantanés à 2 par seconde
+  au plus (`snapshot_interval_s=0.5`). Format compact : tableaux
+  `[lesson_id, session_index, day, start_period, room_id]`, avec `room_id` à `null` pendant
+  la phase des créneaux.
+- **URL en `127.0.0.1`** plutôt que `localhost` : sous Windows, `localhost` essaie d'abord
+  `::1`, ce qui coûtait environ 2 s par connexion (les tests SSE passaient de 1,3 s à 28 s).
+- **Contraintes CHECK des énumérations** : `alembic check` ne voit pas l'ajout d'une valeur à
+  un enum (`cancelled` a manqué dans le CHECK de `reason`). Un test compare désormais chaque
+  colonne enum à sa contrainte `ck_{table}_{enum}` en base.
+- **Tests** :
+  - le runner est testé directement sur PostgreSQL ;
+  - les endpoints et le flux SSE sur un vrai Redis (base 15, vidée à chaque test) ;
+  - un test de bout en bout lance un vrai worker Celery (pool solo) contre PostgreSQL et Redis ;
+  - sans Redis, ces tests sont ignorés en local et échouent en CI (`REQUIRE_REDIS=1`).
+
+### Points ouverts
+- Pas de reprise d'un run interrompu : un run tué est `failed`, il faut en relancer un.
+- Les streams expirent après 24 h ; l'historique durable est en base (`solve_run`,
+  `assignment`).
