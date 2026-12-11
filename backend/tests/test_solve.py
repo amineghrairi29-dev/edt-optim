@@ -4,7 +4,7 @@ from typing import Any
 
 from solver.cpsat import solve
 from solver.domain import build_domains
-from solver.models import Day, Instance, TimeSlot
+from solver.models import Day, Instance, TimeSlot, Weights
 from solver.result import SolveStatus
 from solver.verify import verify
 
@@ -55,6 +55,7 @@ def test_teacher_with_more_sessions_than_free_slots_is_infeasible(mini_data: Dat
 
 def test_lesson_without_any_candidate_is_infeasible(mini_data: Data) -> None:
     mini_data["teachers"][2]["unavailable"] = _all_slots_except(mini_data, set())
+    mini_data["teachers"][2]["avoid"] = []
     instance = Instance.model_validate(mini_data)
 
     assert build_domains(instance)["L3"] == []
@@ -68,8 +69,9 @@ def test_same_seed_single_worker_is_deterministic(mini_instance: Instance) -> No
     assert first.assignments == second.assignments
 
 
-def test_model_stats_are_reported(mini_instance: Instance) -> None:
-    result = solve(mini_instance, time_limit_s=10)
+def test_hard_model_has_one_variable_per_candidate(mini_instance: Instance) -> None:
+    no_soft = Weights(group_gap=0, teacher_gap=0, teacher_day=0, teacher_avoid=0, lesson_spread=0)
+    result = solve(mini_instance.model_copy(update={"weights": no_soft}), time_limit_s=10)
     n_candidates = sum(len(c) for c in build_domains(mini_instance).values())
 
     assert result.stats.num_variables == n_candidates

@@ -19,13 +19,25 @@
         { "day": "FRI", "period": 3 }
       ]
     },
-    { "id": "T2", "name": "Enseignant Français" },
+    {
+      "id": "T2",
+      "name": "Enseignant Français",
+      "avoid": [
+        { "day": "MON", "period": 3 },
+        { "day": "WED", "period": 2 },
+        { "day": "WED", "period": 3 }
+      ]
+    },
     {
       "id": "T3",
       "name": "Enseignant Informatique",
       "unavailable": [
         { "day": "MON", "period": 0 },
         { "day": "MON", "period": 1 }
+      ],
+      "avoid": [
+        { "day": "THU", "period": 2 },
+        { "day": "THU", "period": 3 }
       ]
     }
   ],

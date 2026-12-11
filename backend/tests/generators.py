@@ -132,6 +132,15 @@ def planted_case(seed: int) -> PlantedCase:
             for d, p in all_slots
             if (resource["id"], d, p) not in busy and rng.random() < 0.25
         ]
+    # Avoided slots anywhere else, busy ones included: the planted timetable need not be
+    # the best one, so the solver has something to improve.
+    for teacher in teachers:
+        unavailable = {(s["day"], s["period"]) for s in teacher["unavailable"]}
+        teacher["avoid"] = [
+            {"day": d.value, "period": p}
+            for d, p in all_slots
+            if (d.value, p) not in unavailable and rng.random() < 0.15
+        ]
 
     instance = Instance.model_validate(
         {
