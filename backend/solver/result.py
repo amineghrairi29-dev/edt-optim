@@ -27,10 +27,11 @@ class SolveMode(StrEnum):
 
 
 class SolveReason(StrEnum):
-    """Why a solve ended with status UNKNOWN."""
+    """Why a solve ended early: status UNKNOWN, or stopped on request."""
 
     TIME_LIMIT = "time_limit"  # no solution found within the time limit
     ROOM_PHASE_FAILED = "room_phase_failed"  # slots found, but no room assignment
+    CANCELLED = "cancelled"  # stopped on request (any status: best solution kept)
 
 
 class Assignment(FrozenModel):
@@ -69,6 +70,16 @@ class ScoreReport(FrozenModel):
     penalties: tuple[Penalty, ...]
 
 
+class DraftAssignment(FrozenModel):
+    """A session of an intermediate solution. ``room_id`` is None during the slot phase."""
+
+    lesson_id: Id
+    session_index: NonNegativeInt
+    day: Day
+    start_period: NonNegativeInt
+    room_id: Id | None
+
+
 class Progress(FrozenModel):
     """An improving solution found during the search.
 
@@ -81,6 +92,8 @@ class Progress(FrozenModel):
     objective_value: NonNegativeInt
     best_bound: NonNegativeInt
     solution_count: int = Field(ge=1)  # rank of this improving solution
+    # Current solution, when snapshots are requested (at most one per interval).
+    assignments: tuple[DraftAssignment, ...] | None = None
 
 
 class ModelStats(FrozenModel):
@@ -95,7 +108,8 @@ class SolveResult(FrozenModel):
     than or equal to it otherwise.
 
     ``mode`` is the mode that produced the result (never AUTO): DIRECT with
-    ``fallback_used`` when AUTO had to fall back. ``reason`` explains an UNKNOWN status.
+    ``fallback_used`` when AUTO had to fall back. ``reason`` explains an UNKNOWN status,
+    or is CANCELLED when the search was stopped on request (best solution kept).
     ``stats`` describe the model that chose the slots.
     """
 

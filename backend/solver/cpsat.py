@@ -32,6 +32,7 @@ Objective
 Minimise the weighted soft penalties built by ``solver.soft``.
 """
 
+import threading
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -65,6 +66,8 @@ def solve(
     num_workers: int = 8,
     on_solution: Callable[[Progress], None] | None = None,
     mode: SolveMode = SolveMode.AUTO,
+    stop: threading.Event | None = None,
+    solution_interval_s: float | None = None,
 ) -> SolveResult:
     """Place every session of every lesson without any conflict, minimising soft penalties.
 
@@ -75,13 +78,30 @@ def solve(
     In TWO_PHASE and AUTO, phase 1 gets ``time_limit_s`` minus a reserve of
     min(10 s, 10 %); the rooms and a possible fallback use the reserve and any time
     phase 1 leaves unused.
+
+    Setting ``stop`` (from any thread) stops the search: the best solution found so far
+    is kept, the rooms are still assigned in two-phase mode, there is no fallback, and
+    ``reason`` is CANCELLED. With ``solution_interval_s``, progress events carry the
+    current solution's assignments, at most once per interval.
     """
-    reporter = ProgressReporter(on_solution) if on_solution else None
+    reporter = ProgressReporter(on_solution, solution_interval_s) if on_solution else None
+    run = _Run(instance, seed, num_workers, reporter, stop)
     if mode is SolveMode.DIRECT:
-        return _solve_direct(instance, time_limit_s, seed, num_workers, reporter)
-    return _solve_two_phase(
-        instance, time_limit_s, seed, num_workers, reporter, fallback=mode is SolveMode.AUTO
-    )
+        return _solve_direct(run, time_limit_s)
+    return _solve_two_phase(run, time_limit_s, fallback=mode is SolveMode.AUTO)
+
+
+@dataclass(frozen=True)
+class _Run:
+    instance: Instance
+    seed: int
+    num_workers: int
+    reporter: ProgressReporter | None
+    stop: threading.Event | None
+
+    @property
+    def stopped(self) -> bool:
+        return self.stop is not None and self.stop.is_set()
 
 
 @dataclass
@@ -120,24 +140,23 @@ def _build(instance: Instance, *, with_rooms: bool) -> _Model:
 
 def _search(
     built: _Model,
+    run: _Run,
     *,
     time_limit_s: float,
-    seed: int,
-    num_workers: int,
-    reporter: ProgressReporter | None,
     mode: SolveMode,
     offset_s: float,
 ) -> _Search:
     callback = None
-    if reporter is not None:
-        reporter.start(mode, offset_s)
-        callback = ProgressCallback(reporter, built.has_objective)
+    if run.reporter is not None:
+        run.reporter.start(mode, offset_s)
+        callback = ProgressCallback(run.reporter, built.has_objective, built.index.choices)
     status, solver = run_search(
         built.model,
         time_limit_s=max(time_limit_s, _MIN_PHASE_S),
-        seed=seed,
-        num_workers=num_workers,
+        seed=run.seed,
+        num_workers=run.num_workers,
         callback=callback,
+        stop=run.stop,
     )
     if not status.has_solution:
         return _Search(status, solver.wall_time)
@@ -150,25 +169,11 @@ def _search(
     )
 
 
-def _solve_direct(
-    instance: Instance,
-    time_limit_s: float,
-    seed: int,
-    num_workers: int,
-    reporter: ProgressReporter | None,
-) -> SolveResult:
-    built = _build(instance, with_rooms=True)
-    found = _search(
-        built,
-        time_limit_s=time_limit_s,
-        seed=seed,
-        num_workers=num_workers,
-        reporter=reporter,
-        mode=SolveMode.DIRECT,
-        offset_s=0.0,
-    )
+def _solve_direct(run: _Run, time_limit_s: float) -> SolveResult:
+    built = _build(run.instance, with_rooms=True)
+    found = _search(built, run, time_limit_s=time_limit_s, mode=SolveMode.DIRECT, offset_s=0.0)
     return _result(
-        instance,
+        run,
         found,
         placements=[(c, _room(c)) for c in found.chosen],
         solve_time_s=found.wall_time_s,
@@ -177,30 +182,21 @@ def _solve_direct(
     )
 
 
-def _solve_two_phase(
-    instance: Instance,
-    time_limit_s: float,
-    seed: int,
-    num_workers: int,
-    reporter: ProgressReporter | None,
-    *,
-    fallback: bool,
-) -> SolveResult:
+def _solve_two_phase(run: _Run, time_limit_s: float, *, fallback: bool) -> SolveResult:
+    instance = run.instance
     reserve = min(MAX_RESERVE_S, RESERVE_FRACTION * time_limit_s)
     slots_model = _build(instance, with_rooms=False)
     slots = _search(
         slots_model,
+        run,
         time_limit_s=time_limit_s - reserve,
-        seed=seed,
-        num_workers=num_workers,
-        reporter=reporter,
         mode=SolveMode.TWO_PHASE,
         offset_s=0.0,
     )
     elapsed = slots.wall_time_s
     if not slots.status.has_solution:
         return _result(
-            instance,
+            run,
             slots,
             placements=[],
             solve_time_s=elapsed,
@@ -208,26 +204,27 @@ def _solve_two_phase(
             mode=SolveMode.TWO_PHASE,
         )
 
+    # Not stoppable: assigning rooms is quick, and keeps the best solution usable.
     rooms = assign_rooms(
         instance,
         slots.chosen,
         time_limit_s=max(time_limit_s - elapsed, _MIN_PHASE_S),
-        seed=seed,
-        num_workers=num_workers,
+        seed=run.seed,
+        num_workers=run.num_workers,
     )
     elapsed += rooms.wall_time_s
     if rooms.rooms is not None:
         return _result(
-            instance,
+            run,
             slots,
             placements=list(zip(slots.chosen, rooms.rooms, strict=True)),
             solve_time_s=elapsed,
             stats=slots_model.stats,
             mode=SolveMode.TWO_PHASE,
         )
-    if not fallback:
+    if not fallback or run.stopped:
         return _result(
-            instance,
+            run,
             _Search(SolveStatus.UNKNOWN, elapsed),
             placements=[],
             solve_time_s=elapsed,
@@ -243,10 +240,8 @@ def _solve_two_phase(
             direct_model.model.add_hint(var, False)
     direct = _search(
         direct_model,
+        run,
         time_limit_s=time_limit_s - elapsed,
-        seed=seed,
-        num_workers=num_workers,
-        reporter=reporter,
         mode=SolveMode.DIRECT,
         offset_s=elapsed,
     )
@@ -257,7 +252,7 @@ def _solve_two_phase(
         if direct.objective == direct.bound:
             direct.status = SolveStatus.OPTIMAL
     return _result(
-        instance,
+        run,
         direct,
         placements=[(c, _room(c)) for c in direct.chosen],
         solve_time_s=elapsed,
@@ -269,7 +264,7 @@ def _solve_two_phase(
 
 
 def _result(
-    instance: Instance,
+    run: _Run,
     found: _Search,
     *,
     placements: list[tuple[Candidate, str]],
@@ -279,6 +274,8 @@ def _result(
     fallback_used: bool = False,
     reason: SolveReason | None = None,
 ) -> SolveResult:
+    if run.stopped:
+        reason = SolveReason.CANCELLED
     if not found.status.has_solution:
         if reason is None and found.status is SolveStatus.UNKNOWN:
             reason = SolveReason.TIME_LIMIT
@@ -300,7 +297,8 @@ def _result(
         stats=stats,
         objective_value=found.objective,
         best_bound=found.bound,
-        score=score(instance, assignments),
+        reason=reason,
+        score=score(run.instance, assignments),
     )
 
 
