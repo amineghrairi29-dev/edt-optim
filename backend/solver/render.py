@@ -22,8 +22,10 @@ def gap_pct(objective: int, bound: int) -> float:
 
 
 def render_summary(result: SolveResult) -> str:
+    mode = f"{result.mode}" + (" (fallback from two_phase)" if result.fallback_used else "")
     lines = [
-        f"status      {result.status}",
+        f"status      {result.status}" + (f" ({result.reason})" if result.reason else ""),
+        f"mode        {mode}",
         f"time        {result.solve_time_s:.2f} s",
         f"model       {result.stats.num_variables} variables, "
         f"{result.stats.num_constraints} constraints",

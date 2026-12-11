@@ -1,6 +1,7 @@
 """Solve a timetable instance from the command line.
 
     python -m solver.cli instance.json [--time-limit 60] [--workers 8] [--seed 0]
+                         [--mode auto|two_phase|direct]
                          [--output result.json] [--view group|teacher|room]
 
 Exit codes: 0 solved and verified, 1 verification failed, 2 invalid input, 3 no solution.
@@ -23,7 +24,7 @@ from solver.render import (
     render_timetable,
     render_violations,
 )
-from solver.result import Progress
+from solver.result import Progress, SolveMode
 from solver.verify import verify
 
 EXIT_OK, EXIT_VIOLATION, EXIT_INPUT, EXIT_NO_SOLUTION = 0, 1, 2, 3
@@ -42,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--time-limit", type=float, default=60.0, help="seconds (default 60)")
     parser.add_argument("--workers", type=int, default=8, help="CP-SAT workers (default 8)")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--mode", type=SolveMode, choices=list(SolveMode), default=SolveMode.AUTO)
     parser.add_argument("--output", type=Path, help="write the SolveResult as JSON")
     parser.add_argument("--view", type=View, choices=list(View), default=View.GROUP)
     args = parser.parse_args(argv)
@@ -65,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     def show_progress(p: Progress) -> None:
         gap = gap_pct(p.objective_value, p.best_bound)
         print(
-            f"  {p.elapsed_s:7.2f} s  objective {p.objective_value:>7}  "
+            f"  {p.elapsed_s:7.2f} s  {p.mode:<9}  objective {p.objective_value:>7}  "
             f"bound {p.best_bound:>7}  gap {gap:5.1f} %",
             file=sys.stderr,
             flush=True,
@@ -77,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
         num_workers=args.workers,
         on_solution=show_progress,
+        mode=args.mode,
     )
 
     if args.output:

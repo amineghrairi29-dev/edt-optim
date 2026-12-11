@@ -74,3 +74,13 @@ def test_infeasible_instance(tmp_path: Path, mini_data: dict[str, Any]) -> None:
 def test_gap_of_zero_objective_is_zero() -> None:
     assert gap_pct(0, 0) == 0.0
     assert gap_pct(200, 150) == 25.0
+
+
+@pytest.mark.parametrize("mode", ["auto", "two_phase", "direct"])
+def test_mode_option(mode: str, capsys: pytest.CaptureFixture[str]) -> None:
+    code = main([str(MINI), "--time-limit", "10", "--mode", mode])
+
+    out = capsys.readouterr().out
+    assert code == EXIT_OK
+    used = "direct" if mode == "direct" else "two_phase"
+    assert f"mode        {used}\n" in out
