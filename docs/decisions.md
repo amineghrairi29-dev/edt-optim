@@ -84,3 +84,48 @@
 - Vœux : coût directement sur les variables de placement, sans variable nouvelle.
 - `score.py` recalcule tout depuis les données brutes, sans OR-Tools ni code partagé avec le
   modèle, comme `verify.py`.
+
+## 2026-12-11 — Décomposition créneau / salle (V1, après l'étape 4)
+
+Le benchmark de l'étape 4 a montré que le modèle direct (une variable par cours, jour, début
+et salle) passe mal à l'échelle sur la taille L : environ 110 000 variables, et un gap d'environ
+50 % après 120 s. Le détail est dans `docs/benchmarks.md`.
+
+### Retenu
+- **Phase 1 (créneaux)** : une variable par (cours, jour, début), sans salle. Les contraintes
+  par salle sont remplacées par une **capacité exacte** (condition de Hall) :
+  - Les salles compatibles avec une séance sont celles du bon type, de capacité au moins égale
+    à l'effectif du groupe. Pour un type et un créneau donnés, ces ensembles sont emboîtés par
+    capacité.
+  - Hall se réduit donc à une inégalité par seuil c (les effectifs présents) : nombre de
+    séances du type, d'effectif ≥ c, sur le créneau ≤ nombre de salles du type, libres sur ce
+    créneau, de capacité ≥ c.
+  - Un seuil qui a le même second membre que le seuil précédent est redondant, et il est omis.
+  - Les indisponibilités de salle sont prises en compte créneau par créneau.
+- **Phase 2 (salles)** : un petit modèle CP-SAT affecte les salles aux créneaux fixés. Une
+  séance double garde la même salle sur ses deux périodes.
+- **Aucune perte de qualité** : aucun critère du score ne dépend de la salle. La phase 1 est
+  une relaxation du modèle direct, donc :
+  - sa borne reste valide pour le modèle direct ;
+  - un optimum de la phase 1 qui reçoit des salles est optimal pour le modèle direct.
+- **Modes** : `solve(..., mode="auto" | "two_phase" | "direct")`, défaut `auto`.
+  - `auto` : deux phases, puis repli si la phase 2 échoue. Le repli lance le modèle direct en
+    indiquant les créneaux de la phase 1 (AddHint).
+  - `two_phase` strict : en cas d'échec de la phase 2, renvoie `UNKNOWN` avec
+    `reason="room_phase_failed"`.
+  - `SolveResult` indique le mode réellement utilisé (`mode`), `fallback_used`, et `reason`
+    pour un `UNKNOWN` (`time_limit` ou `room_phase_failed`). `Progress.mode` distingue les
+    phases : après un repli, l'objectif peut remonter une fois.
+- **Temps** : la phase 1 dispose de la limite moins une réserve de min(10 s, 10 %). La
+  phase 2 et l'éventuel repli utilisent la réserve, plus le temps que la phase 1 n'a pas
+  consommé.
+
+### Limites connues
+- **Risque du repli sur une grande instance** : sur L, le modèle direct trouve sa première
+  solution en 7,5 à 11,5 s. Dans une réserve de 10 s, il peut donc ne rien trouver. Le résultat
+  est alors `UNKNOWN` avec `reason="room_phase_failed"`. Le benchmark compte les replis. À
+  surveiller ; une piste est de réparer la phase 1 (interdire la combinaison fautive et
+  relancer) plutôt que de repartir du modèle direct.
+- **L'exactitude repose sur l'emboîtement des salles compatibles** (type + capacité). Une
+  future contrainte de salle (salle imposée, équipement particulier, salle préférée) casserait
+  cet emboîtement. Il faudra alors une autre condition, ou passer par le modèle direct.
