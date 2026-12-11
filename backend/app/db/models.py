@@ -30,6 +30,7 @@ from sqlalchemy import (
     Text,
     Time,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -76,6 +77,10 @@ class JobStatus(enum.StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+ACTIVE_JOB_STATUSES = (JobStatus.QUEUED, JobStatus.RUNNING)
 
 
 def _created_at() -> Mapped[datetime]:
@@ -268,6 +273,15 @@ class SolveRun(Base):
     """
 
     __tablename__ = "solve_run"
+    __table_args__ = (
+        # At most one queued or running solve per establishment (race-free 409).
+        Index(
+            "uq_solve_run_one_active",
+            "establishment_id",
+            unique=True,
+            postgresql_where=text("job_status IN ('queued', 'running')"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     establishment_id: Mapped[uuid.UUID] = mapped_column(
