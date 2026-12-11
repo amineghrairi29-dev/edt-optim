@@ -1,4 +1,4 @@
-"""CP-SAT timetabling model (hard constraints only).
+"""CP-SAT timetabling model.
 
 Model
 -----
@@ -9,11 +9,15 @@ lesson are interchangeable and at most one per day, so a session is identified b
 This removes the symmetry between sessions entirely. Session indices are given afterwards,
 in chronological order.
 
-Constraints
------------
+Hard constraints
+----------------
 - each lesson:            sum of its y == sessions_per_week
 - each lesson and day:    at most one y
 - each teacher / group / room and each (day, period): at most one y covering it
+
+Objective
+---------
+Minimise the weighted soft penalties built by ``solver.soft``.
 """
 
 from collections import defaultdict
@@ -23,6 +27,8 @@ from ortools.sat.python import cp_model
 from solver.domain import Candidate, build_domains
 from solver.models import Day, Instance
 from solver.result import Assignment, ModelStats, SolveResult, SolveStatus
+from solver.score import score
+from solver.soft import ModelIndex, build_objective
 
 _STATUS = {
     cp_model.OPTIMAL: SolveStatus.OPTIMAL,
@@ -33,8 +39,6 @@ _STATUS = {
 
 _DAY_ORDER = {day: i for i, day in enumerate(Day)}
 
-type _Resource = tuple[str, str, Day, int]  # (kind, id, day, period)
-
 
 def solve(
     instance: Instance,
@@ -42,39 +46,17 @@ def solve(
     seed: int = 0,
     num_workers: int = 8,
 ) -> SolveResult:
-    """Place every session of every lesson without any conflict.
+    """Place every session of every lesson without any conflict, minimising soft penalties.
 
     Results are reproducible for a given ``seed`` only with ``num_workers=1``.
     """
     model = cp_model.CpModel()
-    lessons = {lesson.id: lesson for lesson in instance.lessons}
-    domains = build_domains(instance)
-
-    choices: list[tuple[Candidate, cp_model.IntVar]] = []
-    occupancy: defaultdict[_Resource, list[cp_model.IntVar]] = defaultdict(list)
-
-    for lesson_id, candidates in domains.items():
-        lesson = lessons[lesson_id]
-        by_day: defaultdict[Day, list[cp_model.IntVar]] = defaultdict(list)
-        lesson_vars: list[cp_model.IntVar] = []
-        for c in candidates:
-            var = model.new_bool_var(f"y[{lesson_id},{c.day},{c.start},{c.room_id}]")
-            choices.append((c, var))
-            lesson_vars.append(var)
-            by_day[c.day].append(var)
-            for p in c.periods:
-                occupancy[("teacher", lesson.teacher_id, c.day, p)].append(var)
-                occupancy[("group", lesson.group_id, c.day, p)].append(var)
-                occupancy[("room", c.room_id, c.day, p)].append(var)
-
-        model.add(cp_model.LinearExpr.sum(lesson_vars) == lesson.sessions_per_week)
-        for day_vars in by_day.values():
-            if len(day_vars) > 1:
-                model.add_at_most_one(day_vars)
-
-    for slot_vars in occupancy.values():
-        if len(slot_vars) > 1:
-            model.add_at_most_one(slot_vars)
+    index = _add_hard_constraints(model, instance)
+    objective = build_objective(model, instance, index)
+    if objective.variables:
+        model.minimize(
+            cp_model.LinearExpr.weighted_sum(objective.variables, objective.coefficients)
+        )
 
     stats = ModelStats(
         num_variables=len(model.proto.variables),
@@ -91,17 +73,54 @@ def solve(
         raise RuntimeError(f"CP-SAT returned {solver.status_name(raw_status)}")
     status = _STATUS[raw_status]
 
-    assignments: list[Assignment] = []
-    if status.has_solution:
-        chosen = [c for c, var in choices if solver.boolean_value(var)]
-        assignments = _to_assignments(chosen)
+    if not status.has_solution:
+        return SolveResult(status=status, solve_time_s=solver.wall_time, stats=stats)
 
+    chosen = [c for c, var in index.choices if solver.boolean_value(var)]
+    assignments = tuple(_to_assignments(chosen))
+    has_objective = bool(objective.variables)
     return SolveResult(
         status=status,
-        assignments=tuple(assignments),
+        assignments=assignments,
         solve_time_s=solver.wall_time,
         stats=stats,
+        objective_value=round(solver.objective_value) if has_objective else 0,
+        best_bound=round(solver.best_objective_bound) if has_objective else 0,
+        score=score(instance, assignments),
     )
+
+
+def _add_hard_constraints(model: cp_model.CpModel, instance: Instance) -> ModelIndex:
+    lessons = {lesson.id: lesson for lesson in instance.lessons}
+    index = ModelIndex()
+    occupancy = defaultdict[tuple[str, str, Day, int], list[cp_model.IntVar]](list)
+    lesson_day = defaultdict[tuple[str, Day], list[cp_model.IntVar]](list)
+
+    for lesson_id, candidates in build_domains(instance).items():
+        lesson = lessons[lesson_id]
+        lesson_vars: list[cp_model.IntVar] = []
+        for c in candidates:
+            var = model.new_bool_var(f"y[{lesson_id},{c.day},{c.start},{c.room_id}]")
+            index.choices.append((c, var))
+            lesson_vars.append(var)
+            lesson_day[(lesson_id, c.day)].append(var)
+            for p in c.periods:
+                occupancy[("teacher", lesson.teacher_id, c.day, p)].append(var)
+                occupancy[("group", lesson.group_id, c.day, p)].append(var)
+                occupancy[("room", c.room_id, c.day, p)].append(var)
+
+        model.add(cp_model.LinearExpr.sum(lesson_vars) == lesson.sessions_per_week)
+
+    for day_vars in lesson_day.values():
+        if len(day_vars) > 1:
+            model.add_at_most_one(day_vars)
+    for slot_vars in occupancy.values():
+        if len(slot_vars) > 1:
+            model.add_at_most_one(slot_vars)
+
+    index.occupancy = dict(occupancy)
+    index.lesson_day = dict(lesson_day)
+    return index
 
 
 def _to_assignments(chosen: list[Candidate]) -> list[Assignment]:

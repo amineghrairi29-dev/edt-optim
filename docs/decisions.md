@@ -48,3 +48,39 @@
 - **Tests aléatoires en « solution plantée »** : le générateur construit d'abord un EDT valide,
   puis en déduit les lessons et les indisponibilités. Chaque instance est faisable par
   construction : le test exige que toutes soient résolues et vérifiées.
+
+## 2026-12-11 — Contraintes souples et score de qualité (V1, étape 3)
+
+### Critères (pénalités minimisées, contraintes dures inchangées)
+| Critère | Unité pénalisée | Poids par défaut |
+|---|---|---|
+| Trous des groupes | créneau libre entre deux séances du groupe, même jour | 10 |
+| Trous des enseignants | idem pour un enseignant | 6 |
+| Jours de présence | jour où l'enseignant a au moins une séance | 8 |
+| Vœux (`Teacher.avoid`) | créneau de séance placé sur un créneau évité | 4 |
+| Étalement | deux séances d'une lesson sur des jours consécutifs de la semaine | 2 |
+
+- **Trou** : compté sur toute la journée. Un créneau libre entre une séance du matin et une
+  séance de l'après-midi est un trou ; la pause déjeuner seule n'en est pas un (ce n'est pas un
+  créneau).
+- **Jours consécutifs** : voisins dans la semaine (lundi-mardi, …, samedi-dimanche) ; pas de
+  bouclage dimanche-lundi.
+- **`avoid`** : créneaux possibles mais non souhaités, disjoints de `unavailable`.
+
+### Poids
+- Les poids par défaut sont **provisoires** : ils seront calibrés avec un établissement pilote, et
+  seront réglables dans l'interface plus tard. Ils vivent dans `Weights`, champ optionnel
+  d'`Instance`.
+- Poids 0 = critère ignoré : aucune variable ni contrainte créée, absent du rapport.
+
+### Modélisation
+- L'occupation d'un créneau par une ressource est la somme des placements qui le couvrent
+  (0/1 grâce aux contraintes dures) : pas de variable dédiée.
+- Chaque pénalité ne reçoit que des bornes inférieures ; la minimisation la ramène à sa vraie
+  valeur. Conséquence : à l'optimum, `objective_value == score().total` ; sinon
+  `objective_value >= score().total`.
+- Trous : variables « occupé avant » / « occupé après » par (ressource, jour, créneau), créées
+  seulement entre le premier et le dernier créneau possibles.
+- Vœux : coût directement sur les variables de placement, sans variable nouvelle.
+- `score.py` recalcule tout depuis les données brutes, sans OR-Tools ni code partagé avec le
+  modèle, comme `verify.py`.
