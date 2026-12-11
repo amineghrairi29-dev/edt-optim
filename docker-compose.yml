@@ -1,7 +1,8 @@
-# Local services for development. Redis joins at step 6 (Celery worker).
+# Local services for development.
 # Ports are published on 127.0.0.1 only: nothing is reachable from the local network.
-#   docker compose up -d --wait   start PostgreSQL
-#   docker compose down           stop (data kept in the pgdata volume)
+#   docker compose up -d --wait                    PostgreSQL + Redis
+#   docker compose --profile worker up -d --build  + the Celery worker (Linux, prefork)
+#   docker compose down                            stop (data kept in the volumes)
 services:
   db:
     image: postgres:18
@@ -10,7 +11,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edt}
       POSTGRES_DB: ${POSTGRES_DB:-edt_optim}
     ports:
-      # Local machine only: the database is not exposed to the network.
       - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
@@ -22,5 +22,34 @@ services:
       timeout: 3s
       retries: 30
 
+  redis:
+    image: redis:8
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Optional: the worker in a Linux container (prefork pool, hard Celery time limit).
+  # On Windows the usual way is the solo pool on the host (see CLAUDE.md).
+  worker:
+    profiles: [worker]
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-edt}:${POSTGRES_PASSWORD:-edt}@db:5432/${POSTGRES_DB:-edt_optim}
+      REDIS_URL: redis://redis:6379/0
+      SOLVER_NUM_WORKERS: ${SOLVER_NUM_WORKERS:-8}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  redisdata:
