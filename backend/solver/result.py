@@ -18,6 +18,21 @@ class SolveStatus(StrEnum):
         return self in (SolveStatus.OPTIMAL, SolveStatus.FEASIBLE)
 
 
+class SolveMode(StrEnum):
+    """How to solve. AUTO is TWO_PHASE, falling back to DIRECT if no room assignment exists."""
+
+    AUTO = "auto"
+    TWO_PHASE = "two_phase"  # slots first (exact room capacity), then rooms
+    DIRECT = "direct"  # one model choosing slot and room together
+
+
+class SolveReason(StrEnum):
+    """Why a solve ended with status UNKNOWN."""
+
+    TIME_LIMIT = "time_limit"  # no solution found within the time limit
+    ROOM_PHASE_FAILED = "room_phase_failed"  # slots found, but no room assignment
+
+
 class Assignment(FrozenModel):
     """One placed session: lesson ``lesson_id``, its ``session_index``-th session of the week."""
 
@@ -55,8 +70,13 @@ class ScoreReport(FrozenModel):
 
 
 class Progress(FrozenModel):
-    """An improving solution found during the search."""
+    """An improving solution found during the search.
 
+    Objectives decrease within one ``mode``. After a fallback from TWO_PHASE to DIRECT the
+    search starts again, so the objective may go up once; ``elapsed_s`` keeps counting.
+    """
+
+    mode: SolveMode
     elapsed_s: NonNegativeFloat
     objective_value: NonNegativeInt
     best_bound: NonNegativeInt
@@ -73,9 +93,16 @@ class SolveResult(FrozenModel):
 
     ``objective_value`` equals ``score.total`` when the status is OPTIMAL, and is greater
     than or equal to it otherwise.
+
+    ``mode`` is the mode that produced the result (never AUTO): DIRECT with
+    ``fallback_used`` when AUTO had to fall back. ``reason`` explains an UNKNOWN status.
+    ``stats`` describe the model that chose the slots.
     """
 
     status: SolveStatus
+    mode: SolveMode
+    fallback_used: bool = False
+    reason: SolveReason | None = None
     assignments: tuple[Assignment, ...] = Field(default=())
     solve_time_s: NonNegativeFloat
     stats: ModelStats
