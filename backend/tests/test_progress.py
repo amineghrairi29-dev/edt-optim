@@ -4,7 +4,7 @@ import pytest
 
 from solver.cpsat import solve
 from solver.models import Instance
-from solver.result import Progress, SolveStatus
+from solver.result import Progress, SolveMode, SolveStatus
 from tests.builders import NO_SOFT
 from tests.generators import planted_case
 
@@ -17,6 +17,7 @@ def test_progress_reports_improving_solutions() -> None:
     result = solve(instance, time_limit_s=10, num_workers=1, on_solution=events.append)
 
     assert len(events) >= 3
+    assert all(e.mode is result.mode is SolveMode.TWO_PHASE for e in events)
     assert [e.solution_count for e in events] == list(range(1, len(events) + 1))
     assert all(b.objective_value < a.objective_value for a, b in pairwise(events))
     assert all(b.best_bound >= a.best_bound for a, b in pairwise(events))

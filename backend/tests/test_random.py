@@ -1,7 +1,7 @@
 import pytest
 
 from solver.cpsat import solve
-from solver.result import SolveStatus
+from solver.result import SolveMode, SolveStatus
 from solver.score import score
 from solver.verify import verify
 from tests.generators import planted_case
@@ -17,13 +17,15 @@ def test_planted_solution_is_valid(seed: int) -> None:
     assert verify(case.instance, case.solution) == []
 
 
+@pytest.mark.parametrize("mode", [SolveMode.TWO_PHASE, SolveMode.DIRECT])
 @pytest.mark.parametrize("seed", SEEDS)
-def test_random_instance_is_solved_verified_and_scored(seed: int) -> None:
+def test_random_instance_is_solved_verified_and_scored(seed: int, mode: SolveMode) -> None:
     case = planted_case(seed)
 
-    result = solve(case.instance, time_limit_s=10, seed=seed)
+    result = solve(case.instance, time_limit_s=10, seed=seed, mode=mode)
 
     assert result.status.has_solution, result.status
+    assert result.mode is mode
     assert verify(case.instance, result.assignments) == []
     assert result.score == score(case.instance, result.assignments)
     assert result.objective_value is not None and result.best_bound is not None

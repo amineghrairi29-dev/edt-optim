@@ -2,10 +2,12 @@ import subprocess
 import sys
 from typing import Any
 
+import pytest
+
 from solver.cpsat import solve
 from solver.domain import build_domains
 from solver.models import Day, Instance, TimeSlot
-from solver.result import SolveStatus
+from solver.result import SolveMode, SolveStatus
 from solver.verify import verify
 from tests.builders import NO_SOFT
 
@@ -70,9 +72,14 @@ def test_same_seed_single_worker_is_deterministic(mini_instance: Instance) -> No
     assert first.assignments == second.assignments
 
 
-def test_hard_model_has_one_variable_per_candidate(mini_instance: Instance) -> None:
-    result = solve(mini_instance.model_copy(update={"weights": NO_SOFT}), time_limit_s=10)
-    n_candidates = sum(len(c) for c in build_domains(mini_instance).values())
+@pytest.mark.parametrize("mode", [SolveMode.TWO_PHASE, SolveMode.DIRECT])
+def test_hard_model_has_one_variable_per_candidate(
+    mini_instance: Instance, mode: SolveMode
+) -> None:
+    no_soft = mini_instance.model_copy(update={"weights": NO_SOFT})
+    result = solve(no_soft, time_limit_s=10, mode=mode)
+    domains = build_domains(mini_instance, with_rooms=mode is SolveMode.DIRECT)
+    n_candidates = sum(len(c) for c in domains.values())
 
     assert result.stats.num_variables == n_candidates
     assert result.stats.num_constraints > 0
