@@ -75,3 +75,4 @@ ruff check . && mypy solver
 - Expliquer les choix de modélisation CP-SAT simplement.
 - Une étape est terminée quand : tests verts, ruff et mypy propres, commit fait.
 - Petits commits clairs (`feat(solver): ...`, `test(solver): ...`).
+- Push sur origin/main à la fin de chaque étape validée.
