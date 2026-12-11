@@ -10,10 +10,19 @@ import uuid
 from datetime import datetime
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    model_validator,
+)
 
+from app.db.models import JobStatus
 from app.errors import ErrorItem
 from solver.models import Id, Name, RoomKind, TimeSlot
+from solver.result import ModelStats, ScoreReport, SolveMode, SolveReason, SolveStatus
 
 
 class _Strict(BaseModel):
@@ -109,3 +118,46 @@ class ImportSummary(BaseModel):
     groups: int
     subjects: int
     lessons: int
+
+
+# --- solves ----------------------------------------------------------------------------
+
+
+class SolveRequest(_Strict):
+    time_limit_s: int = Field(default=60, ge=1, le=600, description="Search time limit")
+    seed: NonNegativeInt = Field(default=0, description="Random seed of the search")
+    mode: SolveMode = Field(default=SolveMode.AUTO, description="auto, two_phase or direct")
+
+
+class SolveParams(BaseModel):
+    time_limit_s: int
+    seed: int
+    num_workers: int  # CP-SAT threads used by the worker
+
+
+class SolveRunSummary(BaseModel):
+    """A solve run. ``job_status`` is the job's life cycle; ``status`` the solver's answer
+    (a succeeded job can say INFEASIBLE)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    job_status: JobStatus
+    requested_mode: SolveMode
+    params: SolveParams
+    mode: SolveMode | None = None
+    fallback_used: bool | None = None
+    status: SolveStatus | None = None
+    reason: SolveReason | None = None
+    objective_value: int | None = None
+    best_bound: int | None = None
+    gap_pct: float | None = None
+    error: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+class SolveRunRead(SolveRunSummary):
+    stats: ModelStats | None = None
+    score: ScoreReport | None = None

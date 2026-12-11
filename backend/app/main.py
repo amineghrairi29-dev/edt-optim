@@ -4,9 +4,10 @@ uvicorn app.main:app --reload        (from backend/, PostgreSQL running)
 """
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 
 from app.errors import install_error_handlers
-from app.routers import entities, establishments, instance
+from app.routers import entities, establishments, instance, solves
 
 DESCRIPTION = """
 Saisie des données d'un établissement (enseignants, salles, groupes, matières, cours,
@@ -14,8 +15,8 @@ grille horaire) et échange au format `Instance` du solveur.
 
 - Toutes les erreurs suivent le format *problem details* (RFC 9457), avec une liste
   `errors` d'éléments `{code, message, entity, id, loc}`.
-- Aucun calcul d'emploi du temps ne tourne dans une requête : la résolution passera par
-  un job (étape 6).
+- Aucun calcul d'emploi du temps ne tourne dans une requête : `POST .../solves` crée un
+  job exécuté par le worker Celery ; sa progression se suit en SSE (`.../events`).
 - Pas encore d'authentification (étape 9).
 """
 
@@ -28,6 +29,10 @@ TAGS = [
     {"name": "subjects", "description": "Matières et type de salle requis."},
     {"name": "lessons", "description": "Besoins horaires : groupe, matière, enseignant."},
     {"name": "instance", "description": "Données complètes : lecture, validation, import, export."},
+    {
+        "name": "solves",
+        "description": "Résolutions : lancement, suivi en SSE, annulation, résultat.",
+    },
     {"name": "system", "description": "État du service."},
 ]
 
@@ -43,6 +48,11 @@ def create_app() -> FastAPI:
     app.include_router(establishments.router)
     app.include_router(entities.router)
     app.include_router(instance.router)
+    app.include_router(solves.router)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/docs")
 
     @app.get("/health", tags=["system"], summary="Liveness check")
     def health() -> dict[str, str]:
