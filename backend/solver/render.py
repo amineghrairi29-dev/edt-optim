@@ -1,0 +1,125 @@
+"""Plain-text rendering of solve results (ASCII only, safe for any console)."""
+
+from collections.abc import Sequence
+from enum import StrEnum
+
+from solver.models import Day, Instance
+from solver.result import Assignment, ScoreReport, SolveResult
+from solver.verify import Violation
+
+_DITTO = '"'
+
+
+class View(StrEnum):
+    GROUP = "group"
+    TEACHER = "teacher"
+    ROOM = "room"
+
+
+def gap_pct(objective: int, bound: int) -> float:
+    """Relative distance between the objective and the bound; 0 when the objective is 0."""
+    return 0.0 if objective == 0 else 100 * (objective - bound) / objective
+
+
+def render_summary(result: SolveResult) -> str:
+    lines = [
+        f"status      {result.status}",
+        f"time        {result.solve_time_s:.2f} s",
+        f"model       {result.stats.num_variables} variables, "
+        f"{result.stats.num_constraints} constraints",
+    ]
+    if result.objective_value is not None and result.best_bound is not None:
+        gap = gap_pct(result.objective_value, result.best_bound)
+        lines += [
+            f"objective   {result.objective_value}",
+            f"best bound  {result.best_bound} (gap {gap:.1f} %)",
+        ]
+    return "\n".join(lines)
+
+
+def render_score(report: ScoreReport, max_penalties: int = 10) -> str:
+    rows = [
+        [c.criterion.value, str(c.weight), str(c.count), str(c.penalty)] for c in report.criteria
+    ]
+    rows.append(["TOTAL", "", "", str(report.total)])
+    lines = [_table(["criterion", "weight", "count", "penalty"], rows, separators={len(rows) - 2})]
+    shown = report.penalties[:max_penalties]
+    lines += [f"  - {p.message}" for p in shown]
+    if len(report.penalties) > len(shown):
+        lines.append(f"  ... and {len(report.penalties) - len(shown)} more")
+    return "\n".join(lines)
+
+
+def render_timetable(instance: Instance, assignments: Sequence[Assignment], view: View) -> str:
+    lessons = {lesson.id: lesson for lesson in instance.lessons}
+    match view:
+        case View.GROUP:
+            entities = [(g.id, f"{g.name}, {g.size} students") for g in instance.groups]
+        case View.TEACHER:
+            entities = [(t.id, t.name) for t in instance.teachers]
+        case View.ROOM:
+            entities = [
+                (r.id, f"{r.name}, {r.kind}, capacity {r.capacity}") for r in instance.rooms
+            ]
+
+    cells: dict[str, dict[tuple[Day, int], str]] = {entity_id: {} for entity_id, _ in entities}
+    for a in assignments:
+        lesson = lessons[a.lesson_id]
+        match view:
+            case View.GROUP:
+                owner, text = (
+                    lesson.group_id,
+                    f"{lesson.subject_id} {lesson.teacher_id} @{a.room_id}",
+                )
+            case View.TEACHER:
+                owner, text = (
+                    lesson.teacher_id,
+                    f"{lesson.subject_id} {lesson.group_id} @{a.room_id}",
+                )
+            case View.ROOM:
+                owner, text = (
+                    a.room_id,
+                    f"{lesson.subject_id} {lesson.group_id} {lesson.teacher_id}",
+                )
+        for offset in range(lesson.duration):
+            cells[owner][(a.day, a.start_period + offset)] = text if offset == 0 else _DITTO
+
+    days = list(instance.grid.days)
+    block_ends = {block[-1] for block in instance.grid.blocks[:-1]}
+    blocks = []
+    for entity_id, label in entities:
+        rows = [
+            [f"{period.start:%H:%M}-{period.end:%H:%M}"]
+            + [cells[entity_id].get((day, p), "") for day in days]
+            for p, period in enumerate(instance.grid.periods)
+        ]
+        table = _table(["period", *[d.value for d in days]], rows, separators=block_ends)
+        blocks.append(f"{entity_id} - {label}\n{table}")
+    return "\n\n".join(blocks)
+
+
+def render_violations(violations: Sequence[Violation]) -> str:
+    if not violations:
+        return "verify: OK (0 violation)"
+    lines = [f"verify: FAILED ({len(violations)} violations)"]
+    lines += [f"  - [{v.kind}] {v.message}" for v in violations]
+    return "\n".join(lines)
+
+
+def _table(
+    header: list[str], rows: list[list[str]], separators: set[int] | frozenset[int] = frozenset()
+) -> str:
+    """ASCII table; a rule is drawn after each row index in ``separators``."""
+    widths = [max(len(r[i]) for r in [header, *rows]) for i in range(len(header))]
+    rule = "+" + "+".join("-" * (w + 2) for w in widths) + "+"
+
+    def line(cells: list[str]) -> str:
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths, strict=True)) + " |"
+
+    out = [rule, line(header), rule]
+    for i, row in enumerate(rows):
+        out.append(line(row))
+        if i in separators:
+            out.append(rule)
+    out.append(rule)
+    return "\n".join(out)
