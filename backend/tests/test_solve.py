@@ -4,9 +4,10 @@ from typing import Any
 
 from solver.cpsat import solve
 from solver.domain import build_domains
-from solver.models import Day, Instance, TimeSlot, Weights
+from solver.models import Day, Instance, TimeSlot
 from solver.result import SolveStatus
 from solver.verify import verify
+from tests.builders import NO_SOFT
 
 Data = dict[str, Any]
 
@@ -70,8 +71,7 @@ def test_same_seed_single_worker_is_deterministic(mini_instance: Instance) -> No
 
 
 def test_hard_model_has_one_variable_per_candidate(mini_instance: Instance) -> None:
-    no_soft = Weights(group_gap=0, teacher_gap=0, teacher_day=0, teacher_avoid=0, lesson_spread=0)
-    result = solve(mini_instance.model_copy(update={"weights": no_soft}), time_limit_s=10)
+    result = solve(mini_instance.model_copy(update={"weights": NO_SOFT}), time_limit_s=10)
     n_candidates = sum(len(c) for c in build_domains(mini_instance).values())
 
     assert result.stats.num_variables == n_candidates
