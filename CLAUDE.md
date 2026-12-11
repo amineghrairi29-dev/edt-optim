@@ -60,14 +60,19 @@ glisser-déposer avec détection de conflits, remplacement d'un enseignant absen
 
 V3 — Plateforme : multi-établissements, app mobile, tableau de bord, abonnements et paiement en ligne.
 
-## Commandes (backend)
+## Commandes
 ```
+copy .env.example .env               # une fois (racine du dépôt)
+docker compose up -d --wait          # PostgreSQL (port 5434)
+
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest
-ruff check . && mypy solver
+alembic upgrade head                 # schéma de la base
+uvicorn app.main:app --reload        # API : http://localhost:8000/docs
+pytest                               # tests API ignorés si PostgreSQL est arrêté
+ruff format --check . && ruff check . && mypy solver app tests bench
 ```
 
 ## Façon de travailler

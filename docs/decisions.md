@@ -129,3 +129,82 @@ et salle) passe mal à l'échelle sur la taille L : environ 110 000 variables, e
 - **L'exactitude repose sur l'emboîtement des salles compatibles** (type + capacité). Une
   future contrainte de salle (salle imposée, équipement particulier, salle préférée) casserait
   cet emboîtement. Il faudra alors une autre condition, ou passer par le modèle direct.
+
+## 2026-12-11 — API FastAPI + PostgreSQL (V1, étape 5)
+
+### Dépendances ajoutées
+| Paquet | Raison |
+|---|---|
+| `fastapi` | API HTTP imposée par la stack ; schémas Pydantic v2 natifs et documentation OpenAPI générée. |
+| `uvicorn[standard]` | Serveur ASGI pour lancer l'API (développement, puis déploiement). |
+| `sqlalchemy` (2.x) | ORM imposé par la stack. Les modèles seront réutilisés par le worker Celery. |
+| `alembic` | Migrations du schéma, imposées par la stack. |
+| `psycopg[binary]` (3.x) | Pilote PostgreSQL. Wheels Python 3.14 disponibles ; il gère le sync comme l'async. |
+| `pydantic-settings` | Configuration par variables d'environnement ou `.env`, validée et typée. |
+| `httpx` (dev) | Requis par le `TestClient` de FastAPI. |
+
+Ces paquets sont dans les dépendances principales, car le même paquet sert l'API et le
+worker. La règle « `solver/` ne dépend ni de FastAPI ni de la base » est vérifiée par un test
+(sous-processus : importer le solveur ne charge ni `fastapi`, ni `sqlalchemy`, ni `psycopg`).
+
+### Retenu
+- **Accès base synchrone** (SQLAlchemy 2 + psycopg 3) :
+  - Celery est synchrone : le worker de l'étape 6 utilisera les mêmes modèles et la même
+    `Session`, sans deuxième moteur.
+  - L'API ne calcule rien. FastAPI exécute les routes `def` dans un pool de threads, ce qui
+    suffit pour une saisie administrative.
+  - Le flux SSE de l'étape 6 lira Redis, pas la base.
+  - psycopg 3 sait aussi faire de l'async si un besoin apparaît.
+- **Clés composites `(establishment_id, id)`** sur chaque table métier :
+  - `id` est l'identifiant métier de l'`Instance` (« T1 »).
+  - Les clés étrangères composites empêchent, au niveau de la base, qu'un cours d'un
+    établissement référence l'enseignant d'un autre.
+  - Elles sont en `ON UPDATE CASCADE` : renommer un id deviendra possible plus tard sans
+    migration. En V1, l'API ne permet pas de modifier un id (les schémas Update n'ont pas
+    d'`id`).
+  - `establishment_id` est présent partout dès maintenant, pour le multi-établissement de la V3.
+- **Nommage** : la table des groupes s'appelle `student_group` (`GROUP` est un mot réservé
+  SQL) ; l'API garde `/groups`.
+- **Ordre conservé** : une colonne `position` garde l'ordre de l'`Instance`, si bien qu'un
+  import suivi d'un export redonne le même document.
+- **Créneaux** : une ligne par (ressource, jour, créneau). Pour les enseignants, une colonne
+  `kind` (`unavailable` ou `avoid`) : un même créneau ne peut pas avoir les deux. L'API
+  refuse ce cas avant l'écriture, avec le même code et le même message que l'`Instance`.
+- **Pydantic, source de vérité** :
+  - Les schémas Create et Read sont les modèles du solveur.
+  - Les schémas Update sont partiels ; l'entité fusionnée est revalidée par le modèle du
+    solveur.
+  - Les règles entre entités restent sur `Instance`, et ne sont pas recopiées :
+    - les références sont vérifiées par l'API au moment de l'écriture (message clair) et
+      garanties par les clés étrangères ;
+    - le reste est signalé par `validate`.
+- **Erreurs structurées** : `Instance` expose ses problèmes sous la forme
+  `{code, message, entity, id}`, par exemple `slot_outside_grid`, `teacher`, `T1`. Le message
+  texte global ne change pas.
+- **`validate`** répond 200 `{valid, errors}`. Sans corps, il valide les données enregistrées.
+  Avec une `Instance` en corps, il valide ce document sans rien écrire (référence cassée dans
+  un fichier avant import).
+- **Import** : document validé en entier d'abord. Il est refusé si l'établissement a déjà des
+  données, sauf avec `replace=true`. **Export** : même format que `data/samples`, possible même
+  sur des données incomplètes (sauvegarde).
+- **Format d'erreur unique** : *problem details* (RFC 9457), `application/problem+json`,
+  avec une liste `errors` d'éléments `{code, message, entity, id, loc}`.
+- **Résolutions** : les tables `solve_run` et `assignment` existent déjà ; elles seront
+  remplies par le worker à l'étape 6.
+  - `solve_run` garde un instantané de l'`Instance` résolue.
+  - `assignment` n'a pas de clé étrangère vers les cours ni vers les salles : il appartient à
+    l'instantané.
+- **PostgreSQL 18 en conteneur**, publié sur le port **5434** : sur la machine de
+  développement, des PostgreSQL locaux occupent déjà 5432 et 5433. Le port se règle par
+  `POSTGRES_PORT` dans `.env`.
+- **Tests** sur une vraie base (`edt_optim_test`) :
+  - le schéma est reconstruit une fois par les migrations (downgrade puis upgrade) ;
+  - chaque test tourne dans une transaction annulée à la fin ;
+  - sans base disponible, les tests sont ignorés en local, mais échouent en CI
+    (`REQUIRE_DB=1`).
+
+### Points ouverts
+- Starlette signale que `httpx` est déprécié pour son `TestClient` et recommande `httpx2`. À
+  trancher avant d'ajouter cette dépendance.
+- Pas de pagination des listes en V1 (quelques centaines de lignes au plus par établissement).
+- Pas d'authentification avant l'étape 9.
