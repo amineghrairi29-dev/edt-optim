@@ -17,7 +17,9 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 RoomKind = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")]
 
 
-class _Model(BaseModel):
+class FrozenModel(BaseModel):
+    """Base for all solver data: immutable, unknown fields rejected."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
@@ -31,14 +33,14 @@ class Day(StrEnum):
     SUN = "SUN"
 
 
-class TimeSlot(_Model):
+class TimeSlot(FrozenModel):
     """One cell of the grid: a day and the index of a period within that day."""
 
     day: Day
     period: int = Field(ge=0)
 
 
-class Period(_Model):
+class Period(FrozenModel):
     """A teaching period. ``starts_block`` marks the first period after a break."""
 
     start: time
@@ -52,7 +54,7 @@ class Period(_Model):
         return self
 
 
-class TimeGrid(_Model):
+class TimeGrid(FrozenModel):
     """The weekly grid: which days are worked and the periods of each day.
 
     Periods are split into blocks (e.g. morning / afternoon). A multi-period session
@@ -95,13 +97,13 @@ class TimeGrid(_Model):
         return slot.day in self.days and slot.period < len(self.periods)
 
 
-class Teacher(_Model):
+class Teacher(FrozenModel):
     id: Id
     name: Name
     unavailable: frozenset[TimeSlot] = frozenset()
 
 
-class Room(_Model):
+class Room(FrozenModel):
     id: Id
     name: Name
     capacity: PositiveInt
@@ -109,20 +111,20 @@ class Room(_Model):
     unavailable: frozenset[TimeSlot] = frozenset()
 
 
-class Group(_Model):
+class Group(FrozenModel):
     id: Id
     name: Name
     size: PositiveInt
     unavailable: frozenset[TimeSlot] = frozenset()
 
 
-class Subject(_Model):
+class Subject(FrozenModel):
     id: Id
     name: Name
     room_kind: RoomKind = "standard"
 
 
-class Lesson(_Model):
+class Lesson(FrozenModel):
     """Weekly teaching need: a group studies a subject with a teacher.
 
     ``duration`` is the number of consecutive periods of each session.
@@ -136,7 +138,7 @@ class Lesson(_Model):
     duration: PositiveInt = 1
 
 
-class Instance(_Model):
+class Instance(FrozenModel):
     """Complete solver input."""
 
     grid: TimeGrid
