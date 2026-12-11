@@ -1,0 +1,53 @@
+{
+  "grid": {
+    "days": ["MON", "TUE", "WED", "THU", "FRI"],
+    "periods": [
+      { "start": "08:30", "end": "10:00", "starts_block": true },
+      { "start": "10:15", "end": "11:45" },
+      { "start": "13:00", "end": "14:30", "starts_block": true },
+      { "start": "14:45", "end": "16:15" }
+    ]
+  },
+  "teachers": [
+    {
+      "id": "T1",
+      "name": "Enseignant Maths",
+      "unavailable": [
+        { "day": "FRI", "period": 0 },
+        { "day": "FRI", "period": 1 },
+        { "day": "FRI", "period": 2 },
+        { "day": "FRI", "period": 3 }
+      ]
+    },
+    { "id": "T2", "name": "Enseignant Français" },
+    {
+      "id": "T3",
+      "name": "Enseignant Informatique",
+      "unavailable": [
+        { "day": "MON", "period": 0 },
+        { "day": "MON", "period": 1 }
+      ]
+    }
+  ],
+  "rooms": [
+    { "id": "R1", "name": "Salle 1", "capacity": 30 },
+    { "id": "LAB", "name": "Labo info", "capacity": 24, "kind": "lab_info" }
+  ],
+  "groups": [
+    { "id": "G1", "name": "Groupe 1", "size": 22 },
+    { "id": "G2", "name": "Groupe 2", "size": 18 }
+  ],
+  "subjects": [
+    { "id": "MATH", "name": "Mathématiques" },
+    { "id": "FR", "name": "Français" },
+    { "id": "INFO", "name": "Informatique", "room_kind": "lab_info" }
+  ],
+  "lessons": [
+    { "id": "L1", "group_id": "G1", "subject_id": "MATH", "teacher_id": "T1", "sessions_per_week": 2 },
+    { "id": "L2", "group_id": "G1", "subject_id": "FR", "teacher_id": "T2", "sessions_per_week": 2 },
+    { "id": "L3", "group_id": "G1", "subject_id": "INFO", "teacher_id": "T3", "sessions_per_week": 1, "duration": 2 },
+    { "id": "L4", "group_id": "G2", "subject_id": "MATH", "teacher_id": "T1", "sessions_per_week": 2 },
+    { "id": "L5", "group_id": "G2", "subject_id": "FR", "teacher_id": "T2", "sessions_per_week": 2 },
+    { "id": "L6", "group_id": "G2", "subject_id": "INFO", "teacher_id": "T3", "sessions_per_week": 1, "duration": 2 }
+  ]
+}
