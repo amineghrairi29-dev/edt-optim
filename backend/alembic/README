@@ -1,0 +1,5 @@
+Migrations Alembic du schéma (app/db/models.py).
+
+    alembic upgrade head                              appliquer
+    alembic revision --autogenerate -m "message"      nouvelle migration (à relire)
+    alembic check                                     modèles et migrations alignés ?

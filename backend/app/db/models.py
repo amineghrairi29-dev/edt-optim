@@ -1,0 +1,309 @@
+"""Database schema.
+
+Every business table carries ``establishment_id`` (multi-establishment arrives in V3) and
+uses the solver's business id as the second part of a composite primary key
+``(establishment_id, id)``. Composite foreign keys therefore make a reference to another
+establishment's data impossible at the database level. Business foreign keys cascade on
+update, so renaming an id can be allowed later without a migration (the V1 API does not
+allow it). ``position`` keeps the order of the solver ``Instance``, so an import followed
+by an export gives the same document back.
+
+The solver models (``solver.models``) stay the source of truth for business rules; this
+schema only stores them.
+"""
+
+import enum
+import uuid
+from datetime import datetime, time
+from typing import Any
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    Time,
+    func,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from solver.models import Day
+from solver.result import SolveMode, SolveReason, SolveStatus
+
+NAMING = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+ID_LENGTH = 64
+NAME_LENGTH = 200
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING)
+
+
+def _str_enum[E: enum.StrEnum](cls: type[E], name: str) -> Enum:
+    """VARCHAR + CHECK constraint storing the enum values (no native PostgreSQL type)."""
+    return Enum(
+        cls,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=32,
+        values_callable=lambda members: [m.value for m in members],
+        validate_strings=True,
+    )
+
+
+class SlotKind(enum.StrEnum):
+    UNAVAILABLE = "unavailable"
+    AVOID = "avoid"
+
+
+class JobStatus(enum.StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def _establishment_fk() -> Mapped[uuid.UUID]:
+    return mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"),
+        primary_key=True,
+        sort_order=-2,
+    )
+
+
+class Establishment(Base):
+    __tablename__ = "establishment"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    weights: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)  # solver Weights
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class TimeGrid(Base):
+    __tablename__ = "time_grid"
+
+    establishment_id: Mapped[uuid.UUID] = _establishment_fk()
+    days: Mapped[list[str]] = mapped_column(ARRAY(String(3)))
+
+    periods: Mapped[list[Period]] = relationship(
+        order_by="Period.index",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
+
+
+class Period(Base):
+    __tablename__ = "period"
+    __table_args__ = (CheckConstraint("index >= 0", name="index_non_negative"),)
+
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("time_grid.establishment_id", ondelete="CASCADE"), primary_key=True
+    )
+    index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    start: Mapped[time] = mapped_column(Time)
+    end: Mapped[time] = mapped_column(Time)
+    starts_block: Mapped[bool]
+
+
+class _Entity:
+    """Columns shared by business entities."""
+
+    establishment_id: Mapped[uuid.UUID] = _establishment_fk()
+    id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True, sort_order=-1)
+    position: Mapped[int] = mapped_column(sort_order=-1)
+
+
+def _name() -> Mapped[str]:
+    return mapped_column(String(NAME_LENGTH))
+
+
+def _slot_args(table: str, column: str) -> tuple[ForeignKeyConstraint, CheckConstraint]:
+    return (
+        ForeignKeyConstraint(
+            ["establishment_id", column],
+            [f"{table}.establishment_id", f"{table}.id"],
+            ondelete="CASCADE",
+            onupdate="CASCADE",
+        ),
+        CheckConstraint("period >= 0", name="period_non_negative"),
+    )
+
+
+class Teacher(_Entity, Base):
+    __tablename__ = "teacher"
+
+    name: Mapped[str] = _name()
+
+    slots: Mapped[list[TeacherSlot]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
+class TeacherSlot(Base):
+    __tablename__ = "teacher_slot"
+    __table_args__ = _slot_args("teacher", "teacher_id")
+
+    establishment_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"), primary_key=True)
+    period: Mapped[int] = mapped_column(primary_key=True)
+    # One kind per slot: a slot cannot be both avoided and unavailable.
+    kind: Mapped[SlotKind] = mapped_column(_str_enum(SlotKind, "slot_kind"))
+
+
+class Room(_Entity, Base):
+    __tablename__ = "room"
+    __table_args__ = (CheckConstraint("capacity > 0", name="capacity_positive"),)
+
+    name: Mapped[str] = _name()
+    capacity: Mapped[int]
+    kind: Mapped[str] = mapped_column(String(ID_LENGTH))
+
+    slots: Mapped[list[RoomSlot]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
+class RoomSlot(Base):
+    __tablename__ = "room_slot"
+    __table_args__ = _slot_args("room", "room_id")
+
+    establishment_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    room_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"), primary_key=True)
+    period: Mapped[int] = mapped_column(primary_key=True)
+
+
+class StudentGroup(_Entity, Base):
+    """``group`` is a reserved SQL word; the API keeps the name ``groups``."""
+
+    __tablename__ = "student_group"
+    __table_args__ = (CheckConstraint("size > 0", name="size_positive"),)
+
+    name: Mapped[str] = _name()
+    size: Mapped[int]
+
+    slots: Mapped[list[GroupSlot]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
+class GroupSlot(Base):
+    __tablename__ = "group_slot"
+    __table_args__ = _slot_args("student_group", "group_id")
+
+    establishment_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    group_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"), primary_key=True)
+    period: Mapped[int] = mapped_column(primary_key=True)
+
+
+class Subject(_Entity, Base):
+    __tablename__ = "subject"
+
+    name: Mapped[str] = _name()
+    room_kind: Mapped[str] = mapped_column(String(ID_LENGTH))
+
+
+def _reference_fk(column: str, table: str) -> ForeignKeyConstraint:
+    # NO ACTION (checked at the end of the statement) rather than RESTRICT, so deleting an
+    # establishment can cascade through lessons and their references in any order.
+    return ForeignKeyConstraint(
+        ["establishment_id", column],
+        [f"{table}.establishment_id", f"{table}.id"],
+        onupdate="CASCADE",
+    )
+
+
+class Lesson(_Entity, Base):
+    __tablename__ = "lesson"
+    __table_args__ = (
+        _reference_fk("group_id", "student_group"),
+        _reference_fk("subject_id", "subject"),
+        _reference_fk("teacher_id", "teacher"),
+        # Lookups "which lessons use this teacher / group / subject" (delete checks).
+        Index("ix_lesson_group", "establishment_id", "group_id"),
+        Index("ix_lesson_subject", "establishment_id", "subject_id"),
+        Index("ix_lesson_teacher", "establishment_id", "teacher_id"),
+        CheckConstraint("sessions_per_week > 0", name="sessions_positive"),
+        CheckConstraint("duration > 0", name="duration_positive"),
+    )
+
+    group_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    subject_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    teacher_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    sessions_per_week: Mapped[int]
+    duration: Mapped[int]
+
+
+class SolveRun(Base):
+    """One solver job (filled from step 6, by the worker).
+
+    ``instance_snapshot`` keeps the solved Instance: the data can change afterwards and
+    the timetable must stay readable.
+    """
+
+    __tablename__ = "solve_run"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), index=True
+    )
+    job_status: Mapped[JobStatus] = mapped_column(
+        _str_enum(JobStatus, "job_status"), default=JobStatus.QUEUED
+    )
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB)  # time_limit_s, seed, num_workers
+    requested_mode: Mapped[SolveMode] = mapped_column(_str_enum(SolveMode, "requested_mode"))
+    instance_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    mode: Mapped[SolveMode | None] = mapped_column(_str_enum(SolveMode, "mode"))
+    fallback_used: Mapped[bool | None]
+    status: Mapped[SolveStatus | None] = mapped_column(_str_enum(SolveStatus, "solve_status"))
+    reason: Mapped[SolveReason | None] = mapped_column(_str_enum(SolveReason, "reason"))
+    stats: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    objective_value: Mapped[int | None]
+    best_bound: Mapped[int | None]
+    score: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Assignment(Base):
+    """A placed session of a run. No foreign key to lessons or rooms: it belongs to the
+    run's snapshot, not to the live data."""
+
+    __tablename__ = "assignment"
+
+    solve_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("solve_run.id", ondelete="CASCADE"), primary_key=True
+    )
+    lesson_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    session_index: Mapped[int] = mapped_column(primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"))
+    start_period: Mapped[int]
+    room_id: Mapped[str] = mapped_column(String(ID_LENGTH))
