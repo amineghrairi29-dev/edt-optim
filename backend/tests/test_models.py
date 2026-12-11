@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from solver.models import Day, Instance, TimeGrid, TimeSlot
+from solver.models import Day, Instance, TimeGrid, TimeSlot, Weights
 
 Data = dict[str, Any]
 
@@ -31,6 +31,24 @@ def test_mini_sample_defaults_and_unavailability(mini_data: Data) -> None:
     assert teachers["T2"].unavailable == frozenset()
     assert instance.rooms[0].kind == "standard"
     assert instance.lessons[0].duration == 1
+
+
+def test_avoid_and_default_weights(mini_data: Data) -> None:
+    instance = Instance.model_validate(mini_data)
+    teachers = {t.id: t for t in instance.teachers}
+
+    assert TimeSlot(day=Day.WED, period=3) in teachers["T2"].avoid
+    assert teachers["T1"].avoid == frozenset()
+    assert instance.weights == Weights()
+
+
+def test_partial_weights_keep_other_defaults(mini_data: Data) -> None:
+    mini_data["weights"] = {"teacher_day": 0}
+
+    weights = Instance.model_validate(mini_data).weights
+
+    assert weights.teacher_day == 0
+    assert weights.group_gap == Weights().group_gap
 
 
 def test_grid_blocks(mini_data: Data) -> None:
@@ -168,6 +186,28 @@ INVALID_CASES: list[tuple[str, Callable[[Data], None], str]] = [
         "group_too_large_for_any_room",
         lambda d: d["groups"][1].update(size=40),
         "lesson 'L4': no room of kind 'standard' with capacity >= 40",
+    ),
+    (
+        "avoid_outside_grid",
+        lambda d: d["teachers"][1]["avoid"].append({"day": "SAT", "period": 0}),
+        "teacher 'T2': avoided slot SAT period 0 is outside the grid",
+    ),
+    (
+        "avoid_overlaps_unavailable",
+        lambda d: d["teachers"][0].update(
+            avoid=[{"day": "FRI", "period": 1}, {"day": "MON", "period": 0}]
+        ),
+        "teacher 'T1': slots both avoided and unavailable: FRI period 1",
+    ),
+    (
+        "negative_weight",
+        lambda d: d.update(weights={"group_gap": -1}),
+        "greater than or equal to 0",
+    ),
+    (
+        "unknown_weight",
+        lambda d: d.update(weights={"room_gap": 3}),
+        "Extra inputs are not permitted",
     ),
     (
         "no_rooms",

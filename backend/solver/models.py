@@ -10,7 +10,15 @@ from datetime import time
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    StringConstraints,
+    model_validator,
+)
 
 Id = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -98,9 +106,12 @@ class TimeGrid(FrozenModel):
 
 
 class Teacher(FrozenModel):
+    """``unavailable`` slots are forbidden; ``avoid`` slots are allowed but penalised."""
+
     id: Id
     name: Name
     unavailable: frozenset[TimeSlot] = frozenset()
+    avoid: frozenset[TimeSlot] = frozenset()
 
 
 class Room(FrozenModel):
@@ -138,6 +149,19 @@ class Lesson(FrozenModel):
     duration: PositiveInt = 1
 
 
+class Weights(FrozenModel):
+    """Weight of each soft criterion in the objective. 0 disables the criterion.
+
+    Defaults are provisional (see docs/decisions.md).
+    """
+
+    group_gap: NonNegativeInt = 10  # per free period between two sessions of a group, same day
+    teacher_gap: NonNegativeInt = 6  # same, for a teacher
+    teacher_day: NonNegativeInt = 8  # per day a teacher has at least one session
+    teacher_avoid: NonNegativeInt = 4  # per session period on a slot the teacher avoids
+    lesson_spread: NonNegativeInt = 2  # per pair of sessions of a lesson on consecutive days
+
+
 class Instance(FrozenModel):
     """Complete solver input."""
 
@@ -147,6 +171,7 @@ class Instance(FrozenModel):
     groups: tuple[Group, ...]
     subjects: tuple[Subject, ...]
     lessons: tuple[Lesson, ...]
+    weights: Weights = Weights()
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
@@ -168,12 +193,26 @@ class Instance(FrozenModel):
             ("group", self.groups),
         ):
             for res in resources:
-                for slot in sorted(res.unavailable, key=lambda s: (s.day, s.period)):
+                for slot in _sorted_slots(res.unavailable):
                     if not self.grid.contains(slot):
                         errors.append(
                             f"{label} '{res.id}': unavailable slot {slot.day} "
                             f"period {slot.period} is outside the grid"
                         )
+
+        for teacher in self.teachers:
+            for slot in _sorted_slots(teacher.avoid):
+                if not self.grid.contains(slot):
+                    errors.append(
+                        f"teacher '{teacher.id}': avoided slot {slot.day} "
+                        f"period {slot.period} is outside the grid"
+                    )
+            both = _sorted_slots(teacher.avoid & teacher.unavailable)
+            if both:
+                listed = ", ".join(f"{s.day} period {s.period}" for s in both)
+                errors.append(
+                    f"teacher '{teacher.id}': slots both avoided and unavailable: {listed}"
+                )
 
         teachers = {t.id for t in self.teachers}
         groups = {g.id: g for g in self.groups}
@@ -210,6 +249,11 @@ class Instance(FrozenModel):
         if errors:
             raise ValueError("; ".join(errors))
         return self
+
+
+def _sorted_slots(slots: Iterable[TimeSlot]) -> list[TimeSlot]:
+    week = list(Day)
+    return sorted(slots, key=lambda s: (week.index(s.day), s.period))
 
 
 def _duplicates(values: Iterable[str]) -> list[str]:
