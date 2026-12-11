@@ -5,16 +5,20 @@ then upgrade to head). Each test runs inside a transaction rolled back at the en
 routes' commits only release savepoints.
 
 Without a reachable database these tests are skipped, unless REQUIRE_DB is set (CI),
-in which case they fail.
+in which case they fail. Tests marked ``redis`` need a Redis server (REDIS_URL_TEST, a
+database emptied before each test), with REQUIRE_REDIS playing the same role.
 """
 
 import json
 import os
+import uuid
 from collections.abc import Iterator
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+import redis
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url
@@ -25,6 +29,7 @@ from alembic import command
 from app.config import get_settings
 from app.db.session import get_session
 from app.main import create_app
+from app.routers import solves
 from tests.conftest import SAMPLES_DIR
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -78,9 +83,45 @@ def session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(session: Session) -> Iterator[TestClient]:
+def dispatched() -> list[tuple[uuid.UUID, int]]:
+    """Runs sent to the worker by the API (no Celery in these tests)."""
+    return []
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> str:
+    return get_settings().redis_url_test
+
+
+@pytest.fixture
+def redis_client(redis_url: str) -> Iterator[redis.Redis]:
+    client = redis.Redis.from_url(redis_url, decode_responses=True)
+    try:
+        client.ping()
+    except redis.ConnectionError:
+        client.close()
+        if os.environ.get("REQUIRE_REDIS"):
+            raise
+        pytest.skip(f"Redis not reachable at {redis_url} (run: docker compose up -d --wait)")
+    client.flushdb()
+    yield client
+    client.close()
+
+
+@pytest.fixture
+def client(
+    session: Session, dispatched: list[tuple[uuid.UUID, int]], redis_url: str
+) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[solves.get_session_factory] = lambda: lambda: nullcontext(session)
+    app.dependency_overrides[solves.get_dispatcher] = lambda: (
+        lambda run_id, limit: dispatched.append((run_id, limit))
+    )
+    app.dependency_overrides[solves.get_redis] = lambda: redis.Redis.from_url(
+        redis_url, decode_responses=True
+    )
+    app.dependency_overrides[solves.get_redis_url] = lambda: redis_url
     with TestClient(app) as test_client:
         yield test_client
 
@@ -112,3 +153,26 @@ def assert_problem(response: Any, status: int, slug: str) -> dict[str, Any]:
     assert body["type"] == f"/problems/{slug}"
     assert body["status"] == status
     return body
+
+
+def sse_events(response: Any) -> list[tuple[str, Any, str | None]]:
+    """Parse a whole SSE response into (event, data, id); comments are ignored."""
+    events: list[tuple[str, Any, str | None]] = []
+    event, data, event_id = "message", "", None
+    for line in response.iter_lines():
+        if line == "":
+            if data:
+                events.append((event, json.loads(data), event_id))
+            event, data, event_id = "message", "", None
+        elif line.startswith("event: "):
+            event = line[7:]
+        elif line.startswith("data: "):
+            data += line[6:]
+        elif line.startswith("id: "):
+            event_id = line[4:]
+    return events
+
+
+def stream_entries(client: redis.Redis, key: str) -> list[tuple[str, dict[str, str]]]:
+    """Entries of a Redis stream (decode_responses=True), typed."""
+    return cast(list[tuple[str, dict[str, str]]], client.xrange(key))

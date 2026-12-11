@@ -3,9 +3,10 @@
 import subprocess
 import sys
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, Enum, text
 
 from alembic import command
+from app.db.models import Base
 from tests.api.conftest import alembic_config
 
 
@@ -14,6 +15,21 @@ def test_migrations_match_the_models(engine: Engine) -> None:
     with engine.connect() as connection:
         config.attributes["connection"] = connection
         command.check(config)  # raises if autogenerate would produce operations
+
+
+def test_enum_checks_accept_every_enum_value(engine: Engine) -> None:
+    """``alembic check`` does not see a new enum value: compare the CHECKs themselves."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE contype = 'c'")
+        ).all()
+    checks = {str(name): str(definition) for name, definition in rows}
+    for table in Base.metadata.tables.values():
+        for column in table.columns:
+            if isinstance(column.type, Enum):
+                definition = checks[f"ck_{table.name}_{column.type.name}"]
+                missing = [v for v in column.type.enums if f"'{v}'" not in definition]
+                assert not missing, f"{table.name}.{column.name}: {missing} not in the CHECK"
 
 
 def test_solver_does_not_import_api_or_database_code() -> None:
