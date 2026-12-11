@@ -45,6 +45,15 @@ select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
 strict = true
 plugins = ["pydantic.mypy"]
 
+# Celery ships no type information: untyped imports, and an untyped task decorator.
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["worker.tasks"]
+disallow_untyped_decorators = false
+
 [tool.pydantic-mypy]
 init_forbid_extra = true
 init_typed = true

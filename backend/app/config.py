@@ -11,10 +11,10 @@ ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://edt:edt@localhost:5434/edt_optim"
-    database_url_test: str = "postgresql+psycopg://edt:edt@localhost:5434/edt_optim_test"
-    redis_url: str = "redis://localhost:6379/0"
-    redis_url_test: str = "redis://localhost:6379/15"
+    database_url: str = "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim"
+    database_url_test: str = "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim_test"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    redis_url_test: str = "redis://127.0.0.1:6379/15"
 
     solver_num_workers: int = 8  # CP-SAT threads per solve
     worker_concurrency: int = 1  # parallel solves (prefork pool only)

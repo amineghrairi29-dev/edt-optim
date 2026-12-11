@@ -16,4 +16,4 @@ RUN pip install .
 RUN useradd --create-home edt
 USER edt
 
-CMD ["sh", "-c", "celery -A worker.app worker --pool=prefork --concurrency=${WORKER_CONCURRENCY:-1} --loglevel=info"]
+CMD ["sh", "-c", "celery -A worker.celery_app worker --pool=prefork --concurrency=${WORKER_CONCURRENCY:-1} --loglevel=info"]
