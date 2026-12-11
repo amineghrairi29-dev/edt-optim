@@ -1,8 +1,9 @@
 """Benchmark the solver on realistic instances and write docs/benchmarks.md.
 
-    python -m bench.run [--sizes S M L] [--seeds 1 2 3] [--time-limit 120] [--workers 8]
+    python -m bench.run [--sizes S M L] [--seeds 1 2 3] [--modes auto direct]
+                        [--time-limit 120] [--workers 8]
 
-One solve per (size, seed). The progress callback records every improving solution, so
+One solve per (size, seed, mode). The progress callback records every improving solution, so
 the objective at each checkpoint (10 s, 30 s, ...) comes from that single run. Only the
 part of docs/benchmarks.md between the bench markers is rewritten; the rest (analysis,
 conclusion) is kept.
@@ -22,7 +23,7 @@ from pathlib import Path
 from bench.realistic import Size, generate
 from solver.cpsat import solve
 from solver.render import gap_pct
-from solver.result import Progress, SolveStatus
+from solver.result import Progress, SolveMode, SolveStatus
 from solver.score import score
 from solver.verify import verify
 
@@ -34,6 +35,9 @@ START, END = "<!-- bench:start -->", "<!-- bench:end -->"
 class RunResult:
     size: Size
     seed: int
+    mode: SolveMode  # requested
+    used_mode: SolveMode
+    fallback: bool
     sessions: int
     variables: int
     constraints: int
@@ -48,7 +52,12 @@ class RunResult:
 
 
 def run_one(
-    size: Size, seed: int, time_limit: float, workers: int, checkpoints: list[float]
+    size: Size,
+    seed: int,
+    mode: SolveMode,
+    time_limit: float,
+    workers: int,
+    checkpoints: list[float],
 ) -> RunResult:
     case = generate(size, seed)
     events: list[Progress] = []
@@ -59,11 +68,13 @@ def run_one(
         seed=seed,
         num_workers=workers,
         on_solution=events.append,
+        mode=mode,
     )
     total_s = time.perf_counter() - started
 
     def objective_at(t: float) -> int | None:
-        found = [e.objective_value for e in events if e.elapsed_s <= t]
+        # After a fallback, only events of the mode that produced the result count.
+        found = [e.objective_value for e in events if e.elapsed_s <= t and e.mode is result.mode]
         return found[-1] if found else None
 
     violations = verify(case.instance, result.assignments) if result.status.has_solution else []
@@ -72,11 +83,14 @@ def run_one(
     return RunResult(
         size=size,
         seed=seed,
+        mode=mode,
+        used_mode=result.mode,
+        fallback=result.fallback_used,
         sessions=case.stats.sessions,
         variables=result.stats.num_variables,
         constraints=result.stats.num_constraints,
         build_s=total_s - result.solve_time_s,
-        first_solution_s=events[0].elapsed_s if events else None,
+        first_solution_s=next((e.elapsed_s for e in events if e.mode is result.mode), None),
         checkpoints={t: objective_at(t) for t in checkpoints},
         status=result.status,
         objective=result.objective_value,
@@ -98,6 +112,8 @@ def render(results: list[RunResult], args: argparse.Namespace) -> str:
         [
             "Taille",
             "Seed",
+            "Mode",
+            "Repli",
             "Séances",
             "Variables",
             "Contraintes",
@@ -109,7 +125,8 @@ def render(results: list[RunResult], args: argparse.Namespace) -> str:
     )
     lines = [
         f"_Mesuré le {date.today():%Y-%m-%d} - limite {args.time_limit:g} s, "
-        f"{args.workers} workers, seeds {', '.join(map(str, args.seeds))}._",
+        f"{args.workers} workers, seeds {', '.join(map(str, args.seeds))}, "
+        f"modes {', '.join(m.value for m in args.modes)}._",
         "",
         f"Machine : {platform.processor() or platform.machine()}, {os.cpu_count()} cœurs logiques, "
         f"{platform.system()} {platform.release()}, Python {platform.python_version()}, "
@@ -125,13 +142,21 @@ def render(results: list[RunResult], args: argparse.Namespace) -> str:
             else "-"
         )
         row = (
-            [r.size.value, str(r.seed), str(r.sessions), str(r.variables), str(r.constraints)]
+            [r.size.value, str(r.seed), r.mode.value, "oui" if r.fallback else "non"]
+            + [str(r.sessions), str(r.variables), str(r.constraints)]
             + [_fmt(r.build_s), _fmt(r.first_solution_s)]
             + [_fmt(r.checkpoints[t]) for t in cps]
             + [r.status.value, _fmt(r.bound), gap, str(r.planted_score)]
             + ["OK" if r.violations == 0 else f"{r.violations} violations"]
         )
         lines.append("| " + " | ".join(row) + " |")
+    can_fall_back = [r for r in results if r.mode is SolveMode.AUTO]
+    if can_fall_back:
+        fallbacks = sum(r.fallback for r in can_fall_back)
+        lines += [
+            "",
+            f"Replis sur le modèle direct : {fallbacks} / {len(can_fall_back)} runs auto.",
+        ]
     return "\n".join(lines)
 
 
@@ -156,6 +181,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m bench.run", description=__doc__)
     parser.add_argument("--sizes", type=Size, nargs="+", default=list(Size))
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
+    parser.add_argument(
+        "--modes", type=SolveMode, nargs="+", default=[SolveMode.AUTO, SolveMode.DIRECT]
+    )
     parser.add_argument("--time-limit", type=float, default=120.0)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--checkpoints", type=float, nargs="+", default=[10.0, 30.0, 120.0])
@@ -165,15 +193,17 @@ def main(argv: list[str] | None = None) -> int:
     results = []
     for size in args.sizes:
         for seed in args.seeds:
-            print(f"size {size} seed {seed} ...", file=sys.stderr, flush=True)
-            r = run_one(size, seed, args.time_limit, args.workers, args.checkpoints)
-            print(
-                f"  {r.status} objective {r.objective} bound {r.bound} "
-                f"first solution {_fmt(r.first_solution_s)} s, violations {r.violations}",
-                file=sys.stderr,
-                flush=True,
-            )
-            results.append(r)
+            for mode in args.modes:
+                print(f"size {size} seed {seed} mode {mode} ...", file=sys.stderr, flush=True)
+                r = run_one(size, seed, mode, args.time_limit, args.workers, args.checkpoints)
+                print(
+                    f"  {r.status} ({r.used_mode}{', fallback' if r.fallback else ''}) "
+                    f"objective {r.objective} bound {r.bound} "
+                    f"first solution {_fmt(r.first_solution_s)} s, violations {r.violations}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                results.append(r)
 
     table = render(results, args)
     print(table)
