@@ -129,7 +129,7 @@ class Period(Base):
     starts_block: Mapped[bool]
 
 
-class _Entity:
+class BusinessEntity:
     """Columns shared by business entities."""
 
     establishment_id: Mapped[uuid.UUID] = _establishment_fk()
@@ -153,7 +153,7 @@ def _slot_args(table: str, column: str) -> tuple[ForeignKeyConstraint, CheckCons
     )
 
 
-class Teacher(_Entity, Base):
+class Teacher(BusinessEntity, Base):
     __tablename__ = "teacher"
 
     name: Mapped[str] = _name()
@@ -175,7 +175,7 @@ class TeacherSlot(Base):
     kind: Mapped[SlotKind] = mapped_column(_str_enum(SlotKind, "slot_kind"))
 
 
-class Room(_Entity, Base):
+class Room(BusinessEntity, Base):
     __tablename__ = "room"
     __table_args__ = (CheckConstraint("capacity > 0", name="capacity_positive"),)
 
@@ -198,7 +198,7 @@ class RoomSlot(Base):
     period: Mapped[int] = mapped_column(primary_key=True)
 
 
-class StudentGroup(_Entity, Base):
+class StudentGroup(BusinessEntity, Base):
     """``group`` is a reserved SQL word; the API keeps the name ``groups``."""
 
     __tablename__ = "student_group"
@@ -222,7 +222,7 @@ class GroupSlot(Base):
     period: Mapped[int] = mapped_column(primary_key=True)
 
 
-class Subject(_Entity, Base):
+class Subject(BusinessEntity, Base):
     __tablename__ = "subject"
 
     name: Mapped[str] = _name()
@@ -239,7 +239,7 @@ def _reference_fk(column: str, table: str) -> ForeignKeyConstraint:
     )
 
 
-class Lesson(_Entity, Base):
+class Lesson(BusinessEntity, Base):
     __tablename__ = "lesson"
     __table_args__ = (
         _reference_fk("group_id", "student_group"),

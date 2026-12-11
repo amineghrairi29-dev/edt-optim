@@ -1,0 +1,54 @@
+"""FastAPI application.
+
+uvicorn app.main:app --reload        (from backend/, PostgreSQL running)
+"""
+
+from fastapi import FastAPI
+
+from app.errors import install_error_handlers
+from app.routers import entities, establishments, instance
+
+DESCRIPTION = """
+Saisie des données d'un établissement (enseignants, salles, groupes, matières, cours,
+grille horaire) et échange au format `Instance` du solveur.
+
+- Toutes les erreurs suivent le format *problem details* (RFC 9457), avec une liste
+  `errors` d'éléments `{code, message, entity, id, loc}`.
+- Aucun calcul d'emploi du temps ne tourne dans une requête : la résolution passera par
+  un job (étape 6).
+- Pas encore d'authentification (étape 9).
+"""
+
+TAGS = [
+    {"name": "establishments", "description": "Établissements (chaque donnée en dépend)."},
+    {"name": "settings", "description": "Grille horaire et poids des critères souples."},
+    {"name": "teachers", "description": "Enseignants, indisponibilités et créneaux à éviter."},
+    {"name": "rooms", "description": "Salles, type et capacité."},
+    {"name": "groups", "description": "Groupes d'étudiants."},
+    {"name": "subjects", "description": "Matières et type de salle requis."},
+    {"name": "lessons", "description": "Besoins horaires : groupe, matière, enseignant."},
+    {"name": "instance", "description": "Données complètes : lecture, validation, import, export."},
+    {"name": "system", "description": "État du service."},
+]
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="EDT-Optim API",
+        version="0.1.0",
+        description=DESCRIPTION,
+        openapi_tags=TAGS,
+    )
+    install_error_handlers(app)
+    app.include_router(establishments.router)
+    app.include_router(entities.router)
+    app.include_router(instance.router)
+
+    @app.get("/health", tags=["system"], summary="Liveness check")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
