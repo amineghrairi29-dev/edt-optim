@@ -4,7 +4,16 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from solver.models import Day, Instance, TimeGrid, TimeSlot, Weights
+from solver.models import (
+    Day,
+    Instance,
+    Issue,
+    IssueCode,
+    TimeGrid,
+    TimeSlot,
+    Weights,
+    consistency_issues,
+)
 
 Data = dict[str, Any]
 
@@ -242,3 +251,43 @@ def test_all_errors_are_reported_together(mini_data: Data) -> None:
     message = str(exc_info.value)
     assert "lesson 'L1': unknown teacher 'T99'" in message
     assert "lesson 'L2': unknown group 'G99'" in message
+
+
+# --- structured consistency issues ------------------------------------------------------
+
+
+def test_consistency_issues_are_structured(mini_data: Data) -> None:
+    mini_data["teachers"][1]["unavailable"] = [{"day": "MON", "period": 4}]
+    mini_data["lessons"][0]["teacher_id"] = "T99"
+
+    with pytest.raises(ValidationError) as caught:
+        Instance.model_validate(mini_data)
+
+    assert consistency_issues(caught.value) == [
+        Issue(
+            code=IssueCode.SLOT_OUTSIDE_GRID,
+            entity="teacher",
+            id="T2",
+            message="teacher 'T2': unavailable slot MON period 4 is outside the grid",
+        ),
+        Issue(
+            code=IssueCode.UNKNOWN_TEACHER,
+            entity="lesson",
+            id="L1",
+            message="lesson 'L1': unknown teacher 'T99'",
+        ),
+    ]
+    # The flat message keeps every issue, in the same order.
+    assert (
+        "teacher 'T2': unavailable slot MON period 4 is outside the grid; "
+        "lesson 'L1': unknown teacher 'T99'" in str(caught.value)
+    )
+
+
+def test_field_errors_carry_no_consistency_issue(mini_data: Data) -> None:
+    mini_data["rooms"][0]["capacity"] = 0
+
+    with pytest.raises(ValidationError) as caught:
+        Instance.model_validate(mini_data)
+
+    assert consistency_issues(caught.value) == []

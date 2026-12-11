@@ -17,8 +17,10 @@ from pydantic import (
     NonNegativeInt,
     PositiveInt,
     StringConstraints,
+    ValidationError,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 Id = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -175,80 +177,158 @@ class Instance(FrozenModel):
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
-        errors: list[str] = []
-
-        for label, items in (
-            ("teacher", self.teachers),
-            ("room", self.rooms),
-            ("group", self.groups),
-            ("subject", self.subjects),
-            ("lesson", self.lessons),
-        ):
-            for dup in _duplicates(item.id for item in items):
-                errors.append(f"duplicate {label} id '{dup}'")
-
-        for label, resources in (
-            ("teacher", self.teachers),
-            ("room", self.rooms),
-            ("group", self.groups),
-        ):
-            for res in resources:
-                for slot in _sorted_slots(res.unavailable):
-                    if not self.grid.contains(slot):
-                        errors.append(
-                            f"{label} '{res.id}': unavailable slot {slot.day} "
-                            f"period {slot.period} is outside the grid"
-                        )
-
-        for teacher in self.teachers:
-            for slot in _sorted_slots(teacher.avoid):
-                if not self.grid.contains(slot):
-                    errors.append(
-                        f"teacher '{teacher.id}': avoided slot {slot.day} "
-                        f"period {slot.period} is outside the grid"
-                    )
-            both = _sorted_slots(teacher.avoid & teacher.unavailable)
-            if both:
-                listed = ", ".join(f"{s.day} period {s.period}" for s in both)
-                errors.append(
-                    f"teacher '{teacher.id}': slots both avoided and unavailable: {listed}"
-                )
-
-        teachers = {t.id for t in self.teachers}
-        groups = {g.id: g for g in self.groups}
-        subjects = {s.id: s for s in self.subjects}
-        max_block = self.grid.max_block_size
-
-        for lesson in self.lessons:
-            where = f"lesson '{lesson.id}'"
-            group = groups.get(lesson.group_id)
-            subject = subjects.get(lesson.subject_id)
-            if group is None:
-                errors.append(f"{where}: unknown group '{lesson.group_id}'")
-            if subject is None:
-                errors.append(f"{where}: unknown subject '{lesson.subject_id}'")
-            if lesson.teacher_id not in teachers:
-                errors.append(f"{where}: unknown teacher '{lesson.teacher_id}'")
-            if lesson.duration > max_block:
-                errors.append(
-                    f"{where}: duration {lesson.duration} exceeds the largest block "
-                    f"({max_block} periods); a session cannot span a break"
-                )
-            if (
-                group is not None
-                and subject is not None
-                and not any(
-                    room.kind == subject.room_kind and room.capacity >= group.size
-                    for room in self.rooms
-                )
-            ):
-                errors.append(
-                    f"{where}: no room of kind '{subject.room_kind}' with capacity >= {group.size}"
-                )
-
-        if errors:
-            raise ValueError("; ".join(errors))
+        issues = _consistency_issues(self)
+        if issues:
+            raise PydanticCustomError(
+                CONSISTENCY_ERROR,
+                "{summary}",
+                {
+                    "summary": "; ".join(i.message for i in issues),
+                    "issues": [i.model_dump(mode="json") for i in issues],
+                },
+            )
         return self
+
+
+CONSISTENCY_ERROR = "instance_consistency"
+
+
+class IssueCode(StrEnum):
+    DUPLICATE_ID = "duplicate_id"
+    SLOT_OUTSIDE_GRID = "slot_outside_grid"
+    AVOID_UNAVAILABLE_OVERLAP = "avoid_unavailable_overlap"
+    UNKNOWN_GROUP = "unknown_group"
+    UNKNOWN_SUBJECT = "unknown_subject"
+    UNKNOWN_TEACHER = "unknown_teacher"
+    DURATION_EXCEEDS_BLOCK = "duration_exceeds_block"
+    NO_COMPATIBLE_ROOM = "no_compatible_room"
+
+
+class Issue(FrozenModel):
+    """One consistency problem of an ``Instance``, located on an entity for the interface."""
+
+    code: IssueCode
+    message: str
+    entity: str  # teacher, room, group, subject or lesson
+    id: str
+
+
+def consistency_issues(error: ValidationError) -> list[Issue]:
+    """Structured issues carried by an ``Instance`` consistency error (empty if none)."""
+    return [
+        Issue.model_validate(issue)
+        for detail in error.errors()
+        if detail["type"] == CONSISTENCY_ERROR
+        for issue in detail.get("ctx", {}).get("issues", [])
+    ]
+
+
+def _consistency_issues(instance: Instance) -> list[Issue]:
+    issues: list[Issue] = []
+
+    def add(code: IssueCode, entity: str, entity_id: str, message: str) -> None:
+        issues.append(Issue(code=code, message=message, entity=entity, id=entity_id))
+
+    for label, items in (
+        ("teacher", instance.teachers),
+        ("room", instance.rooms),
+        ("group", instance.groups),
+        ("subject", instance.subjects),
+        ("lesson", instance.lessons),
+    ):
+        for dup in _duplicates(item.id for item in items):
+            add(IssueCode.DUPLICATE_ID, label, dup, f"duplicate {label} id '{dup}'")
+
+    grid = instance.grid
+    for label, resources in (
+        ("teacher", instance.teachers),
+        ("room", instance.rooms),
+        ("group", instance.groups),
+    ):
+        for res in resources:
+            for slot in _sorted_slots(res.unavailable):
+                if not grid.contains(slot):
+                    add(
+                        IssueCode.SLOT_OUTSIDE_GRID,
+                        label,
+                        res.id,
+                        f"{label} '{res.id}': unavailable slot {slot.day} "
+                        f"period {slot.period} is outside the grid",
+                    )
+
+    for teacher in instance.teachers:
+        for slot in _sorted_slots(teacher.avoid):
+            if not grid.contains(slot):
+                add(
+                    IssueCode.SLOT_OUTSIDE_GRID,
+                    "teacher",
+                    teacher.id,
+                    f"teacher '{teacher.id}': avoided slot {slot.day} "
+                    f"period {slot.period} is outside the grid",
+                )
+        both = _sorted_slots(teacher.avoid & teacher.unavailable)
+        if both:
+            listed = ", ".join(f"{s.day} period {s.period}" for s in both)
+            add(
+                IssueCode.AVOID_UNAVAILABLE_OVERLAP,
+                "teacher",
+                teacher.id,
+                f"teacher '{teacher.id}': slots both avoided and unavailable: {listed}",
+            )
+
+    teachers = {t.id for t in instance.teachers}
+    groups = {g.id: g for g in instance.groups}
+    subjects = {s.id: s for s in instance.subjects}
+    max_block = grid.max_block_size
+
+    for lesson in instance.lessons:
+        where = f"lesson '{lesson.id}'"
+        group = groups.get(lesson.group_id)
+        subject = subjects.get(lesson.subject_id)
+        if group is None:
+            add(
+                IssueCode.UNKNOWN_GROUP,
+                "lesson",
+                lesson.id,
+                f"{where}: unknown group '{lesson.group_id}'",
+            )
+        if subject is None:
+            add(
+                IssueCode.UNKNOWN_SUBJECT,
+                "lesson",
+                lesson.id,
+                f"{where}: unknown subject '{lesson.subject_id}'",
+            )
+        if lesson.teacher_id not in teachers:
+            add(
+                IssueCode.UNKNOWN_TEACHER,
+                "lesson",
+                lesson.id,
+                f"{where}: unknown teacher '{lesson.teacher_id}'",
+            )
+        if lesson.duration > max_block:
+            add(
+                IssueCode.DURATION_EXCEEDS_BLOCK,
+                "lesson",
+                lesson.id,
+                f"{where}: duration {lesson.duration} exceeds the largest block "
+                f"({max_block} periods); a session cannot span a break",
+            )
+        if (
+            group is not None
+            and subject is not None
+            and not any(
+                room.kind == subject.room_kind and room.capacity >= group.size
+                for room in instance.rooms
+            )
+        ):
+            add(
+                IssueCode.NO_COMPATIBLE_ROOM,
+                "lesson",
+                lesson.id,
+                f"{where}: no room of kind '{subject.room_kind}' with capacity >= {group.size}",
+            )
+    return issues
 
 
 def _sorted_slots(slots: Iterable[TimeSlot]) -> list[TimeSlot]:
