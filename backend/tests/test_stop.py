@@ -8,8 +8,9 @@ import pytest
 
 from bench.realistic import Size, generate
 from solver.cpsat import solve
-from solver.models import Instance
-from solver.result import Progress, SolveMode, SolveReason, SolveStatus
+from solver.models import Day, Instance
+from solver.result import DraftAssignment, Progress, SolveMode, SolveReason, SolveStatus
+from solver.search import ProgressReporter
 from solver.verify import verify
 
 MODES = [SolveMode.AUTO, SolveMode.DIRECT]
@@ -72,12 +73,27 @@ def test_snapshots_are_throttled_and_complete(medium: Instance, mode: SolveMode)
 
     snapshots = [e for e in events if e.assignments is not None]
     assert events[0].assignments is not None  # the first solution is always sent
-    assert len(snapshots) < len(events)  # the others are throttled
     assert all(b.elapsed_s - a.elapsed_s >= 0.5 for a, b in pairwise(snapshots))
     for event in snapshots:
         assert event.assignments is not None and len(event.assignments) == sessions
         rooms = {a.room_id for a in event.assignments}
         assert (rooms == {None}) is (mode is SolveMode.TWO_PHASE)
+
+
+def test_reporter_throttles_snapshots() -> None:
+    events: list[Progress] = []
+    reporter = ProgressReporter(events.append, snapshot_interval_s=0.5)
+    reporter.start(SolveMode.DIRECT, offset_s=0.0)
+    draft = [
+        DraftAssignment(lesson_id="L1", session_index=0, day=Day.MON, start_period=0, room_id=None)
+    ]
+
+    for wall, objective in [(0.1, 9), (0.3, 8), (0.55, 7), (0.7, 6), (1.2, 5)]:
+        reporter.report(wall, objective, 0, snapshot=lambda: draft)
+
+    sent = [e.elapsed_s for e in events if e.assignments is not None]
+    assert len(events) == 5
+    assert sent == [0.1, 0.7, 1.2]  # 0.3 and 0.55 are within 0.5 s of the last snapshot
 
 
 def test_no_snapshot_unless_requested(mini_instance: Instance) -> None:
