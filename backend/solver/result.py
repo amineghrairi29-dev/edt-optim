@@ -54,6 +54,15 @@ class ScoreReport(FrozenModel):
     penalties: tuple[Penalty, ...]
 
 
+class Progress(FrozenModel):
+    """An improving solution found during the search."""
+
+    elapsed_s: NonNegativeFloat
+    objective_value: NonNegativeInt
+    best_bound: NonNegativeInt
+    solution_count: int = Field(ge=1)  # rank of this improving solution
+
+
 class ModelStats(FrozenModel):
     num_variables: NonNegativeInt
     num_constraints: NonNegativeInt

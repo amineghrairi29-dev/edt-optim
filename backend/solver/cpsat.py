@@ -21,12 +21,13 @@ Minimise the weighted soft penalties built by ``solver.soft``.
 """
 
 from collections import defaultdict
+from collections.abc import Callable
 
 from ortools.sat.python import cp_model
 
 from solver.domain import Candidate, build_domains
 from solver.models import Day, Instance
-from solver.result import Assignment, ModelStats, SolveResult, SolveStatus
+from solver.result import Assignment, ModelStats, Progress, SolveResult, SolveStatus
 from solver.score import score
 from solver.soft import ModelIndex, build_objective
 
@@ -45,15 +46,19 @@ def solve(
     time_limit_s: float = 60.0,
     seed: int = 0,
     num_workers: int = 8,
+    on_solution: Callable[[Progress], None] | None = None,
 ) -> SolveResult:
     """Place every session of every lesson without any conflict, minimising soft penalties.
 
     Results are reproducible for a given ``seed`` only with ``num_workers=1``.
+    ``on_solution`` is called from the solver thread on each improving solution; keep it
+    short. An exception it raises stops the search and is re-raised here.
     """
     model = cp_model.CpModel()
     index = _add_hard_constraints(model, instance)
     objective = build_objective(model, instance, index)
-    if objective.variables:
+    has_objective = bool(objective.variables)
+    if has_objective:
         model.minimize(
             cp_model.LinearExpr.weighted_sum(objective.variables, objective.coefficients)
         )
@@ -67,7 +72,10 @@ def solve(
     solver.parameters.max_time_in_seconds = time_limit_s
     solver.parameters.random_seed = seed
     solver.parameters.num_workers = num_workers
-    raw_status = solver.solve(model)
+    callback = _ProgressCallback(on_solution, has_objective) if on_solution else None
+    raw_status = solver.solve(model, callback)
+    if callback is not None and callback.error is not None:
+        raise callback.error
 
     if raw_status not in _STATUS:
         raise RuntimeError(f"CP-SAT returned {solver.status_name(raw_status)}")
@@ -78,7 +86,6 @@ def solve(
 
     chosen = [c for c, var in index.choices if solver.boolean_value(var)]
     assignments = tuple(_to_assignments(chosen))
-    has_objective = bool(objective.variables)
     return SolveResult(
         status=status,
         assignments=assignments,
@@ -88,6 +95,36 @@ def solve(
         best_bound=round(solver.best_objective_bound) if has_objective else 0,
         score=score(instance, assignments),
     )
+
+
+class _ProgressCallback(cp_model.CpSolverSolutionCallback):
+    """Forwards each strictly improving solution to the user callback as a ``Progress``."""
+
+    def __init__(self, on_solution: Callable[[Progress], None], has_objective: bool) -> None:
+        super().__init__()
+        self._on_solution = on_solution
+        self._has_objective = has_objective
+        self._best: int | None = None
+        self._count = 0
+        self.error: BaseException | None = None
+
+    def on_solution_callback(self) -> None:
+        objective = round(self.objective_value) if self._has_objective else 0
+        if self._best is not None and objective >= self._best:
+            return
+        self._best = objective
+        self._count += 1
+        progress = Progress(
+            elapsed_s=self.wall_time,
+            objective_value=objective,
+            best_bound=round(self.best_objective_bound) if self._has_objective else 0,
+            solution_count=self._count,
+        )
+        try:
+            self._on_solution(progress)
+        except Exception as exc:
+            self.error = exc
+            self.stop_search()
 
 
 def _add_hard_constraints(model: cp_model.CpModel, instance: Instance) -> ModelIndex:
