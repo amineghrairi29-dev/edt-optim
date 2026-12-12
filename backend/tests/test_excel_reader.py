@@ -3,6 +3,7 @@ import json
 import re
 import zipfile
 from datetime import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -568,3 +569,27 @@ def test_rows_at_the_limit_are_read() -> None:
     rows = [(f"X{i}", f"Enseignant {i}") for i in range(layout.MAX_DATA_ROWS)]
     result = preview(append(template, TEACHERS, rows))
     assert result.counts.teachers == layout.MAX_DATA_ROWS
+
+
+# --- other spreadsheets -----------------------------------------------------------------
+
+LIBREOFFICE = Path(__file__).parent / "fixtures" / "filled-by-libreoffice.xlsx"
+
+
+def test_template_filled_then_saved_by_libreoffice() -> None:
+    """The template filled by frontend/e2e/helpers/fill-template.py, then opened and saved
+    again by LibreOffice 7.4 (headless): another producer, same Instance."""
+    result = preview(LIBREOFFICE.read_bytes())
+
+    assert result.errors == []
+    assert [(w.code, w.sheet, w.row, w.column) for w in result.warnings] == [
+        ("excel_room_kind_normalized", ROOMS, 4, "D"),
+        ("excel_reference_case", LESSONS, 3, "D"),
+    ]
+    instance = result.instance
+    assert instance is not None
+    assert [p.start for p in instance.grid.periods] == [time(8, 30), time(10, 15), time(13, 0)]
+    assert [d.value for d in instance.grid.days] == ["MON", "TUE", "WED"]
+    assert [t.id for t in instance.teachers] == ["T1", "T2"]
+    assert len(instance.teachers[0].unavailable) == 3  # Wednesday, whole day
+    assert len(instance.teachers[1].avoid) == 1
