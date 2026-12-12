@@ -332,7 +332,9 @@ async def follow_solve(
     return StreamingResponse(
         _stream(request, client, sessions, establishment_id, run_id, cursor, state, last_progress),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # no-transform: a compressing proxy would buffer the whole stream. Next.js
+        # (`next start`) gzips responses and only skips those marked no-transform.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 

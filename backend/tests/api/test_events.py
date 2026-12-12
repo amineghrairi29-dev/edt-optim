@@ -62,6 +62,9 @@ def _follow(client: TestClient, eid: str, run_id: uuid.UUID, **headers: str) -> 
     with client.stream("GET", url, headers=headers) as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
+        # Proxies must neither compress nor buffer the stream (see docs/decisions.md).
+        assert "no-transform" in response.headers["cache-control"]
+        assert response.headers["x-accel-buffering"] == "no"
         return sse_events(response)
 
 

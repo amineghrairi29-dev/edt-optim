@@ -407,3 +407,15 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
 ### Points ouverts
 - « درس » pour *Cours* et « المُحلِّل » pour *Solveur* : à valider avec un établissement.
 - Relecture par un locuteur natif du milieu scolaire avant la mise en production.
+
+## 2026-12-12 — Écran Emploi du temps et génération animée (V1, étape 7b)
+
+### Retenu
+- **SSE à travers le rewrite Next.js** : testé avant l'écran. `next start` compresse les réponses
+  en gzip, y compris `text/event-stream`, et le flux n'arrivait alors au navigateur qu'à sa
+  fin (8 événements espacés de 0,5 s, tous reçus d'un bloc à 4 s). Le proxy lui-même ne
+  bufferise pas. L'API envoie désormais `Cache-Control: no-cache, no-transform` : le
+  middleware de compression de Next.js (comme la plupart des proxys et CDN) ne transforme pas
+  ces réponses. Vérifié : événements reçus en temps réel, `Last-Event-ID` transmis, la
+  déconnexion du navigateur ferme le flux côté API. On garde la compression pour le reste
+  du site (pas de `compress: false`).
