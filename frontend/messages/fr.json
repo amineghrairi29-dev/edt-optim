@@ -377,6 +377,7 @@
       "excel_invalid_nature": "Indisponible ou À éviter attendu : « {value} ».",
       "excel_avoid_only_teacher": "Seul un enseignant peut avoir des créneaux à éviter.",
       "excel_unknown_criterion": "Critère inconnu : « {value} ».",
+      "excel_id_number": "Identifiant « {value} » lu comme un nombre : un zéro en tête (007) a pu être perdu. Mettez la colonne au format Texte.",
       "excel_reference_case": "« {value} » corrigé en « {fixed} ».",
       "excel_room_kind_normalized": "Type de salle « {value} » lu comme « {fixed} ».",
       "excel_not_xlsx": "Seuls les fichiers .xlsx sont acceptés (ni .xls, ni .csv, ni classeur à macros).",

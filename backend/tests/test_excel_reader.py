@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from app.excel import layout, writer
 from app.excel.reader import ExcelPreview, SheetIssue, read_workbook
@@ -304,6 +305,7 @@ def test_corrections_are_never_silent() -> None:
     result = preview(_typed_by_hand())
 
     assert [(w.code, w.sheet, w.row, w.column, w.value, w.fixed) for w in result.warnings] == [
+        ("excel_id_number", "ENSEIGNANTS", 4, "B", "12", "12"),
         ("excel_room_kind_normalized", "Salles", 3, "D", "Labo Info", "labo_info"),
         ("excel_room_kind_normalized", "Matières", 3, "C", "Labo Info", "labo_info"),
         ("excel_reference_case", "Cours", 2, "B", "g1", "G1"),
@@ -311,6 +313,57 @@ def test_corrections_are_never_silent() -> None:
         ("excel_reference_case", "Indisponibilités", 4, "B", "lab", "LAB"),  # the user's title
     ]
     assert result.valid  # warnings never block
+
+
+def test_id_columns_are_text_formatted(mini: bytes) -> None:
+    wb = load_workbook(io.BytesIO(mini))
+
+    for spec in layout.SHEETS:
+        ws = wb[spec.name]
+        for c, column in enumerate(spec.columns, start=1):
+            letter = get_column_letter(c)
+            fmt = "@" if column.is_id else "General"
+            # The column default (cells typed later) and the exported cells.
+            assert ws.column_dimensions[letter].number_format == fmt, (spec.name, letter)
+            if spec.name in (TEACHERS, LESSONS, SLOTS):
+                assert ws.cell(spec.data_row, c).number_format == fmt, (spec.name, letter)
+    assert {(s.name, c.key) for s in layout.SHEETS for c in s.columns if c.is_id} == {
+        *((s.name, "id") for s in layout.ENTITY_SHEETS),
+        (LESSONS, "group_id"),
+        (LESSONS, "subject_id"),
+        (LESSONS, "teacher_id"),
+        (SLOTS, "id"),
+    }
+
+
+def _with_teacher(content: bytes, ident: Any) -> bytes:
+    """A new teacher ``ident`` (row 6), one lesson (row 9) and one slot (row 14) of theirs."""
+    content = append(content, TEACHERS, [(ident, "M. Zéro")])
+    content = append(content, LESSONS, [("L7", "G2", "FR", ident, 1)])
+    return append(content, SLOTS, [("Enseignant", ident, "Lundi", None, "Indisponible")])
+
+
+def test_text_id_keeps_its_leading_zeros(mini: bytes) -> None:
+    result = preview(_with_teacher(mini, "007"))
+
+    assert result.errors == [] and result.warnings == []
+    assert result.instance is not None
+    teacher = result.instance.teachers[-1]
+    assert teacher.id == "007" and len(teacher.unavailable) == 4
+    assert result.instance.lessons[-1].teacher_id == "007"
+
+
+def test_id_read_as_a_number_is_a_warning(mini: bytes) -> None:
+    """Excel turned 007 into 7 before the reader: say so on every id cell concerned."""
+    result = preview(_with_teacher(mini, 7))
+
+    assert result.errors == []
+    assert [(w.code, w.sheet, w.row, w.column, w.value, w.fixed) for w in result.warnings] == [
+        ("excel_id_number", TEACHERS, 6, "A", "7", "7"),
+        ("excel_id_number", LESSONS, 9, "D", "7", "7"),
+        ("excel_id_number", SLOTS, 14, "B", "7", "7"),
+    ]
+    assert {w.header for w in result.warnings} == {"Identifiant", "Enseignant"}
 
 
 def test_ambiguous_case_is_not_corrected(mini: bytes) -> None:

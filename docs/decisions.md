@@ -580,8 +580,20 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   probablement ignorée. La saisie à la main reste acceptée et le serveur contrôle tout.
 - **LibreOffice réduit les plages des listes** à environ 1 000 lignes quand il réenregistre en
   `.xlsx` : au-delà, plus de liste déroulante, mais la saisie et l'import restent corrects.
-- Un identifiant purement numérique saisi avec des zéros en tête (`007`) devient `7` si la
-  cellule n'est pas au format texte : c'est Excel qui le convertit, avant la lecture.
+- ~~Un identifiant purement numérique saisi avec des zéros en tête (`007`) devient `7`~~ :
+  corrigé après l'étape 7c, voir ci-dessous.
 - Modèle en arabe (en-têtes et noms de feuilles) : plus tard.
 - Derrière un proxy en production, limiter aussi la taille des requêtes au niveau du proxy
   (`client_max_body_size`).
+
+### Correctif : identifiants au format Texte
+- Les colonnes d'identifiants (`Identifiant` de chaque feuille, `Groupe` / `Matière` /
+  `Enseignant` de « Cours ») ont le format Texte (`@`), comme style par défaut de la colonne
+  et sur chaque cellule exportée : `007` tapé dans le modèle reste `007`.
+- Vérifié dans LibreOffice 7.4 par une vraie saisie (`.uno:EnterString`, qui passe par le
+  même traitement que le clavier) : `007` reste `'007'` dans « Identifiant » et devient `7`
+  dans « Nom » (format Standard). `setFormula` de l'API UNO ignore le format : il ne sert pas
+  de test.
+- Un identifiant lu dans une cellule nombre (format changé, données collées) donne un
+  avertissement `excel_id_number` sur sa cellule : le zéro en tête a déjà été perdu par le
+  tableur, le lecteur ne peut pas le retrouver. L'identifiant est gardé tel quel (`7`).

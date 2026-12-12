@@ -29,6 +29,7 @@ _HEADER_FILL = PatternFill("solid", fgColor="0A2A66")
 _HEADER_FONT = Font(bold=True, color="FFF8EC")
 _EXAMPLE_FONT = Font(italic=True, color="5B4A2E")
 _TITLE_FONT = Font(bold=True, size=14, color="0A2A66")
+_TEXT_FORMAT = "@"
 _LAST_ROW = layout.FIRST_ROW + layout.MAX_DATA_ROWS  # example row + data rows
 
 # Characters that make a spreadsheet read a typed value as a formula.
@@ -65,7 +66,9 @@ def _workbook(data: dict[str, Any] | None) -> bytes:
             _put(ws, layout.FIRST_ROW, c, value).font = _EXAMPLE_FONT
         for r, values in enumerate(rows[spec.name], start=spec.data_row):
             for c, value in enumerate(values, start=1):
-                _put(ws, r, c, value)
+                cell = _put(ws, r, c, value)
+                if spec.columns[c - 1].is_id:
+                    cell.number_format = _TEXT_FORMAT
     _validations(wb, sheets)
 
     out = BytesIO()
@@ -76,7 +79,11 @@ def _workbook(data: dict[str, Any] | None) -> bytes:
 def _sheet(wb: Workbook, spec: layout.Sheet) -> Worksheet:
     ws: Worksheet = wb.create_sheet(spec.name)
     for c, column in enumerate(spec.columns, start=1):
-        ws.column_dimensions[get_column_letter(c)].width = column.width
+        dimension = ws.column_dimensions[get_column_letter(c)]
+        dimension.width = column.width
+        if column.is_id:
+            # Column default: a value typed later is text too (007 is not turned into 7).
+            dimension.number_format = _TEXT_FORMAT
         if not column.header:
             continue
         cell = ws.cell(1, c, column.header)

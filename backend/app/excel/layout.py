@@ -27,6 +27,7 @@ class Column:
     required: bool = True  # an empty cell is an error
     note: str = ""  # comment shown on the header
     aliases: tuple[str, ...] = ()
+    is_id: bool = False  # an identifier: Text cell format, so that 007 stays 007
 
     def matches(self, header: Any) -> bool:
         if not isinstance(header, str):
@@ -94,7 +95,7 @@ GRID = Sheet(
 TEACHERS = Sheet(
     name="Enseignants",
     columns=(
-        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code")),
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
         Column("name", "Nom", 32),
     ),
     example=("T1", "Mme Ben Salah"),
@@ -104,7 +105,7 @@ TEACHERS = Sheet(
 ROOMS = Sheet(
     name="Salles",
     columns=(
-        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code")),
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
         Column("name", "Nom", 28),
         Column("capacity", "Capacité", 12, note="Nombre de places."),
         Column("kind", "Type de salle", 18, required=False, note=_KIND_NOTE, aliases=("Type",)),
@@ -116,7 +117,7 @@ ROOMS = Sheet(
 GROUPS = Sheet(
     name="Groupes",
     columns=(
-        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code")),
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
         Column("name", "Nom", 28),
         Column("size", "Effectif", 12, note="Nombre d'élèves du groupe."),
     ),
@@ -127,7 +128,7 @@ GROUPS = Sheet(
 SUBJECTS = Sheet(
     name="Matières",
     columns=(
-        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code")),
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
         Column("name", "Nom", 28),
         Column(
             "room_kind", "Type de salle", 18, required=False, note=_KIND_NOTE, aliases=("Type",)
@@ -140,14 +141,27 @@ SUBJECTS = Sheet(
 LESSONS = Sheet(
     name="Cours",
     columns=(
-        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code")),
-        Column("group_id", "Groupe", 16, note="Identifiant d'un groupe (feuille Groupes)."),
-        Column("subject_id", "Matière", 16, note="Identifiant d'une matière (feuille Matières)."),
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
+        Column(
+            "group_id",
+            "Groupe",
+            16,
+            note="Identifiant d'un groupe (feuille Groupes).",
+            is_id=True,
+        ),
+        Column(
+            "subject_id",
+            "Matière",
+            16,
+            note="Identifiant d'une matière (feuille Matières).",
+            is_id=True,
+        ),
         Column(
             "teacher_id",
             "Enseignant",
             16,
             note="Identifiant d'un enseignant (feuille Enseignants).",
+            is_id=True,
         ),
         Column(
             "sessions_per_week",
@@ -188,6 +202,7 @@ SLOTS = Sheet(
             16,
             note="Identifiant de l'enseignant, de la salle ou du groupe.",
             aliases=("Id", "Code"),
+            is_id=True,
         ),
         Column("day", "Jour", 14, note="Lundi, Lun, الاثنين..."),
         Column(
@@ -251,7 +266,8 @@ README = (
     "importée. Saisissez vos données à partir de la ligne 3, ou remplacez l'exemple.",
     "Les listes déroulantes sont une aide : vous pouvez toujours taper la valeur à la main.",
     "Jours : Lundi, Lun, الاثنين... Heures : 8h30, 08:30 ou 8:30.",
-    "Identifiants : lettres, chiffres, - et _ (sans espace).",
+    "Identifiants : lettres, chiffres, - et _ (sans espace). Leurs colonnes sont au format "
+    "Texte : 007 reste 007. Si vous les collez d'ailleurs, gardez ce format.",
     "Les cours et les indisponibilités désignent enseignants, salles et groupes par leur "
     "identifiant.",
     "Rien n'est enregistré avant la confirmation : l'aperçu signale chaque erreur avec sa "

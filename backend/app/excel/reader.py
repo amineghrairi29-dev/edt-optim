@@ -349,7 +349,22 @@ class _Reader:
                 )
                 if value is not None:
                     item[key] = value
+                    if column.is_id:
+                        self._number_id(at, key, raw[key])
             items.append(item)
+
+    def _number_id(self, at: _Row, key: str, raw: Any) -> None:
+        """An id read from a number cell: Excel already dropped any leading zero (007 -> 7)."""
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            ident = vals.text(raw)
+            self.warn(
+                "excel_id_number",
+                f"identifier '{ident}' read from a number cell: leading zeros are lost",
+                at,
+                key,
+                ident,
+                ident,
+            )
 
     def _room_kind(self, at: _Row, key: str, raw: Any) -> str:
         kind = vals.room_kind(raw)
@@ -401,6 +416,8 @@ class _Reader:
             loc: tuple[str | int, ...] = ("slots", at.row)
             resource = self.cell(at, raw, "resource", _resource, loc)
             ident = self.cell(at, raw, "id", vals.identifier, loc)
+            if ident is not None:
+                self._number_id(at, "id", raw["id"])
             day = self.cell(at, raw, "day", vals.day, loc)
             nature = self.optional(at, raw, "nature", _nature, loc) or "unavailable"
             periods = self._slot_periods(at, raw)
