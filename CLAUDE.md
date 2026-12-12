@@ -81,7 +81,7 @@ npm ci
 npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000)
 npm run api:schema && npm run api:types   # après un changement de l'API (venv backend actif)
 npm run lint && npm run format:check && npm run typecheck && npm test
-npm run test:e2e                     # Playwright : API (8001, base de test) + build (3100)
+npm run test:e2e                     # Playwright : API (8001, base de test), worker Celery (Redis base 14), build (3100)
 ```
 
 ## Façon de travailler

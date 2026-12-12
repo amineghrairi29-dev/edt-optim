@@ -132,9 +132,19 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 30
+      redis: # broker and progress stream of the Celery worker started by Playwright
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
 
     env:
       E2E_DATABASE_URL: postgresql+psycopg://edt:edt@localhost:5432/edt_optim_test
+      E2E_REDIS_URL: redis://127.0.0.1:6379/14
       PYTHON: python
 
     steps:

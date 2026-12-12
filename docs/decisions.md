@@ -464,3 +464,13 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   retournement, ni glissement, ni halo.
 - **Taille M** : seule la vue choisie est rendue (une trentaine de carreaux, pas 190), les
   instantanés arrivent au plus deux fois par seconde.
+- **Test de bout en bout avec un vrai worker** : Playwright démarre l'API (8001), un worker
+  Celery (pool solo, sous Windows comme sous Linux) et le build de l'interface (3100). Le
+  worker n'a pas d'URL : Playwright attend sa ligne « ready. » (`webServer.wait.stderr`). API
+  et worker utilisent la base Redis 14 : un worker de développement (base 0) ne prend jamais
+  une tâche de bout en bout. Le scénario génère `mini.json`, vérifie que le flux SSE traverse
+  le rewrite sans compression, parcourt les trois vues, le rapport de score et l'historique.
+  La CI ajoute un service Redis au job e2e.
+- **Vérification dans un vrai navigateur** : captures sur `mini.json` et `m.json` (6 jours). Le
+  rapport de score passe sous la grille (à côté seulement en `2xl`) pour que six jours
+  tiennent ; les noms des carreaux passent à la ligne au lieu d'être coupés.

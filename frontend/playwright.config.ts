@@ -5,7 +5,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * End-to-end: a dedicated API on port 8001 against the test database (never the dev data),
- * and a production build of the frontend on port 3100 whose /api rewrite points at it.
+ * a Celery worker, and a production build of the frontend on port 3100 whose /api rewrite
+ * points at the API. API and worker share Redis database 14: a development worker (database
+ * 0) never takes an end-to-end task.
  */
 const API_PORT = 8001;
 const WEB_PORT = 3100;
@@ -19,6 +21,8 @@ const databaseUrl =
   process.env.E2E_DATABASE_URL ??
   process.env.DATABASE_URL_TEST ??
   "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim_test";
+const redisUrl = process.env.E2E_REDIS_URL ?? "redis://127.0.0.1:6379/14";
+const backendEnv = { DATABASE_URL: databaseUrl, REDIS_URL: redisUrl, SOLVER_NUM_WORKERS: "4" };
 
 export default defineConfig({
   testDir: "./e2e",
@@ -37,8 +41,17 @@ export default defineConfig({
     {
       command: `"${python}" -m alembic upgrade head && "${python}" -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
       cwd: backend,
-      env: { DATABASE_URL: databaseUrl },
+      env: backendEnv,
       url: `http://127.0.0.1:${API_PORT}/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      // Solo pool: works on Windows and Linux alike; one solve at a time is enough here.
+      command: `"${python}" -m celery -A worker.celery_app worker --pool=solo --loglevel=info`,
+      cwd: backend,
+      env: backendEnv,
+      wait: { stderr: /ready\./ },
       reuseExistingServer: false,
       timeout: 60_000,
     },
