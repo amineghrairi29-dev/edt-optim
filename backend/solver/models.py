@@ -64,6 +64,11 @@ class Period(FrozenModel):
         return self
 
 
+GRID_DUPLICATE_DAY = "duplicate_day"
+GRID_FIRST_NOT_BLOCK = "first_period_not_block"
+GRID_OVERLAP = "period_overlap"
+
+
 class TimeGrid(FrozenModel):
     """The weekly grid: which days are worked and the periods of each day.
 
@@ -77,16 +82,26 @@ class TimeGrid(FrozenModel):
     @model_validator(mode="after")
     def _check_grid(self) -> Self:
         errors: list[str] = []
+        # Same problems, structured (in the error's ctx) so a reader can locate them.
+        problems: list[dict[str, str | int]] = []
         duplicates = _duplicates(self.days)
         if duplicates:
             errors.append(f"duplicate days: {', '.join(duplicates)}")
+            problems.extend({"kind": GRID_DUPLICATE_DAY, "day": str(d)} for d in duplicates)
         if not self.periods[0].starts_block:
             errors.append("the first period must start a block (starts_block=true)")
+            problems.append({"kind": GRID_FIRST_NOT_BLOCK, "period": 0})
         for i, (prev, nxt) in enumerate(zip(self.periods, self.periods[1:], strict=False)):
             if nxt.start < prev.end:
                 errors.append(f"period {i + 1} starts before period {i} ends")
+                problems.append({"kind": GRID_OVERLAP, "period": i + 1})
         if errors:
-            raise ValueError("; ".join(errors))
+            # Same type and message as a plain ValueError ("value_error", "Value error, ...").
+            raise PydanticCustomError(
+                "value_error",
+                "Value error, {summary}",
+                {"summary": "; ".join(errors), "grid_problems": problems},
+            )
         return self
 
     @property
