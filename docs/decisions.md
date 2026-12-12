@@ -674,8 +674,29 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
 ### Points ouverts
 - Après une modification de `backend/app/export`, reconstruire le conteneur :
   `docker compose up -d --build exporter`.
-- Deux matières peuvent avoir la même couleur (10 couleurs, hachage) : le nom est toujours
-  écrit sur le carreau et dans la légende. Le choix manuel d'une couleur viendra plus tard.
+- ~~Deux matières peuvent avoir la même couleur (hachage seul)~~ : corrigé, voir ci-dessous.
 - Très grandes grilles (plus de 10 créneaux par jour) : les lignes descendent à 6 mm et le texte
   à 7,5 pt ; au-delà, un nom long est coupé.
 - Logo de l'établissement (image envoyée) : pas en V1, le logo EDT-Optim est utilisé.
+
+## 2026-12-12 — Couleurs des matières sans collision (V1, après l'étape 8)
+
+### Retenu
+- **Avant** : la couleur d'une matière venait du seul hachage de son id ; avec 10 couleurs, deux
+  matières d'un petit établissement partageaient souvent la même (`m.json` : 16 matières sur
+  8 couleurs seulement, quatre d'entre elles portées par 3 matières chacune).
+- **Attribution par établissement** (`assign_tiles` / `assignTiles`) :
+  - matières triées par id, en unités UTF-16 (ordre du `sort()` par défaut de JavaScript ;
+    Python trie sur l'encodage UTF-16 BE, qui donne le même ordre) ;
+  - la n-ième des dix premières reçoit la n-ième couleur : jusqu'à dix matières, aucune
+    collision ;
+  - au-delà, le hachage FNV-1a de l'id (les couleurs se répètent forcément).
+- **Une seule règle, deux implémentations vérifiées ensemble** : `data/tile-vectors.json` contient
+  des vecteurs (mini.json, ordre et doublons, dix matières, ordre des unités UTF-16, plus de
+  dix) lus par `backend/tests/test_export.py` et `frontend/src/lib/tiles.test.ts`.
+- **Quel ensemble de matières** : à l'écran Emploi du temps et dans les exports, les matières
+  de l'instantané du run (le PDF et l'écran d'un même run ont donc toujours les mêmes
+  couleurs) ; dans les écrans de saisie, les matières actuelles de l'établissement. Ajouter
+  ou renommer une matière peut décaler les couleurs des suivantes dans l'ordre : c'est le prix
+  de l'absence de collision sans couleur stockée. Le choix manuel (couleur enregistrée)
+  viendra plus tard.

@@ -29,7 +29,14 @@ Fond `#FFF8EC`, texte `#0A2A66`, texte secondaire `#5B4A2E`, bordure `#E2CFA6`, 
 (texte blanc uniquement sur `#C2410C`). Référence : artboard « 1 · Mosaïque tunisienne ».
 
 ### Carreaux (couleur par matière)
-Attribuée automatiquement de façon stable (hachage de l'id de la matière), modifiable par l'utilisateur.
+Attribuée automatiquement au niveau de l'établissement, sans collision pour les dix premières
+matières : les matières sont triées par identifiant (unités UTF-16, l'ordre du tri par défaut de
+JavaScript), la n-ième des dix premières reçoit la n-ième couleur du tableau ci-dessous. Au-delà de
+dix, les couleurs se répètent : une matière prend celle du hachage de son identifiant (FNV-1a).
+Une seule règle pour l'écran, le PDF et l'Excel (`frontend/src/lib/tiles.ts`,
+`backend/app/export/tiles.py`), vérifiée des deux côtés sur les mêmes vecteurs
+(`data/tile-vectors.json`). Choix manuel par l'utilisateur : plus tard.
+Le nom de la matière est toujours écrit sur le carreau : la couleur aide, elle ne suffit jamais.
 Chaque couleur a son encre ; contraste texte ≥ 4.5:1 vérifié par un test (`frontend/src/lib/tiles.test.ts`).
 
 | Nom | Fond | Encre |
