@@ -287,3 +287,67 @@ licence de Redis 8 pose problème au déploiement, Valkey est une alternative co
 - Pas de reprise d'un run interrompu : un run tué est `failed`, il faut en relancer un.
 - Les streams expirent après 24 h ; l'historique durable est en base (`solve_run`,
   `assignment`).
+
+## 2026-12-12 — Frontend : socle et écrans de saisie (V1, étape 7a)
+
+### Dépendances ajoutées (`frontend/package.json`)
+| Paquet | Raison |
+|---|---|
+| `next` 16, `react` 19 | Imposés par la stack (App Router). |
+| `tailwindcss` 4 (+ `@tailwindcss/turbopack`) | Imposé. Les tokens de `docs/design.md` sont des variables CSS (`globals.css`), exposées par `@theme`. |
+| `radix-ui`, `class-variance-authority`, `cn`, `lucide-react`, `sonner`, `tw-animate-css` | Dépendances des composants shadcn/ui (copiés dans `src/components/ui`, restylés aux tokens). `cn` remplace `clsx` + `tailwind-merge` dans la version actuelle de shadcn. `shadcn` (dev) fournit la feuille `shadcn/tailwind.css`. |
+| `motion` | Framer Motion, sous son nom de paquet actuel (`motion/react`). |
+| `next-intl` | i18n imposée : FR par défaut, AR préparé (RTL). |
+| `@tanstack/react-query` | Cache des données serveur : chargement, erreurs, invalidation après écriture, état partagé (rapport de `validate`). Évite un état global fait main. |
+| `openapi-typescript` (dev) | Génère `src/api/schema.d.ts` depuis l'OpenAPI de FastAPI : une seule source de vérité pour les types (Pydantic). |
+| `openapi-fetch` | Client unique (≈ 6 ko) typé par ces types : chemins, paramètres, corps et réponses vérifiés à la compilation, sans générer de code d'exécution. |
+| `vitest`, `@vitejs/plugin-react`, `jsdom`, `@testing-library/*` (dev) | Tests des composants. |
+| `@playwright/test` (dev) | Test de bout en bout. |
+| `prettier`, `prettier-plugin-tailwindcss`, `eslint-config-prettier` (dev) | Format ; ESLint vient de `create-next-app` (`eslint-config-next`, qui embarque jsx-a11y). |
+
+Écartés : `react-hook-form` et `zod`. Pydantic reste la seule source des règles : les
+formulaires gardent les attributs HTML (`required`, `min`, `pattern`, `type="time"`) pour une
+aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon champ.
+
+### Retenu
+- **Pas de `cacheComponents`** (activé par défaut par `create-next-app` 16.5) : la locale est
+  lue dans un cookie par le layout racine, donc chaque page est dynamique, et les données sont
+  chargées dans le navigateur par TanStack Query. À revoir quand Next.js l'imposera (prochaine
+  version majeure).
+- **Locale sans préfixe d'URL** : cookie `NEXT_LOCALE` (application d'administration, pas de
+  SEO). `<html lang dir>` suit la locale. Les clés absentes de `ar.json` retombent sur le
+  français. ESLint (`react/jsx-no-literals`) refuse tout texte en dur dans le JSX.
+- **Établissement dans l'URL** : `/` liste et crée les établissements ; `/e/{id}/…` porte
+  toutes les pages (liens profonds, et multi-établissements de la V3 sans refonte).
+- **Proxy `/api` → FastAPI** par `rewrites` de Next.js : même origine, pas de CORS, et le SSE
+  de l'étape 7b passera par le même chemin. Les rewrites sont figées au build (`API_ORIGIN`).
+- **Types générés** : `python -m app.export_openapi` écrit `frontend/openapi.json` sans
+  serveur ; `npm run api:types` en tire les types. La CI échoue si l'un des deux est en
+  retard sur l'API.
+- **Erreurs** : un `ErrorItem` va sur le champ nommé par son `loc` ; sans `loc`, son `code`
+  décide (`duplicate_id` → identifiant, `unknown_teacher` → enseignant, etc.) ; le reste
+  s'affiche en tête du formulaire. Les messages sont traduits par code ; un code inconnu
+  garde le message de l'API.
+- **« Vérifier »** : le rapport est gardé dans le cache de requêtes. Chaque erreur est un lien
+  vers la ligne (`?highlight=id`, défilement, focus, contour) ; les lignes en erreur des
+  tableaux sont surlignées en `danger` à 15 %. Les erreurs identiques d'une même entité sont
+  regroupées avec un compteur.
+- **Mini-grille des créneaux** : vrais boutons, un seul arrêt de tabulation, flèches (inversées
+  en RTL). Enseignant : libre → indisponible → à éviter → libre ; salle et groupe : deux états.
+  Chaque état a une icône en plus de sa couleur.
+- **Couleur des matières** : attribuée par hachage stable (FNV-1a) de l'id parmi les 10
+  carreaux. Le choix manuel sera stocké **plus tard en base côté interface, jamais dans
+  `Instance`** : le solveur n'en a pas besoin.
+- **Cobalt** passe de `#2F6BFF` à `#2F6AFF` : le contraste avec le blanc était de 4,499:1. Un
+  test vérifie désormais le contraste de chaque carreau et des textes du thème nuit.
+- **États vides et chargement** : créneaux en pointillés `border` et texte `text-muted`, pas de
+  spinner.
+- **Test de bout en bout** : Playwright démarre sa propre API (port 8001, base
+  `edt_optim_test`, migrations appliquées) et un build de l'interface (port 3100) : les
+  données de développement ne sont jamais touchées.
+
+### Points ouverts
+- Sous Windows, Vitest échoue (« failed to find the current suite ») si le terminal est dans
+  `c:\…` en minuscule : lancer les tests depuis `C:\…`.
+- Le sélecteur de fichier d'import garde le texte natif du navigateur.
+- Traductions arabes à compléter (seules la navigation et « Vérifier » le sont).
