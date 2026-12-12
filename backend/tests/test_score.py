@@ -2,7 +2,7 @@ import subprocess
 import sys
 
 from solver.models import Day, Instance
-from solver.result import Assignment, Criterion
+from solver.result import Assignment, Criterion, Penalty, SessionRef
 from solver.score import score
 from tests.builders import only, slots, tiny
 from tests.test_verify import VALID
@@ -38,6 +38,51 @@ def test_hand_written_mini_solution(mini_instance: Instance) -> None:
     assert "teacher 'T3' comes on WED" in messages
     assert "teacher 'T2' teaches L5#0 on avoided slot MON period 3" in messages
     assert "lesson 'L1' has sessions on consecutive days MON and TUE" in messages
+
+
+def _ref(lesson: str, index: int) -> SessionRef:
+    return SessionRef(lesson_id=lesson, session_index=index)
+
+
+def _find(penalties: tuple[Penalty, ...], message: str) -> Penalty:
+    return next(p for p in penalties if p.message == message)
+
+
+def test_penalties_refer_to_their_sessions(mini_instance: Instance) -> None:
+    """Each penalty names its resource, slot and sessions, to be shown on a timetable."""
+    penalties = score(mini_instance, VALID).penalties
+
+    gap = _find(penalties, "teacher 'T1' has a gap on MON period 1")
+    assert (gap.teacher_id, gap.group_id, gap.day, gap.period) == ("T1", None, Day.MON, 1)
+    assert gap.sessions == (_ref("L1", 0), _ref("L4", 0))  # just before and after
+
+    day = _find(penalties, "teacher 'T2' comes on TUE")
+    assert (day.teacher_id, day.day, day.period) == ("T2", Day.TUE, None)
+    assert day.sessions == (_ref("L2", 1), _ref("L5", 1))
+
+    avoid = _find(penalties, "teacher 'T2' teaches L5#0 on avoided slot MON period 3")
+    assert (avoid.teacher_id, avoid.day, avoid.period) == ("T2", Day.MON, 3)
+    assert avoid.sessions == (_ref("L5", 0),)
+
+    spread = _find(penalties, "lesson 'L1' has sessions on consecutive days MON and TUE")
+    assert (spread.lesson_id, spread.day) == ("L1", Day.MON)
+    assert spread.sessions == (_ref("L1", 0), _ref("L1", 1))
+
+
+def test_gap_refers_to_the_sessions_around_it() -> None:
+    """A wide gap: every free period refers to the same two sessions, a double one included."""
+    instance = tiny(
+        lessons=[("A", "G", "T1", 1, 2), ("B", "G", "T2", 1)],
+        blocks=(5,),
+        weights=only(group_gap=1),
+    )
+
+    report = score(instance, [_a("A", 0, "MON", 0), _a("B", 0, "MON", 4, "R1")])
+
+    assert [(p.group_id, p.period, p.sessions) for p in report.penalties] == [
+        ("G", 2, (_ref("A", 0), _ref("B", 0))),
+        ("G", 3, (_ref("A", 0), _ref("B", 0))),
+    ]
 
 
 def test_lunch_break_alone_is_not_a_gap() -> None:

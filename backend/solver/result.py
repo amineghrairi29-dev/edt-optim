@@ -52,9 +52,31 @@ class Criterion(StrEnum):
     LESSON_SPREAD = "LESSON_SPREAD"
 
 
+class SessionRef(FrozenModel):
+    """A session of a timetable: the ``session_index``-th session of lesson ``lesson_id``."""
+
+    lesson_id: Id
+    session_index: NonNegativeInt
+
+
 class Penalty(FrozenModel):
+    """One penalised unit, with what it refers to (to explain it and show it on a timetable).
+
+    - GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,
+      and the sessions just before and after the gap;
+    - TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;
+    - TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;
+    - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.
+    """
+
     criterion: Criterion
     message: str
+    teacher_id: Id | None = None
+    group_id: Id | None = None
+    lesson_id: Id | None = None
+    day: Day | None = None
+    period: NonNegativeInt | None = None
+    sessions: tuple[SessionRef, ...] = ()
 
 
 class CriterionScore(FrozenModel):

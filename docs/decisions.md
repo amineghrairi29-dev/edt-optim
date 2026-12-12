@@ -419,3 +419,10 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   ces réponses. Vérifié : événements reçus en temps réel, `Last-Event-ID` transmis, la
   déconnexion du navigateur ferme le flux côté API. On garde la compression pour le reste
   du site (pas de `compress: false`).
+- **Pénalités structurées** : chaque `Penalty` garde son `message` et nomme aussi ce qu'elle
+  concerne : `teacher_id` / `group_id` / `lesson_id`, `day`, `period` et `sessions`
+  (`lesson_id`, `session_index`). Trou : les séances juste avant et juste après ; jour de
+  présence : les séances de l'enseignant ce jour-là ; vœu : la séance ; étalement : les
+  séances des deux jours. L'interface met ces carreaux en évidence et traduit la pénalité à
+  partir de ces champs, pas du message (anglais, destiné aux journaux et à la CLI). Les champs
+  ont des valeurs par défaut : les scores déjà enregistrés se relisent sans migration.

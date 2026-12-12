@@ -11,11 +11,27 @@ referring to unknown lessons are ignored.
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import pairwise
+from typing import NamedTuple
 
 from solver.models import Day, Instance, TimeSlot
-from solver.result import Assignment, Criterion, CriterionScore, Penalty, ScoreReport
+from solver.result import (
+    Assignment,
+    Criterion,
+    CriterionScore,
+    Penalty,
+    ScoreReport,
+    SessionRef,
+)
 
 _WEEK = list(Day)
+
+
+class _Held(NamedTuple):
+    """A session held by a teacher or a group: periods ``start`` to ``end`` (excluded)."""
+
+    start: int
+    end: int
+    ref: SessionRef
 
 
 def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
@@ -35,25 +51,39 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
         key=lambda a: (lesson_order[a.lesson_id], a.session_index),
     )
 
-    # (kind, resource id) -> day -> occupied periods
+    # (kind, resource id) -> day -> occupied periods, and the sessions there
     busy: defaultdict[tuple[str, str], defaultdict[Day, set[int]]] = defaultdict(
         lambda: defaultdict(set)
     )
-    lesson_days: defaultdict[str, set[Day]] = defaultdict(set)
-    found: dict[Criterion, list[str]] = {c: [] for c in Criterion}
+    held: defaultdict[tuple[str, str], defaultdict[Day, list[_Held]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    lesson_sessions: defaultdict[str, defaultdict[Day, list[SessionRef]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    found: dict[Criterion, list[Penalty]] = {c: [] for c in Criterion}
 
     for a in placed:
         lesson = lessons[a.lesson_id]
         teacher = teachers[lesson.teacher_id]
+        ref = SessionRef(lesson_id=a.lesson_id, session_index=a.session_index)
         periods = range(a.start_period, a.start_period + lesson.duration)
-        busy[("teacher", lesson.teacher_id)][a.day].update(periods)
-        busy[("group", lesson.group_id)][a.day].update(periods)
-        lesson_days[a.lesson_id].add(a.day)
+        for key in (("teacher", lesson.teacher_id), ("group", lesson.group_id)):
+            busy[key][a.day].update(periods)
+            held[key][a.day].append(_Held(a.start_period, periods.stop, ref))
+        lesson_sessions[a.lesson_id][a.day].append(ref)
         for p in periods:
             if TimeSlot(day=a.day, period=p) in teacher.avoid:
                 found[Criterion.TEACHER_AVOID].append(
-                    f"teacher '{teacher.id}' teaches {a.lesson_id}#{a.session_index} "
-                    f"on avoided slot {a.day} period {p}"
+                    Penalty(
+                        criterion=Criterion.TEACHER_AVOID,
+                        message=f"teacher '{teacher.id}' teaches {a.lesson_id}#{a.session_index} "
+                        f"on avoided slot {a.day} period {p}",
+                        teacher_id=teacher.id,
+                        day=a.day,
+                        period=p,
+                        sessions=(ref,),
+                    )
                 )
 
     for kind, criterion, resources in (
@@ -65,21 +95,50 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
                 occupied = busy[(kind, res_id)].get(day)
                 if not occupied:
                     continue
+                sessions = held[(kind, res_id)][day]
                 for p in range(min(occupied), max(occupied)):
-                    if p not in occupied:
-                        found[criterion].append(f"{kind} '{res_id}' has a gap on {day} period {p}")
+                    if p in occupied:
+                        continue
+                    before = max((h for h in sessions if h.end <= p), key=lambda h: h.end)
+                    after = min((h for h in sessions if h.start > p), key=lambda h: h.start)
+                    found[criterion].append(
+                        Penalty(
+                            criterion=criterion,
+                            message=f"{kind} '{res_id}' has a gap on {day} period {p}",
+                            teacher_id=res_id if kind == "teacher" else None,
+                            group_id=res_id if kind == "group" else None,
+                            day=day,
+                            period=p,
+                            sessions=(before.ref, after.ref),
+                        )
+                    )
 
     for teacher in instance.teachers:
         for day in _WEEK:
             if busy[("teacher", teacher.id)].get(day):
-                found[Criterion.TEACHER_DAY].append(f"teacher '{teacher.id}' comes on {day}")
+                found[Criterion.TEACHER_DAY].append(
+                    Penalty(
+                        criterion=Criterion.TEACHER_DAY,
+                        message=f"teacher '{teacher.id}' comes on {day}",
+                        teacher_id=teacher.id,
+                        day=day,
+                        sessions=tuple(h.ref for h in held[("teacher", teacher.id)][day]),
+                    )
+                )
 
     for lesson in instance.lessons:
-        days = lesson_days.get(lesson.id, set())
+        by_day = lesson_sessions[lesson.id]
         for first, second in pairwise(_WEEK):
-            if first in days and second in days:
+            if first in by_day and second in by_day:
                 found[Criterion.LESSON_SPREAD].append(
-                    f"lesson '{lesson.id}' has sessions on consecutive days {first} and {second}"
+                    Penalty(
+                        criterion=Criterion.LESSON_SPREAD,
+                        message=f"lesson '{lesson.id}' has sessions on consecutive days "
+                        f"{first} and {second}",
+                        lesson_id=lesson.id,
+                        day=first,
+                        sessions=(*by_day[first], *by_day[second]),
+                    )
                 )
 
     criteria: list[CriterionScore] = []
@@ -88,16 +147,16 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
         weight = weights[criterion]
         if weight == 0:
             continue
-        messages = found[criterion]
+        items = found[criterion]
         criteria.append(
             CriterionScore(
                 criterion=criterion,
                 weight=weight,
-                count=len(messages),
-                penalty=weight * len(messages),
+                count=len(items),
+                penalty=weight * len(items),
             )
         )
-        penalties.extend(Penalty(criterion=criterion, message=m) for m in messages)
+        penalties.extend(items)
 
     return ScoreReport(
         total=sum(c.penalty for c in criteria),

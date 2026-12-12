@@ -608,13 +608,86 @@
       },
       "Penalty": {
         "additionalProperties": false,
+        "description": "One penalised unit, with what it refers to (to explain it and show it on a timetable).\n\n- GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,\n  and the sessions just before and after the gap;\n- TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;\n- TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;\n- LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.",
         "properties": {
           "criterion": {
             "$ref": "#/components/schemas/Criterion"
           },
+          "day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Day"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          },
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "sessions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SessionRef"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "teacher_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Id"
           }
         },
         "required": [
@@ -840,6 +913,30 @@
           "penalties"
         ],
         "title": "ScoreReport",
+        "type": "object"
+      },
+      "SessionRef": {
+        "additionalProperties": false,
+        "description": "A session of a timetable: the ``session_index``-th session of lesson ``lesson_id``.",
+        "properties": {
+          "lesson_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Lesson Id",
+            "type": "string"
+          },
+          "session_index": {
+            "minimum": 0.0,
+            "title": "Session Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lesson_id",
+          "session_index"
+        ],
+        "title": "SessionRef",
         "type": "object"
       },
       "SolveMode": {

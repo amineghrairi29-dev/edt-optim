@@ -694,11 +694,34 @@ export interface components {
             /** Num Variables */
             num_variables: number;
         };
-        /** Penalty */
+        /**
+         * Penalty
+         * @description One penalised unit, with what it refers to (to explain it and show it on a timetable).
+         *
+         *     - GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,
+         *       and the sessions just before and after the gap;
+         *     - TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;
+         *     - TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;
+         *     - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.
+         */
         Penalty: {
             criterion: components["schemas"]["Criterion"];
+            day?: components["schemas"]["Day"] | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Lesson Id */
+            lesson_id?: string | null;
             /** Message */
             message: string;
+            /** Period */
+            period?: number | null;
+            /**
+             * Sessions
+             * @default []
+             */
+            sessions: components["schemas"]["SessionRef"][];
+            /** Teacher Id */
+            teacher_id?: string | null;
         };
         /**
          * Period
@@ -789,6 +812,16 @@ export interface components {
             penalties: components["schemas"]["Penalty"][];
             /** Total */
             total: number;
+        };
+        /**
+         * SessionRef
+         * @description A session of a timetable: the ``session_index``-th session of lesson ``lesson_id``.
+         */
+        SessionRef: {
+            /** Lesson Id */
+            lesson_id: string;
+            /** Session Index */
+            session_index: number;
         };
         /**
          * SolveMode
