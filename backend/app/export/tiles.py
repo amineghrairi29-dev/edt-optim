@@ -1,6 +1,8 @@
-"""Tile colours of the exports: the same palette and the same hash as the web interface
-(``frontend/src/lib/tiles.ts``, docs/design.md "Carreaux"), checked by a test."""
+"""Tile colours of the exports: the same palette and the same assignment as the web
+interface (``frontend/src/lib/tiles.ts``, docs/design.md "Carreaux"), checked by tests on
+shared vectors (``data/tile-vectors.json``)."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 PAPER = "#FFF8EC"  # day theme background (docs/design.md)
@@ -47,8 +49,23 @@ def hash_id(value: str) -> int:
     return h
 
 
-def tile_of(subject_id: str) -> Tile:
-    return TILES[hash_id(subject_id) % len(TILES)]
+def _utf16(value: str) -> bytes:
+    """Sort key in UTF-16 code units: the order of JavaScript's default sort."""
+    return value.encode("utf-16-be")
+
+
+def assign_tiles(subject_ids: Iterable[str]) -> dict[str, Tile]:
+    """A tile for each subject of an establishment, without collision for the first ten.
+
+    Subjects are sorted by id (UTF-16 code units, as in TypeScript): the n-th of the first
+    ten gets the n-th colour of the palette, so ten subjects never share a colour. Beyond
+    ten, colours repeat: a subject takes the colour of its id's hash.
+    """
+    ordered = sorted(set(subject_ids), key=_utf16)
+    return {
+        sid: TILES[i] if i < len(TILES) else TILES[hash_id(sid) % len(TILES)]
+        for i, sid in enumerate(ordered)
+    }
 
 
 # --- contrast (WCAG 2) ------------------------------------------------------------------

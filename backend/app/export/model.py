@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.export.labels import LABELS, Labels, Locale, ViewKind
-from app.export.tiles import Tile, tile_of
+from app.export.tiles import Tile, assign_tiles
 from solver.models import Day, Group, Instance, Lesson, Room, Teacher
 from solver.result import Assignment
 
@@ -165,6 +165,7 @@ def _page(
     rooms = {r.id: r.name for r in instance.rooms}
     grid = instance.grid
     periods = grid.periods
+    tiles = assign_tiles(s.id for s in instance.subjects)  # same colours on every page
 
     def shown(a: Assignment, lesson: Lesson) -> bool:
         if kind == "group":
@@ -196,7 +197,7 @@ def _page(
             subject=subjects.get(lesson.subject_id, lesson.subject_id),
             left=left,
             right=right,
-            tile=tile_of(lesson.subject_id),
+            tile=tiles[lesson.subject_id],
             span=last - a.start_period + 1,
             start=_hhmm(periods[a.start_period].start),
             end=_hhmm(periods[last].end),
@@ -218,7 +219,7 @@ def _page(
                 cells.append(Cell("free"))
         rows.append(Row("period", _hhmm(period.start), _hhmm(period.end), tuple(cells)))
 
-    legend = tuple(LegendItem(s.name, tile_of(s.id)) for s in instance.subjects if s.id in used)
+    legend = tuple(LegendItem(s.name, tiles[s.id]) for s in instance.subjects if s.id in used)
     return Page(kind, entity_id, name, tuple(rows), legend)
 
 

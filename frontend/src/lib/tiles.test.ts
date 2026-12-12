@@ -2,9 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { hashId, TILE_NAMES, tileOf } from "./tiles";
+import { assignTiles, hashId, TILE_NAMES, tileIn } from "./tiles";
 
 const css = readFileSync(resolve("src/app/globals.css"), "utf8");
+/** Shared with backend/tests/test_export.py: screen, PDF and Excel give the same colours. */
+const vectors = JSON.parse(readFileSync(resolve("../data/tile-vectors.json"), "utf8")) as {
+  hash: Record<string, number>;
+  assignments: { name: string; subjects: string[]; tiles: Record<string, string> }[];
+};
 
 function token(name: string): string {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css);
@@ -24,11 +29,29 @@ function contrast(a: string, b: string): number {
 }
 
 describe("tile colours", () => {
-  it("are stable for an id and spread over the palette", () => {
-    expect(tileOf("MATH")).toBe(tileOf("MATH"));
-    expect(hashId("MATH")).toBe(hashId("MATH"));
-    const used = new Set(Array.from({ length: 200 }, (_, i) => tileOf(`S${i}`)));
-    expect(used.size).toBe(TILE_NAMES.length);
+  it.each(Object.entries(vectors.hash))("hash of %s matches the shared vectors", (id, hash) => {
+    expect(hashId(id)).toBe(hash);
+  });
+
+  it.each(vectors.assignments)("assignment matches the shared vectors: $name", (vector) => {
+    expect(Object.fromEntries(assignTiles(vector.subjects))).toEqual(vector.tiles);
+  });
+
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    "%i subjects never share a colour",
+    (count) => {
+      const ids = Array.from({ length: count }, (_, i) => `X${hashId(String(i)).toString(16)}`);
+      expect(new Set(assignTiles(ids).values()).size).toBe(count);
+    },
+  );
+
+  it("takes the hash beyond ten subjects, and for an unknown one", () => {
+    const ids = Array.from({ length: 25 }, (_, i) => `S${String(i).padStart(2, "0")}`);
+    const tiles = assignTiles(ids);
+    for (const id of ids.slice(10)) {
+      expect(tiles.get(id)).toBe(TILE_NAMES[hashId(id) % TILE_NAMES.length]);
+    }
+    expect(tileIn(tiles, "ZZZ")).toBe(TILE_NAMES[hashId("ZZZ") % TILE_NAMES.length]);
   });
 
   it.each(TILE_NAMES)("%s ink has a contrast of at least 4.5:1", (name) => {

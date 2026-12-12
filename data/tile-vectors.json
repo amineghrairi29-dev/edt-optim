@@ -1,0 +1,120 @@
+{
+  "description": "Shared vectors of the subject tile colours: backend/app/export/tiles.py and frontend/src/lib/tiles.ts must both give these results (tests on both sides).",
+  "hash": {
+    "MATH": 2585714703,
+    "FR": 1993561969,
+    "INFO": 218589765,
+    "é": 1812687940,
+    "labo_info-2": 672912733
+  },
+  "assignments": [
+    {
+      "name": "mini.json",
+      "subjects": [
+        "MATH",
+        "FR",
+        "INFO"
+      ],
+      "tiles": {
+        "FR": "cobalt",
+        "INFO": "terracotta",
+        "MATH": "sky"
+      }
+    },
+    {
+      "name": "order and duplicates do not matter",
+      "subjects": [
+        "INFO",
+        "MATH",
+        "FR",
+        "MATH"
+      ],
+      "tiles": {
+        "FR": "cobalt",
+        "INFO": "terracotta",
+        "MATH": "sky"
+      }
+    },
+    {
+      "name": "ten subjects, ten colours",
+      "subjects": [
+        "S9",
+        "S8",
+        "S7",
+        "S6",
+        "S5",
+        "S4",
+        "S3",
+        "S2",
+        "S1",
+        "S0"
+      ],
+      "tiles": {
+        "S0": "cobalt",
+        "S1": "terracotta",
+        "S2": "sky",
+        "S3": "saffron",
+        "S4": "turquoise",
+        "S5": "mauve",
+        "S6": "rose",
+        "S7": "olive",
+        "S8": "sand",
+        "S9": "slate"
+      }
+    },
+    {
+      "name": "UTF-16 code unit order",
+      "subjects": [
+        "S10",
+        "S2",
+        "S1",
+        "b",
+        "B",
+        "_x",
+        "-y",
+        "9"
+      ],
+      "tiles": {
+        "-y": "cobalt",
+        "9": "terracotta",
+        "B": "sky",
+        "S1": "saffron",
+        "S10": "turquoise",
+        "S2": "mauve",
+        "_x": "rose",
+        "b": "olive"
+      }
+    },
+    {
+      "name": "beyond ten, the hash",
+      "subjects": [
+        "M00",
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11"
+      ],
+      "tiles": {
+        "M00": "cobalt",
+        "M01": "terracotta",
+        "M02": "sky",
+        "M03": "saffron",
+        "M04": "turquoise",
+        "M05": "mauve",
+        "M06": "rose",
+        "M07": "olive",
+        "M08": "sand",
+        "M09": "slate",
+        "M10": "olive",
+        "M11": "sand"
+      }
+    }
+  ]
+}

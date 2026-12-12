@@ -1,6 +1,7 @@
 """Exports: pages (pure model), tile colours and the timetable workbook (no Pango needed)."""
 
 import io
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -12,12 +13,15 @@ from openpyxl.cell.rich_text import CellRichText
 from app.export.labels import LABELS
 from app.export.model import ExportRequest, build_document, file_name
 from app.export.pdf import page_layout, render_html
-from app.export.tiles import INK, INK_MUTED, PAPER, TILES, contrast, hash_id, tile_of
+from app.export.tiles import INK, INK_MUTED, PAPER, TILES, assign_tiles, contrast, hash_id
 from app.export.xlsx import FIRST_GRID_ROW, render_xlsx
 from solver.models import Day
 from tests.export_helpers import ARABIC_SUBJECTS, ARABIC_TEACHER, export_input, solved
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+VECTORS = json.loads(
+    (Path(__file__).resolve().parents[2] / "data" / "tile-vectors.json").read_text("utf-8")
+)
 
 
 # --- tile colours ------------------------------------------------------------------------
@@ -33,14 +37,31 @@ def test_palette_is_the_one_of_the_web_interface() -> None:
         assert f"--color-tile-{tile.name}-ink: {tile.ink.lower()};" in css
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    # Values of hashId (frontend/src/lib/tiles.ts), computed with Node.
-    [("MATH", 2585714703), ("FR", 1993561969), ("INFO", 218589765), ("é", 1812687940)],
-)
+@pytest.mark.parametrize(("value", "expected"), VECTORS["hash"].items())
 def test_hash_matches_the_web_interface(value: str, expected: int) -> None:
     assert hash_id(value) == expected
-    assert tile_of(value) is TILES[expected % len(TILES)]
+
+
+@pytest.mark.parametrize("case", VECTORS["assignments"], ids=lambda c: c["name"])
+def test_assignment_matches_the_shared_vectors(case: dict[str, object]) -> None:
+    """Same vectors as frontend/src/lib/tiles.test.ts: screen, PDF and Excel agree."""
+    subjects = case["subjects"]
+    assert isinstance(subjects, list)
+    tiles = {sid: tile.name for sid, tile in assign_tiles(subjects).items()}
+    assert tiles == case["tiles"]
+
+
+@pytest.mark.parametrize("count", range(1, 11))
+def test_up_to_ten_subjects_never_share_a_colour(count: int) -> None:
+    ids = [f"X{hash_id(str(i)):x}" for i in range(count)]  # ids in no particular order
+    assert len({t.name for t in assign_tiles(ids).values()}) == count
+
+
+def test_beyond_ten_subjects_colours_come_from_the_hash() -> None:
+    ids = [f"S{i:02d}" for i in range(25)]
+    tiles = assign_tiles(ids)
+    assert len({tiles[i].name for i in ids[:10]}) == 10
+    assert all(tiles[i] is TILES[hash_id(i) % len(TILES)] for i in ids[10:])
 
 
 @pytest.mark.parametrize("tile", TILES, ids=lambda t: t.name)
@@ -126,7 +147,9 @@ def test_legend_lists_the_subjects_of_the_page_in_order() -> None:
 
     by_teacher = {p.id: [item.subject for item in p.legend] for p in doc.pages}
     assert by_teacher == {"T1": ["Mathématiques"], "T2": ["Français"], "T3": ["Informatique"]}
-    assert doc.pages[0].legend[0].tile is tile_of("MATH")
+    colours = {item.subject: item.tile.name for p in doc.pages for item in p.legend}
+    # mini.json: FR, INFO, MATH sorted, the first three colours, the same on every page.
+    assert colours == {"Français": "cobalt", "Informatique": "terracotta", "Mathématiques": "sky"}
 
 
 def test_selected_ids_keep_their_order_once() -> None:
@@ -227,8 +250,9 @@ def test_workbook_tiles_carry_the_subject_colour() -> None:
     subjects = Counter(str(t.value).split("\n")[0] for t in tiles)
     assert subjects == {"Mathématiques": 2, "Français": 2, "Informatique": 1}
     names = {s.name: s.id for s in instance.subjects}
+    colours = assign_tiles(names.values())
     for cell in tiles:
-        tile = tile_of(names[str(cell.value).split("\n")[0]])
+        tile = colours[names[str(cell.value).split("\n")[0]]]
         assert cell.fill.fgColor.rgb.endswith(tile.fill.lstrip("#"))
     merged = [str(m) for m in ws.merged_cells.ranges]
     assert len(merged) == 2  # the break band and the double session

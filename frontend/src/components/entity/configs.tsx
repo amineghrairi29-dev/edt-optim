@@ -7,6 +7,7 @@ import type { TimeSlot } from "@/api/client";
 import type { EntityKind, EntityRow } from "@/api/endpoints";
 import { useEntities } from "@/api/queries";
 import { SubjectSwatch } from "@/components/subject-swatch";
+import { assignTiles, tileIn } from "@/lib/tiles";
 
 import type { FieldSpec, FormValues } from "./entity-form";
 
@@ -82,7 +83,9 @@ export function useEntityConfig<K extends EntityKind>(
 ): EntityConfig<EntityRow<K>> {
   const needsRefs = kind === "lessons";
   const groups = useEntities(e, "groups", needsRefs);
-  const subjects = useEntities(e, "subjects", needsRefs);
+  // Subjects: also for their colours, assigned over all of them (same list as the screen).
+  const subjects = useEntities(e, "subjects", needsRefs || kind === "subjects");
+  const tiles = assignTiles((subjects.data ?? []).map((s) => s.id));
   const teachers = useEntities(e, "teachers", needsRefs);
   const nameOf = <R extends { id: string; name: string }>(rows: R[] | undefined, id: string) =>
     rows?.find((r) => r.id === id)?.name ?? id;
@@ -194,7 +197,7 @@ export function useEntityConfig<K extends EntityKind>(
       toBody: (v) => ({ id: str(v, "id"), name: str(v, "name"), room_kind: str(v, "room_kind") }),
       columns: [
         { header: "id", cell: (r) => r.id },
-        { header: "name", cell: (r) => <SubjectSwatch id={r.id} name={r.name} /> },
+        { header: "name", cell: (r) => <SubjectSwatch tile={tileIn(tiles, r.id)} name={r.name} /> },
         { header: "room_kind", cell: (r) => r.room_kind },
       ],
     },
@@ -213,7 +216,7 @@ export function useEntityConfig<K extends EntityKind>(
           required: true,
           options: (subjects.data ?? []).map((s) => ({
             value: s.id,
-            label: <SubjectSwatch id={s.id} name={`${s.name} (${s.id})`} />,
+            label: <SubjectSwatch tile={tileIn(tiles, s.id)} name={`${s.name} (${s.id})`} />,
           })),
         },
         {
@@ -258,7 +261,10 @@ export function useEntityConfig<K extends EntityKind>(
         {
           header: "subject_id",
           cell: (r) => (
-            <SubjectSwatch id={r.subject_id} name={nameOf(subjects.data, r.subject_id)} />
+            <SubjectSwatch
+              tile={tileIn(tiles, r.subject_id)}
+              name={nameOf(subjects.data, r.subject_id)}
+            />
           ),
         },
         { header: "teacher_id", cell: (r) => nameOf(teachers.data, r.teacher_id) },

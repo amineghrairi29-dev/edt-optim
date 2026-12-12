@@ -79,7 +79,7 @@ services:
       REQUIRE_PDF: "1"
     volumes:
       - ./backend:/app
-      - ./data/samples:/data/samples:ro
+      - ./data:/data:ro
     command: ["pytest", "-m", "pdf", "-p", "no:cacheprovider"]
 
 volumes:

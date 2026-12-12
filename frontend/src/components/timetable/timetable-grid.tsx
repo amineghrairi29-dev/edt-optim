@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
 import type { Day, Instance } from "@/api/client";
-import { tileOf, tileStyle } from "@/lib/tiles";
+import { assignTiles, tileIn, tileStyle, type TileName } from "@/lib/tiles";
 import {
   durationOf,
   gridRows,
@@ -64,6 +64,7 @@ export function TimetableGrid({
   const lines = periodLines(rows);
   const lessons = lessonsById(instance);
   const names = namesOf(instance);
+  const colours = assignTiles(instance.subjects.map((s) => s.id));
 
   return (
     <div
@@ -159,6 +160,7 @@ export function TimetableGrid({
                 lesson={lesson}
                 view={view}
                 names={names}
+                colour={tileIn(colours, lesson.subject_id)}
                 dimmed={highlight !== null && !highlight.sessions.has(sessionKeyOf(tile))}
                 highlighted={highlight?.sessions.has(sessionKeyOf(tile)) ?? false}
               />
@@ -191,6 +193,7 @@ function TileFace({
   lesson,
   view,
   names,
+  colour,
   dimmed,
   highlighted,
 }: {
@@ -199,6 +202,7 @@ function TileFace({
   lesson: { subject_id: string; teacher_id: string; group_id: string };
   view: View;
   names: Names;
+  colour: TileName;
   dimmed: boolean;
   highlighted: boolean;
 }) {
@@ -228,7 +232,7 @@ function TileFace({
         dimmed && "opacity-35",
         highlighted && "ring-[3px] ring-primary ring-offset-2 ring-offset-background",
       )}
-      style={tileStyle(tileOf(lesson.subject_id))}
+      style={tileStyle(colour)}
     >
       <span aria-hidden="true" className="diamond absolute end-2 top-2 size-1.5 opacity-40" />
       <span className="pe-4 text-[15px] leading-tight font-bold break-words hyphens-auto">
