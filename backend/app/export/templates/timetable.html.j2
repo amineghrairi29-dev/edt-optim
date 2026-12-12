@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="{{ doc.locale }}" dir="{{ doc.labels.direction }}">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.labels.title }} · {{ doc.establishment }}</title>
+<style>
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Latin.ttf"); }
+@font-face { font-family: "Cairo"; src: url("fonts/Cairo-Arabic.ttf"); }
+@font-face { font-family: "Reem Kufi"; src: url("fonts/ReemKufi-Latin.ttf"); }
+@font-face { font-family: "Kufam"; src: url("fonts/Kufam-Arabic.ttf"); }
+
+@page {
+  size: A4 landscape;
+  margin: {{ layout.margin_top }}mm {{ layout.margin_side }}mm {{ layout.margin_bottom }}mm;
+  background: {{ colors.paper }};
+  @bottom-center {
+    content: "EDT-Optim · {{ doc.labels.page }} " counter(page) " {{ doc.labels.of }} " counter(pages);
+    font-family: "Inter", "Cairo";
+    font-size: 7.5pt;
+    color: {{ colors.muted }};
+  }
+}
+html { color: {{ colors.ink }}; font-family: "Inter", "Cairo"; font-size: 9pt; }
+body { margin: 0; }
+h1, h2, .heading { font-family: "Reem Kufi", "Kufam"; font-weight: 700; margin: 0; }
+.page { page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+
+header {
+  display: flex; align-items: center; gap: 4mm;
+  height: {{ layout.header_mm }}mm; border-bottom: 0.3mm solid {{ colors.line }};
+  margin-bottom: 3mm;
+}
+.logo { position: relative; width: 9.1mm; height: 9.1mm; flex: none; }
+.logo span { position: absolute; width: 4.2mm; height: 4.2mm; border-radius: 0.8mm; }
+.titles { flex: 1; min-width: 0; }
+.over { font-size: 8pt; color: {{ colors.muted }}; font-weight: 600; letter-spacing: 0.02em; }
+h1 { font-size: 17pt; line-height: 1.25; word-spacing: 0.12em; }
+.meta { flex: none; text-align: end; color: {{ colors.muted }}; font-size: 8pt; line-height: 1.5; }
+.score { font-family: "Reem Kufi", "Kufam"; font-size: 16pt; font-weight: 700; color: {{ colors.accent }}; }
+.pill {
+  display: inline-block; padding: 0.4mm 2mm; border-radius: 3mm; margin-inline-start: 1.5mm;
+  background: {{ colors.accent }}; color: #FFFFFF; font-size: 7.5pt; font-weight: 700;
+  vertical-align: middle;
+}
+
+table.grid { width: 100%; border-collapse: separate; border-spacing: {{ layout.gap_mm }}mm; table-layout: fixed; }
+table.grid col.time { width: {{ layout.time_col_mm }}mm; }
+th.day {
+  height: {{ layout.day_row_mm }}mm; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: {{ colors.muted }}; text-align: center; vertical-align: bottom;
+}
+td { padding: 0; vertical-align: top; }
+td.time { font-size: 7.5pt; color: {{ colors.muted }}; vertical-align: middle; text-align: center; line-height: 1.35; }
+td.time .end { opacity: 0.8; }
+td.band {
+  height: {{ layout.band_mm }}mm; background: {{ colors.band }}; border-radius: 1mm;
+  text-align: center; vertical-align: middle; font-size: 7pt; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase; color: {{ colors.muted }};
+}
+.diamond { display: inline-block; width: 1.3mm; height: 1.3mm; transform: rotate(45deg); background: currentColor; opacity: 0.6; margin-inline-end: 1.5mm; vertical-align: middle; }
+.free { border: 0.25mm dashed {{ colors.line }}; border-radius: 1.2mm; box-sizing: border-box; }
+.tile {
+  position: relative; box-sizing: border-box; overflow: hidden;
+  border-radius: 1.2mm; padding: 1.4mm 1.8mm; border: 0.35mm solid transparent;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.tile .subject { font-weight: 700; line-height: 1.15; padding-inline-end: 2.5mm; }
+.tile .details { display: flex; justify-content: space-between; gap: 1.5mm; line-height: 1.15; }
+.tile .right { font-weight: 700; text-align: end; }
+.tile .corner { position: absolute; top: 1.4mm; inset-inline-end: 1.4mm; width: 1.1mm; height: 1.1mm; transform: rotate(45deg); background: currentColor; opacity: 0.4; }
+
+.legend { margin-top: 3mm; font-size: 7.5pt; color: {{ colors.muted }}; line-height: 1.9; }
+.legend .label { font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-inline-end: 3mm; }
+.legend .item { display: inline-block; margin-inline-end: 4mm; color: {{ colors.ink }}; white-space: nowrap; }
+.legend .swatch { display: inline-block; width: 3mm; height: 3mm; border-radius: 0.6mm; vertical-align: -0.5mm; margin-inline-end: 1.2mm; box-sizing: border-box; border: 0.3mm solid transparent; }
+</style>
+</head>
+<body>
+{% for page in doc.pages %}
+{% set lay = layouts[loop.index0] %}
+<section class="page">
+  <header>
+    <div class="logo" aria-hidden="true">
+      {% for color in colors.logo %}<span style="background: {{ color }}; top: {{ (loop.index0 // 2) * 4.9 }}mm; left: {{ (loop.index0 % 2) * 4.9 }}mm"></span>{% endfor %}
+    </div>
+    <div class="titles">
+      <div class="over"><bdi>{{ doc.establishment }}</bdi> · {{ doc.labels.title }} · {{ doc.subtitle }}</div>
+      <h1><bdi>{{ page.name }}</bdi></h1>
+    </div>
+    <div class="meta">
+      {% if doc.score is not none %}
+      <div>{{ doc.labels.score }} <span class="score">{{ doc.score }}</span>{% if doc.optimal %}<span class="pill">{{ doc.labels.optimal }}</span>{% endif %}</div>
+      {% endif %}
+      <div>{{ doc.generated }}</div>
+    </div>
+  </header>
+
+  <table class="grid">
+    <colgroup><col class="time">{% for _ in doc.days %}<col>{% endfor %}</colgroup>
+    <thead><tr><th></th>{% for day in doc.days %}<th class="day">{{ day }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in page.rows %}
+      {% if row.kind == "break" %}
+      <tr><td class="band" colspan="{{ doc.days | length + 1 }}"><span class="diamond"></span>{{ doc.labels.break_ }}</td></tr>
+      {% else %}
+      <tr>
+        <td class="time" style="height: {{ lay.row_mm }}mm"><div>{{ row.start }}</div><div class="end">{{ row.end }}</div></td>
+        {% for cell in row.cells %}
+          {% if cell.kind == "tile" %}
+          {% set t = cell.tile %}
+          <td rowspan="{{ t.span }}">
+            <div class="tile" style="height: {{ lay.tile_mm(t.span) }}mm; background: {{ t.tile.fill }}; color: {{ t.tile.ink }}; border-color: {{ t.tile.edge }}">
+              <span class="corner"></span>
+              <div class="subject" style="font-size: {{ lay.subject_pt }}pt"><bdi>{{ t.subject }}</bdi></div>
+              <div class="details" style="font-size: {{ lay.details_pt }}pt"><span class="left"><bdi>{{ t.left }}</bdi></span><span class="right"><bdi>{{ t.right }}</bdi></span></div>
+            </div>
+          </td>
+          {% elif cell.kind == "free" %}
+          <td><div class="free" style="height: {{ lay.row_mm }}mm"></div></td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if page.legend %}
+  <div class="legend">
+    <span class="label">{{ doc.labels.subjects }}</span>
+    {% for item in page.legend %}<span class="item"><span class="swatch" style="background: {{ item.tile.fill }}; border-color: {{ item.tile.edge }}"></span><bdi>{{ item.subject }}</bdi></span> {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+</body>
+</html>
