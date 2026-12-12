@@ -46,10 +46,22 @@ Chaque couleur a son encre ; contraste texte ≥ 4.5:1 vérifié par un test (`f
 | Ardoise | `#B8C4D9` | `#0B1730` |
 
 ## 3. Typographie
-- Titres : **Reem Kufi** 500/700 (latin et arabe, esprit coufique). Tailles : 40 / 28 / 20 / 16.
-- Texte : **Inter** 400–700. Tailles : 15 (corps), 13 (secondaire), 12 (libellés en capitales, interlettrage 0.12em).
-- Arabe (corps) : **Noto Kufi Arabic**.
-- Chiffres du score : Reem Kufi 700, 44 px, couleur `accent`.
+| Rôle | Latin | Arabe |
+| --- | --- | --- |
+| Titres (500/700) | **Reem Kufi** | **Kufam** |
+| Texte (400–700) | **Inter** | **Cairo** |
+
+- Tailles des titres : 40 / 28 / 20 / 16. Texte : 15 (corps), 13 (secondaire), 12 (libellés en
+  capitales, interlettrage 0.12em).
+- Chiffres du score : Reem Kufi 700, 44 px, couleur `accent`. Les chiffres restent latins en arabe.
+- Mêmes polices à l'écran et sur papier (exports PDF). Chaque fichier ne couvre qu'une écriture
+  (polices arabes réduites aux caractères arabes, `unicode-range` côté web) : un texte mêlant
+  français et arabe prend la bonne police pour chaque caractère, quel que soit l'ordre de la pile.
+- **Pourquoi Kufam et Cairo** (et plus Reem Kufi ni Noto Kufi Arabic pour l'arabe) : dans un PDF,
+  Reem Kufi et Noto Kufi Arabic dessinent une lettre en deux glyphes (squelette + points) partagés
+  entre plusieurs lettres. Le texte extrait du PDF (copier-coller, recherche, lecteurs d'écran)
+  devenait faux : `قاعة` → `تاعت`, `الرياضيات` → `الرياصنيات`. Kufam (titres, coufique) et Cairo
+  (texte, d'inspiration coufique) ont un glyphe par lettre : texte extrait exact, vérifié par test.
 
 ## 4. Formes et espacement
 - Grille de 8 px. Marges de page 32 px. Espacement entre carreaux 8 px.

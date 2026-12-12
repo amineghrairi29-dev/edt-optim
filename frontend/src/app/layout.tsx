@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Inter, Noto_Kufi_Arabic, Reem_Kufi } from "next/font/google";
+import { Inter, Reem_Kufi } from "next/font/google";
+import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -11,15 +12,30 @@ import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const reemKufi = Reem_Kufi({
-  subsets: ["latin", "arabic"],
+  subsets: ["latin"],
   weight: ["500", "700"],
   variable: "--font-reem-kufi",
   display: "swap",
 });
-const notoKufiArabic = Noto_Kufi_Arabic({
-  subsets: ["arabic"],
-  variable: "--font-noto-kufi-arabic",
+/*
+ * Arabic: Cairo (text) and Kufam (headings), the fonts of the PDF exports (docs/design.md).
+ * Arabic-only files and unicode-range: Latin letters, digits and spaces keep Inter and
+ * Reem Kufi, whatever the order of the font stack.
+ */
+const ARABIC_RANGE = "U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F";
+const cairo = localFont({
+  src: "../fonts/Cairo-Arabic.woff2",
+  weight: "200 1000",
+  variable: "--font-cairo",
   display: "swap",
+  declarations: [{ prop: "unicode-range", value: ARABIC_RANGE }],
+});
+const kufam = localFont({
+  src: "../fonts/Kufam-Arabic.woff2",
+  weight: "400 900",
+  variable: "--font-kufam",
+  display: "swap",
+  declarations: [{ prop: "unicode-range", value: ARABIC_RANGE }],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,7 +53,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang={locale}
       dir={dir}
-      className={`${inter.variable} ${reemKufi.variable} ${notoKufiArabic.variable}`}
+      className={`${inter.variable} ${reemKufi.variable} ${cairo.variable} ${kufam.variable}`}
     >
       <body>
         <NextIntlClientProvider>
