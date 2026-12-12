@@ -25,6 +25,7 @@ import {
 import { ElapsedBar } from "./elapsed-bar";
 import { ScoreValue, StatusPill, VerifiedBadge } from "./run-badges";
 import { AnimatedGrid } from "./animated-grid";
+import { ScoreReport, penaltyTarget } from "./score-report";
 import { useSolveStream } from "./use-solve-stream";
 import { ViewPicker } from "./view-picker";
 
@@ -98,6 +99,7 @@ function RunView({
   const t = useTranslations("timetable");
   const reduce = useReducedMotion() ?? false;
   const [chosen, setChosen] = useState<View | null>(null);
+  const [penalty, setPenalty] = useState<number | null>(null);
   const view = resolveView(instance, chosen);
   const lessons = useMemo(() => lessonsById(instance), [instance]);
 
@@ -114,6 +116,14 @@ function RunView({
   const pending = roomsPending(placements);
 
   const matched = useMatchedTiles(placements);
+  const selectedPenalty = penalty !== null && stored ? run.score?.penalties[penalty] : undefined;
+  const target = selectedPenalty ? penaltyTarget(selectedPenalty, instance) : null;
+  const selectPenalty = (index: number | null) => {
+    setPenalty(index);
+    const next = index === null ? undefined : run.score?.penalties[index];
+    const nextView = next ? penaltyTarget(next, instance).view : null;
+    if (nextView) setChosen(nextView); // show the teacher or group concerned
+  };
   const tiles = useMemo(
     () => (view === null ? [] : matched.filter((p) => inView(lessons, p, view))),
     [matched, lessons, view],
@@ -179,20 +189,31 @@ function RunView({
             <p className="text-muted-foreground">{t("messages.cancelled")}</p>
           )}
           <ViewPicker instance={instance} view={view} onChange={setChosen} />
-          <motion.div
-            key={`${view.kind}:${view.id}`}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-          >
-            <AnimatedGrid
-              instance={instance}
-              view={view}
-              label={t("grid.label", { name: viewName })}
-              tiles={tiles}
-              overlay={overlay}
-            />
-          </motion.div>
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <motion.div
+              key={`${view.kind}:${view.id}`}
+              initial={reduce ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+            >
+              <AnimatedGrid
+                instance={instance}
+                view={view}
+                label={t("grid.label", { name: viewName })}
+                tiles={tiles}
+                highlight={target?.highlight ?? null}
+                overlay={overlay}
+              />
+            </motion.div>
+            {stored && run.score && (
+              <ScoreReport
+                report={run.score}
+                instance={instance}
+                selected={penalty}
+                onSelect={selectPenalty}
+              />
+            )}
+          </div>
         </>
       )}
     </div>
