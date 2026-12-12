@@ -481,3 +481,107 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   est donc installé par `vi.hoisted`, avant tout import, dans un fichier à part. `setTimeout`
   reste réel, si bien que `findBy` / `waitFor` fonctionnent. L'assertion d'origine, qui
   dépendait du temps réel, échouait sous charge ; elle est maintenant déterministe.
+
+## 2026-12-12 — Import et export Excel (V1, étape 7c)
+
+### Dépendances ajoutées
+| Paquet | Raison |
+|---|---|
+| `openpyxl` | Lecture et écriture des classeurs `.xlsx` (modèle, export, import). Lecture en `read_only`, formules lues comme valeurs (`data_only`). |
+| `defusedxml` | openpyxl l'utilise automatiquement s'il est installé : protège le parseur XML contre les attaques par entités (billion laughs, entités externes) dans un fichier envoyé. |
+| `python-multipart` | Requis par Starlette pour lire un envoi `multipart/form-data`. |
+| `types-openpyxl` (dev) | Types d'openpyxl pour `mypy --strict`. |
+
+### Retenu
+- **Une seule source de règles** : `app/excel/` ne fait que lire les cellules et les normaliser,
+  puis construit le dict brut d'une `Instance` en retenant l'origine de chaque valeur (feuille,
+  ligne, colonne). La validation reste celle d'`Instance`. Ses erreurs (champ Pydantic ou
+  `Issue` de cohérence) sont replacées sur leur cellule. Aucune règle métier n'est recopiée.
+- **Erreurs de grille localisables** : `TimeGrid` lève toujours `value_error` avec le même
+  message, mais son `ctx` liste aussi chaque problème (jour en double, premier créneau hors
+  bloc, chevauchement) : l'import pointe la bonne ligne sans réécrire la règle.
+- **Disposition** (`app/excel/layout.py`, partagée par l'écriture et la lecture) :
+  - une feuille par entité, plus « Indisponibilités et vœux » (une ligne par créneau ; créneau
+    vide = toute la journée ; créneau désigné par son heure de début ou son numéro) et
+    « Poids » ;
+  - une feuille « Lisez-moi » en tête ;
+  - en-têtes en français, avec une note d'aide sur chaque en-tête ;
+  - les colonnes sont retrouvées par leur en-tête, sans tenir compte de la casse ni des accents :
+    l'ordre peut changer, et une colonne en plus est ignorée ;
+  - les feuilles « Indisponibilités et vœux » et « Poids » sont optionnelles.
+- **Ligne d'exemple** : ligne 2, en gris, chaque cellule préfixée par « ex. » ; les données
+  commencent en ligne 3, dans le modèle comme dans l'export. Le lecteur ignore toute ligne dont
+  les cellules remplies commencent toutes par « ex. ». Aucune vraie valeur ne commence ainsi
+  (un identifiant ne peut pas contenir de point). Une valeur tapée par-dessus l'exemple est donc
+  lue comme une donnée.
+  - Comparer avec l'exemple, l'idée initiale, aurait ignoré une vraie grille
+    « 08:30 | 10:00 | Oui | Lundi » : cette approche est écartée.
+- **Tolérance aux saisies réelles** (`app/excel/values.py`) :
+  - jours en français ou en arabe, complets ou abrégés, avec ou sans accents ni signes
+    diacritiques (`lundi`, `Lun.`, `MON`, `الاثنين`, `الإثنين`, `اثنين`) ;
+  - heures `8h30`, `08:30`, `8:30`, `8h`, cellules heure d'Excel ;
+  - Oui/Non (`x`, `1`, `نعم`...) ;
+  - entiers `22.0` ou `" 22 "` ;
+  - lignes vides ignorées partout.
+- **Avertissements, jamais de correction silencieuse** : l'aperçu sépare `errors` (bloquent)
+  et `warnings` (ne bloquent pas). Chaque avertissement indique la feuille, la ligne, la
+  colonne, la valeur lue (`value`) et la valeur retenue (`fixed`) :
+  - une référence corrigée de casse (`t1` → `T1`), seulement si un seul identifiant
+    correspond (`t1` et `T1` existent tous deux : rien n'est corrigé, l'erreur reste) ;
+  - un type de salle normalisé (`Labo Info` → `labo_info`).
+- **Aperçu puis confirmation** : `POST .../excel/preview` lit le fichier et répond 200
+  `{valid, counts, errors, warnings, instance}` sans rien écrire. L'import est confirmé par
+  le `POST .../import` existant, avec l'`instance` de l'aperçu : un seul chemin d'écriture pour
+  JSON et Excel. Il revalide tout et garde le 409 / `replace=true`. Pas d'état côté serveur,
+  pas de second envoi du fichier.
+- **Sécurité de l'envoi** :
+  - taille contrôlée sur `Content-Length` **avant** que le parseur multipart ne lise le
+    corps (411 sans longueur, 413 au-delà de 5 Mo) ;
+  - extension `.xlsx` et signature ZIP obligatoires ; `xl/workbook.xml` présent ;
+    classeur à macros (`vbaProject.bin`) refusé (415) ;
+  - anti zip-bomb : au plus 50 Mo décompressés (tailles déclarées, que `zipfile` ne dépasse
+    jamais) et 500 éléments ;
+  - au plus 2 000 lignes de données par feuille et 30 colonnes ;
+  - `load_workbook(read_only=True, data_only=True, keep_links=False)` : une formule n'est
+    jamais calculée. Sa dernière valeur enregistrée est lue ; sans valeur enregistrée, la
+    cellule est vide.
+- **Export sûr** : un texte qui commence par `=`, `+`, `-` ou `@` est écrit comme texte, jamais
+  comme formule (sans quoi openpyxl l'enregistrerait comme formule).
+- **Listes déroulantes : une aide, pas un contrôle**. Toutes ont
+  `showErrorMessage=false` : une valeur tapée à la main est toujours acceptée, même quand la
+  liste ne fonctionne pas. Les listes portent sur les jours, Oui/Non, la ressource, la nature
+  et le critère, ainsi que sur les identifiants des autres feuilles. L'identifiant de la
+  feuille des indisponibilités est une liste dépendante, `INDIRECT($A2)` sur les noms
+  `Enseignant` / `Salle` / `Groupe`.
+- **Vérifié dans LibreOffice 7.4** (headless, conteneur Debian, LibreOffice n'étant pas
+  installé sur la machine) :
+  - le modèle et un modèle rempli s'ouvrent sans erreur et se convertissent en `.xlsx` et en
+    `.ods` ;
+  - les 12 listes, dont `INDIRECT`, et les noms définis sont conservés, toujours sans
+    message d'erreur ;
+  - le fichier rempli puis réenregistré par LibreOffice se relit à l'identique. Il est gardé
+    comme fixture de test (`backend/tests/fixtures/filled-by-libreoffice.xlsx`).
+- **Interface** (Paramètres → Import Excel) :
+  - téléchargements par simples liens ;
+  - zone de dépôt ; le bouton « Choisir un fichier » est le chemin accessible ;
+  - extension et taille vérifiées aussi côté navigateur, pour une réponse immédiate ;
+  - aperçu : comptes, puis erreurs et avertissements dans des tableaux
+    Feuille / Ligne / Colonne / Problème ;
+  - « Importer » n'est actif que sans erreur. La confirmation de remplacement est partagée
+    avec l'import JSON.
+- **Modèle en français seulement (V1)** ; jours acceptés en français ou en arabe.
+- **Test de bout en bout** : Playwright télécharge le modèle. Un script Python
+  (`frontend/e2e/helpers/fill-template.py`, openpyxl du venv backend) le remplit comme le ferait
+  un utilisateur. Le premier fichier contient une erreur, localisée à l'écran. Le second est
+  importé, puis ses données sont vérifiées dans les écrans.
+
+### Points ouverts
+- **Google Sheets** : non vérifié. Une validation de données qui utilise `INDIRECT` y est
+  probablement ignorée. La saisie à la main reste acceptée et le serveur contrôle tout.
+- **LibreOffice réduit les plages des listes** à environ 1 000 lignes quand il réenregistre en
+  `.xlsx` : au-delà, plus de liste déroulante, mais la saisie et l'import restent corrects.
+- Un identifiant purement numérique saisi avec des zéros en tête (`007`) devient `7` si la
+  cellule n'est pas au format texte : c'est Excel qui le convertit, avant la lecture.
+- Modèle en arabe (en-têtes et noms de feuilles) : plus tard.
+- Derrière un proxy en production, limiter aussi la taille des requêtes au niveau du proxy
+  (`client_max_body_size`).
