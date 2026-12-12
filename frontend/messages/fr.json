@@ -46,7 +46,101 @@
   },
   "timetable": {
     "title": "Emploi du temps",
-    "comingSoon": "La génération et l'affichage de l'emploi du temps arrivent à l'étape suivante. Saisissez d'abord les données, puis lancez « Vérifier »."
+    "empty": "Aucun emploi du temps pour l'instant. Choisissez une durée, puis lancez « Générer ».",
+    "noTimetable": "Cette génération n'a produit aucun emploi du temps.",
+    "loading": "Chargement de l'emploi du temps",
+    "view": {
+      "label": "Afficher par",
+      "group": "Groupe",
+      "teacher": "Enseignant",
+      "room": "Salle"
+    },
+    "grid": {
+      "label": "Emploi du temps : {name}",
+      "break": "Pause",
+      "time": "{start}–{end}",
+      "tile": "{day}, {start}–{end} : {subject}, {details}",
+      "roomPending": "salle en attente",
+      "roomsAtEnd": "Les salles sont attribuées à la fin de la génération.",
+      "noSession": "Aucune séance pour cette sélection.",
+      "gap": "Trou"
+    },
+    "status": {
+      "queued": "En file d'attente",
+      "running": "Génération en cours",
+      "optimal": "Optimal",
+      "done": "Terminé",
+      "infeasible": "Impossible",
+      "noSolution": "Sans solution",
+      "failed": "Échec",
+      "cancelled": "Annulé"
+    },
+    "messages": {
+      "queued": "En attente d'un poste de calcul libre…",
+      "infeasible": "Aucun emploi du temps ne respecte toutes les contraintes. Vérifiez les indisponibilités et le nombre de séances.",
+      "noSolution": "Aucune solution trouvée dans le temps choisi. Essayez une durée plus longue.",
+      "failed": "La génération a échoué. Relancez-la.",
+      "cancelled": "Génération annulée : la meilleure solution trouvée est conservée.",
+      "cancelledEmpty": "Génération annulée avant la première solution.",
+      "reconnecting": "Connexion perdue, reprise en cours…",
+      "invalidData": "Les données contiennent des erreurs. Lancez « Vérifier » pour les corriger.",
+      "queueDown": "Le service de calcul ne répond pas. Réessayez dans un instant.",
+      "inProgress": "Une génération est déjà en cours."
+    },
+    "badges": {
+      "verified": "0 conflit, vérifié",
+      "score": "Score",
+      "scoreHint": "Total des pénalités : plus il est bas, meilleur est l'emploi du temps.",
+      "solution": "Solution n° {n}",
+      "optimal": "Optimal"
+    },
+    "generate": {
+      "button": "Générer",
+      "running": "Génération…",
+      "duration": "Durée",
+      "fast": "Rapide",
+      "standard": "Standard",
+      "deep": "Approfondi",
+      "seconds": "{seconds} s",
+      "cancel": "Annuler",
+      "cancelling": "Annulation…",
+      "progress": "Temps écoulé : {elapsed} s sur {total} s"
+    },
+    "report": {
+      "title": "Rapport de score",
+      "total": "Total : {total}",
+      "criterion": "{weight} × {count} = {penalty}",
+      "criteria": {
+        "GROUP_GAP": "Trous des groupes",
+        "TEACHER_GAP": "Trous des enseignants",
+        "TEACHER_DAY": "Jours de présence des enseignants",
+        "TEACHER_AVOID": "Vœux des enseignants",
+        "LESSON_SPREAD": "Séances sur des jours consécutifs"
+      },
+      "penalties": "Pénalités",
+      "none": "Aucune pénalité.",
+      "highlightHint": "Cliquez une pénalité pour mettre en évidence les séances concernées.",
+      "clear": "Effacer la mise en évidence",
+      "penalty": {
+        "GROUP_GAP": "{group} : trou, {day} {time}",
+        "TEACHER_GAP": "{teacher} : trou, {day} {time}",
+        "TEACHER_DAY": "{teacher} : jour de présence, {day}",
+        "TEACHER_AVOID": "{teacher} : créneau à éviter, {day} {time}",
+        "LESSON_SPREAD": "{lesson} : jours consécutifs, {day} et {nextDay}"
+      }
+    },
+    "history": {
+      "title": "Historique",
+      "date": "Date",
+      "status": "Statut",
+      "score": "Score",
+      "duration": "Durée",
+      "empty": "Aucune génération pour l'instant.",
+      "show": "Afficher",
+      "shown": "Affiché",
+      "seconds": "{seconds} s",
+      "none": "—"
+    }
   },
   "entities": {
     "teachers": {
@@ -173,7 +267,7 @@
     "removePeriod": "Retirer le créneau {n}",
     "noGrid": "Aucune grille pour l'instant : définissez les jours et les créneaux.",
     "weights": "Poids des critères",
-    "weightsIntro": "Plus un poids est élevé, plus le solveur évite ce défaut. 0 = critère ignoré.",
+    "weightsIntro": "Plus un poids est élevé, plus la génération évite ce défaut. 0 = critère ignoré.",
     "group_gap": "Trous des groupes",
     "teacher_gap": "Trous des enseignants",
     "teacher_day": "Jours de présence des enseignants",

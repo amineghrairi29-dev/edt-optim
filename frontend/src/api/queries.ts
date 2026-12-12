@@ -8,6 +8,7 @@ import {
   establishments,
   instance,
   settings,
+  solves,
   type EntityKind,
   type EntityRow,
 } from "./endpoints";
@@ -20,6 +21,10 @@ export const keys = {
   grid: (e: string) => ["e", e, "grid"] as const,
   weights: (e: string) => ["e", e, "weights"] as const,
   validation: (e: string) => ["e", e, "validation"] as const,
+  solves: (e: string) => ["e", e, "solves"] as const,
+  solve: (e: string, id: string) => ["e", e, "solves", id] as const,
+  solveAssignments: (e: string, id: string) => ["e", e, "solves", id, "assignments"] as const,
+  solveInstance: (e: string, id: string) => ["e", e, "solves", id, "instance"] as const,
 };
 
 export function useEstablishments() {
@@ -82,4 +87,53 @@ export function useRunValidation(e: string) {
 export function useInvalidateEstablishment(e: string) {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: keys.establishment(e) });
+}
+
+// --- solves -------------------------------------------------------------------------------
+
+export function useSolves(e: string) {
+  return useQuery({ queryKey: keys.solves(e), queryFn: () => solves.list(e) });
+}
+
+export function useSolve(e: string, id: string | null) {
+  return useQuery({
+    queryKey: keys.solve(e, id ?? ""),
+    queryFn: () => solves.get(e, id ?? ""),
+    enabled: id !== null,
+  });
+}
+
+/** Stored sessions of a finished run (empty while it runs). */
+export function useSolveAssignments(e: string, id: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.solveAssignments(e, id ?? ""),
+    queryFn: () => solves.assignments(e, id ?? ""),
+    enabled: id !== null && enabled,
+  });
+}
+
+/** The data a run was computed from: it never changes, so it is never refetched. */
+export function useSolveInstance(e: string, id: string | null) {
+  return useQuery({
+    queryKey: keys.solveInstance(e, id ?? ""),
+    queryFn: () => solves.instance(e, id ?? ""),
+    enabled: id !== null,
+    staleTime: Infinity,
+  });
+}
+
+export function useStartSolve(e: string) {
+  const client = useQueryClient();
+  return useMutation<Awaited<ReturnType<typeof solves.start>>, ApiProblem, number>({
+    mutationFn: (timeLimitS) => solves.start(e, timeLimitS),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e) }),
+  });
+}
+
+export function useCancelSolve(e: string) {
+  const client = useQueryClient();
+  return useMutation<Awaited<ReturnType<typeof solves.cancel>>, ApiProblem, string>({
+    mutationFn: (id) => solves.cancel(e, id),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e) }),
+  });
 }

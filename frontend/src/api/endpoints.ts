@@ -1,4 +1,4 @@
-/** Every call of the screens of step 7a, typed by the generated OpenAPI schema. */
+/** Every call of the screens, typed by the generated OpenAPI schema. */
 import { api, unwrap, type Schemas } from "./client";
 
 const E = "/establishments/{establishment_id}" as const;
@@ -127,6 +127,31 @@ export const lessons = {
         params: { path: { establishment_id: e, lesson_id: id } },
       }),
     ),
+};
+
+const run = (establishment_id: string, run_id: string) => ({
+  params: { path: { establishment_id, run_id } },
+});
+
+export const solves = {
+  list: (e: string) => unwrap(api.GET(`${E}/solves`, at(e))),
+  get: (e: string, id: string) => unwrap(api.GET(`${E}/solves/{run_id}`, run(e, id))),
+  start: (e: string, timeLimitS: number) =>
+    unwrap(
+      api.POST(`${E}/solves`, {
+        ...at(e),
+        body: { time_limit_s: timeLimitS, mode: "auto", seed: 0 },
+      }),
+    ),
+  cancel: (e: string, id: string) => unwrap(api.POST(`${E}/solves/{run_id}/cancel`, run(e, id))),
+  assignments: (e: string, id: string) =>
+    unwrap(api.GET(`${E}/solves/{run_id}/assignments`, run(e, id))),
+  instance: (e: string, id: string) => unwrap(api.GET(`${E}/solves/{run_id}/instance`, run(e, id))),
+  /** URL of the SSE stream (same origin, through the /api rewrite). */
+  eventsUrl: (e: string, id: string, lastEventId?: string | null) => {
+    const base = `/api/establishments/${encodeURIComponent(e)}/solves/${encodeURIComponent(id)}/events`;
+    return lastEventId ? `${base}?last_event_id=${encodeURIComponent(lastEventId)}` : base;
+  },
 };
 
 export const entityEndpoints = { teachers, rooms, groups, subjects, lessons };

@@ -42,6 +42,15 @@ describe("messages", () => {
     expect(mismatched).toEqual([]);
   });
 
+  it("never says solver: the interface speaks of generation", () => {
+    const solver = /solveur|solver|مُحلِّل|محلل/i;
+    const offending = [
+      ...paths(fr).filter((p) => solver.test(lookup(fr, p))),
+      ...paths(ar).filter((p) => solver.test(lookup(ar, p))),
+    ];
+    expect(offending).toEqual([]);
+  });
+
   it("a key missing in a translation falls back to French", () => {
     const merged = mergeMessages(fr, { nav: { teachers: "X" } }) as typeof fr;
     expect(merged.nav.teachers).toBe("X");

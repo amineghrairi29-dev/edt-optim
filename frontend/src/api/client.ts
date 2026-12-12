@@ -13,6 +13,15 @@ export type Weights = Schemas["Weights"];
 export type Establishment = Schemas["EstablishmentRead"];
 export type ValidationReport = Schemas["ValidationReport"];
 export type Instance = Schemas["Instance"];
+export type Lesson = Schemas["Lesson"];
+export type SolveRun = Schemas["SolveRunSummary"];
+export type SolveRunDetail = Schemas["SolveRunRead"];
+export type JobStatus = Schemas["JobStatus"];
+export type SolveStatus = Schemas["SolveStatus"];
+export type Assignment = Schemas["Assignment"];
+export type ScoreReport = Schemas["ScoreReport"];
+export type Penalty = Schemas["Penalty"];
+export type Criterion = Schemas["Criterion"];
 
 /** An API answer other than 2xx, as RFC 9457 problem details (or built from the status). */
 export class ApiProblem extends Error {

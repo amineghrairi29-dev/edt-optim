@@ -1,0 +1,131 @@
+/**
+ * Pure model of the timetable screen: grid rows (periods and break bands), views (by group,
+ * teacher or room) and placed sessions. No React here: everything is tested on its own.
+ */
+import type { Assignment, Day, Instance, Lesson, TimeGrid } from "@/api/client";
+
+export type ViewKind = "group" | "teacher" | "room";
+export const VIEW_KINDS: readonly ViewKind[] = ["group", "teacher", "room"];
+export type View = { kind: ViewKind; id: string };
+
+/** A placed session. `roomId` is null during the slot phase of a generation. */
+export type Placement = {
+  lessonId: string;
+  sessionIndex: number;
+  day: Day;
+  start: number;
+  roomId: string | null;
+};
+
+/** Compact form of the SSE `progress.assignments`: [lesson, index, day, start, room | null]. */
+export type CompactAssignment = [string, number, Day, number, string | null];
+
+export function fromCompact(rows: readonly CompactAssignment[]): Placement[] {
+  return rows.map(([lessonId, sessionIndex, day, start, roomId]) => ({
+    lessonId,
+    sessionIndex,
+    day,
+    start,
+    roomId,
+  }));
+}
+
+export function fromAssignments(rows: readonly Assignment[]): Placement[] {
+  return rows.map((a) => ({
+    lessonId: a.lesson_id,
+    sessionIndex: a.session_index,
+    day: a.day,
+    start: a.start_period,
+    roomId: a.room_id,
+  }));
+}
+
+export const sessionKey = (lessonId: string, sessionIndex: number) => `${lessonId}#${sessionIndex}`;
+
+export const durationOf = (lesson: Pick<Lesson, "duration">) => lesson.duration ?? 1;
+
+// --- grid --------------------------------------------------------------------------------
+
+/** Rows under the day headers: a break band before each block but the first, then periods. */
+export type GridRow = { kind: "break"; beforePeriod: number } | { kind: "period"; period: number };
+
+export function gridRows(grid: Pick<TimeGrid, "periods">): GridRow[] {
+  const rows: GridRow[] = [];
+  grid.periods.forEach((period, index) => {
+    if (index > 0 && period.starts_block) rows.push({ kind: "break", beforePeriod: index });
+    rows.push({ kind: "period", period: index });
+  });
+  return rows;
+}
+
+/** CSS grid line of each period (line 1 is the day header row). */
+export function periodLines(rows: readonly GridRow[]): Map<number, number> {
+  const lines = new Map<number, number>();
+  rows.forEach((row, index) => {
+    if (row.kind === "period") lines.set(row.period, index + 2);
+  });
+  return lines;
+}
+
+/** "08:30:00" -> "08:30". */
+export const hhmm = (time: string) => time.slice(0, 5);
+
+// --- views -------------------------------------------------------------------------------
+
+export type ViewOption = { id: string; label: string };
+
+export function viewOptions(instance: Instance, kind: ViewKind): ViewOption[] {
+  const list =
+    kind === "group" ? instance.groups : kind === "teacher" ? instance.teachers : instance.rooms;
+  return list.map((item) => ({ id: item.id, label: item.name ? item.name : item.id }));
+}
+
+/** The first group (else teacher, else room) of the instance. */
+export function defaultView(instance: Instance): View | null {
+  for (const kind of VIEW_KINDS) {
+    const first = viewOptions(instance, kind)[0];
+    if (first) return { kind, id: first.id };
+  }
+  return null;
+}
+
+/** The view if it still exists in this instance, else the default one. */
+export function resolveView(instance: Instance, view: View | null): View | null {
+  if (view && viewOptions(instance, view.kind).some((o) => o.id === view.id)) return view;
+  return defaultView(instance);
+}
+
+export function lessonsById(instance: Instance): Map<string, Lesson> {
+  return new Map(instance.lessons.map((lesson) => [lesson.id, lesson]));
+}
+
+/** Whether a session shows in a view. In a room view, a session without a room does not. */
+export function inView(lessons: Map<string, Lesson>, placement: Placement, view: View): boolean {
+  const lesson = lessons.get(placement.lessonId);
+  if (!lesson) return false;
+  if (view.kind === "group") return lesson.group_id === view.id;
+  if (view.kind === "teacher") return lesson.teacher_id === view.id;
+  return placement.roomId === view.id;
+}
+
+/** True when rooms are not assigned yet (slot phase): a room view would be empty. */
+export function roomsPending(placements: readonly Placement[]): boolean {
+  return placements.length > 0 && placements.every((p) => p.roomId === null);
+}
+
+/** Names for display; an unknown id (never expected) shows as itself. */
+export function namesOf(instance: Instance) {
+  const name = (list: readonly { id: string; name?: string | null }[]) =>
+    new Map(list.map((item) => [item.id, item.name ? item.name : item.id]));
+  const subjects = name(instance.subjects);
+  const teachers = name(instance.teachers);
+  const groups = name(instance.groups);
+  const rooms = name(instance.rooms);
+  return {
+    subject: (id: string) => subjects.get(id) ?? id,
+    teacher: (id: string) => teachers.get(id) ?? id,
+    group: (id: string) => groups.get(id) ?? id,
+    room: (id: string) => rooms.get(id) ?? id,
+  };
+}
+export type Names = ReturnType<typeof namesOf>;
