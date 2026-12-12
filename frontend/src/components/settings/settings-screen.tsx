@@ -16,22 +16,14 @@ import {
   useWeights,
 } from "@/api/queries";
 import { ErrorState, LoadingState } from "@/components/states";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useErrorText } from "@/lib/use-error-text";
 
+import { ExcelImport } from "./excel-import";
 import { GridEditor } from "./grid-editor";
+import { ReplaceDialog, useInstanceImport } from "./instance-import";
 
 function Panel({ children }: { children: ReactNode }) {
   return <section className="rounded-xl border border-border bg-surface p-6">{children}</section>;
@@ -72,6 +64,9 @@ export function SettingsScreen({ establishmentId: e }: { establishmentId: string
             weights={weights.data}
           />
         )}
+      </Panel>
+      <Panel>
+        <ExcelImport establishmentId={e} />
       </Panel>
       <Panel>
         <Exchange establishmentId={e} />
@@ -227,38 +222,31 @@ function Exchange({ establishmentId: e }: { establishmentId: string }) {
   const te = useTranslations("errors");
   const text = useErrorText();
   const fileId = useId();
-  const client = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<{ title: string; items: ErrorItem[] } | null>(null);
-  const [pending, setPending] = useState<Record<string, unknown> | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const done = async (summary: Awaited<ReturnType<typeof instance.import>>) => {
-    const { replaced: _replaced, ...counts } = summary;
-    void _replaced;
-    toast.success(t("importDone", counts));
-    setProblems(null);
+  const [reading, setReading] = useState(false);
+  const clearFile = () => {
     if (input.current) input.current.value = "";
-    client.setQueryData(keys.validation(e), null);
-    await client.invalidateQueries({ queryKey: keys.establishment(e) });
   };
-
-  const send = async (doc: Record<string, unknown>, replace: boolean) => {
-    try {
-      await done(await instance.import(e, doc, replace));
-    } catch (error) {
-      const problem = error as ApiProblem;
-      if (problem.status === 409 && !replace) setPending(doc);
-      else
-        setProblems({
-          title: problem.problem?.detail ?? te("generic"),
-          items: problem.problem?.errors ?? [],
-        });
-    }
-  };
+  const {
+    send,
+    busy: writing,
+    dialog,
+  } = useInstanceImport(e, {
+    onDone: () => {
+      setProblems(null);
+      clearFile();
+    },
+    onError: (problem) =>
+      setProblems({
+        title: problem.problem?.detail ?? te("generic"),
+        items: problem.problem?.errors ?? [],
+      }),
+  });
+  const busy = reading || writing;
 
   const importFile = async (file: File) => {
-    setBusy(true);
+    setReading(true);
     setProblems(null);
     try {
       let doc: unknown;
@@ -282,7 +270,7 @@ function Exchange({ establishmentId: e }: { establishmentId: string }) {
     } catch (error) {
       setProblems({ title: (error as ApiProblem).problem?.detail ?? te("generic"), items: [] });
     } finally {
-      setBusy(false);
+      setReading(false);
     }
   };
 
@@ -356,33 +344,14 @@ function Exchange({ establishmentId: e }: { establishmentId: string }) {
         </div>
       )}
 
-      <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("replaceTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("replaceBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                if (input.current) input.current.value = "";
-              }}
-            >
-              {tc("cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                const doc = pending;
-                setPending(null);
-                if (doc) void send(doc, true);
-              }}
-            >
-              {t("replace")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ReplaceDialog
+        open={dialog.open}
+        onCancel={() => {
+          dialog.onCancel();
+          clearFile();
+        }}
+        onConfirm={dialog.onConfirm}
+      />
     </div>
   );
 }

@@ -22,6 +22,8 @@ export type Assignment = Schemas["Assignment"];
 export type ScoreReport = Schemas["ScoreReport"];
 export type Penalty = Schemas["Penalty"];
 export type Criterion = Schemas["Criterion"];
+export type ExcelPreview = Schemas["ExcelPreview"];
+export type SheetIssue = Schemas["SheetIssue"];
 
 /** An API answer other than 2xx, as RFC 9457 problem details (or built from the status). */
 export class ApiProblem extends Error {

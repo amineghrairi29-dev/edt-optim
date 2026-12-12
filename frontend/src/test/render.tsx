@@ -37,7 +37,7 @@ export function mockApi(routes: Route[]) {
     calls.push({
       method: request.method,
       url: path + url.search,
-      body: text ? JSON.parse(text) : null,
+      body: text ? parseBody(text) : null,
     });
     const route = routes.find(
       (r) =>
@@ -55,6 +55,15 @@ export function mockApi(routes: Route[]) {
   });
   vi.stubGlobal("fetch", fetchMock);
   return { calls, fetchMock };
+}
+
+/** JSON bodies parsed; others (multipart uploads) kept as text. */
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
 export const GRID = {

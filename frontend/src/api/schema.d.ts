@@ -41,6 +41,26 @@ export interface paths {
         patch: operations["update_establishment_establishments__establishment_id__patch"];
         trace?: never;
     };
+    "/establishments/{establishment_id}/excel/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the import of an Excel workbook
+         * @description Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns the Instance it holds, with every error and warning located on its sheet, row and column. **Nothing is written**: confirm with `POST .../import` and the returned `instance`. Invalid content is a normal answer (200, `valid: false`); a file that is not a workbook is refused (413, 415, 422).
+         */
+        post: operations["preview_establishments__establishment_id__excel_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/export": {
         parameters: {
             query?: never;
@@ -53,6 +73,26 @@ export interface paths {
          * @description Same format as `data/samples/*.json`. Works on incomplete data too, as a backup (the result is then not a valid Instance).
          */
         get: operations["export_establishments__establishment_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/export.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export as an Excel workbook
+         * @description Same layout as the template; works on incomplete data too.
+         */
+        get: operations["export_xlsx_establishments__establishment_id__export_xlsx_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -471,6 +511,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/excel/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the Excel template
+         * @description One sheet per kind of data, French headers, an example row (row 2) and drop-down lists. A value typed by hand is always accepted.
+         */
+        get: operations["template_excel_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -591,6 +651,72 @@ export interface components {
         EstablishmentUpdate: {
             /** Name */
             name?: string | null;
+        };
+        /** ExcelCounts */
+        ExcelCounts: {
+            /**
+             * Avoid
+             * @default 0
+             */
+            avoid: number;
+            /**
+             * Days
+             * @default 0
+             */
+            days: number;
+            /**
+             * Groups
+             * @default 0
+             */
+            groups: number;
+            /**
+             * Lessons
+             * @default 0
+             */
+            lessons: number;
+            /**
+             * Periods
+             * @default 0
+             */
+            periods: number;
+            /**
+             * Rooms
+             * @default 0
+             */
+            rooms: number;
+            /**
+             * Subjects
+             * @default 0
+             */
+            subjects: number;
+            /**
+             * Teachers
+             * @default 0
+             */
+            teachers: number;
+            /**
+             * Unavailable
+             * @default 0
+             */
+            unavailable: number;
+        };
+        /**
+         * ExcelPreview
+         * @description What an import would write. Nothing is stored: confirm with ``POST .../import``.
+         */
+        ExcelPreview: {
+            counts: components["schemas"]["ExcelCounts"];
+            /** Errors */
+            errors?: components["schemas"]["SheetIssue"][];
+            /** @description Set when valid */
+            instance?: components["schemas"]["Instance"] | null;
+            /** Valid */
+            valid: boolean;
+            /**
+             * Warnings
+             * @description Never block
+             */
+            warnings?: components["schemas"]["SheetIssue"][];
         };
         /** Group */
         Group: {
@@ -843,6 +969,63 @@ export interface components {
             lesson_id: string;
             /** Session Index */
             session_index: number;
+        };
+        /**
+         * SheetIssue
+         * @description An error or a warning of a workbook, located on its cell when possible.
+         */
+        SheetIssue: {
+            /**
+             * Code
+             * @example excel_invalid_day
+             */
+            code: string;
+            /**
+             * Column
+             * @example C
+             */
+            column?: string | null;
+            /**
+             * Entity
+             * @example teacher
+             */
+            entity?: string | null;
+            /**
+             * Fixed
+             * @description The value used instead (warnings)
+             */
+            fixed?: string | null;
+            /**
+             * Header
+             * @example Jour
+             */
+            header?: string | null;
+            /**
+             * Id
+             * @example T1
+             */
+            id?: string | null;
+            /**
+             * Message
+             * @example unknown day 'Lnudi'
+             */
+            message: string;
+            /**
+             * Row
+             * @example 5
+             */
+            row?: number | null;
+            /**
+             * Sheet
+             * @example Indisponibilités et vœux
+             */
+            sheet: string;
+            /**
+             * Value
+             * @description The value read
+             * @example Lnudi
+             */
+            value?: string | null;
         };
         /**
          * SolveMode
@@ -1346,6 +1529,89 @@ export interface operations {
             };
         };
     };
+    preview_establishments__establishment_id__excel_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExcelPreview"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content-Length missing */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description File too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not an .xlsx workbook */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     export_establishments__establishment_id__export_get: {
         parameters: {
             query?: never;
@@ -1366,6 +1632,55 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    export_xlsx_establishments__establishment_id__export_xlsx_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .xlsx workbook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             /** @description Unknown establishment or entity */
@@ -3366,6 +3681,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Weights"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    template_excel_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .xlsx workbook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             /** @description Unknown establishment or entity */

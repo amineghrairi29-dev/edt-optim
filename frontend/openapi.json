@@ -248,6 +248,101 @@
         "title": "EstablishmentUpdate",
         "type": "object"
       },
+      "ExcelCounts": {
+        "properties": {
+          "avoid": {
+            "default": 0,
+            "title": "Avoid",
+            "type": "integer"
+          },
+          "days": {
+            "default": 0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "groups": {
+            "default": 0,
+            "title": "Groups",
+            "type": "integer"
+          },
+          "lessons": {
+            "default": 0,
+            "title": "Lessons",
+            "type": "integer"
+          },
+          "periods": {
+            "default": 0,
+            "title": "Periods",
+            "type": "integer"
+          },
+          "rooms": {
+            "default": 0,
+            "title": "Rooms",
+            "type": "integer"
+          },
+          "subjects": {
+            "default": 0,
+            "title": "Subjects",
+            "type": "integer"
+          },
+          "teachers": {
+            "default": 0,
+            "title": "Teachers",
+            "type": "integer"
+          },
+          "unavailable": {
+            "default": 0,
+            "title": "Unavailable",
+            "type": "integer"
+          }
+        },
+        "title": "ExcelCounts",
+        "type": "object"
+      },
+      "ExcelPreview": {
+        "description": "What an import would write. Nothing is stored: confirm with ``POST .../import``.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ExcelCounts"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/SheetIssue"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when valid"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "warnings": {
+            "description": "Never block",
+            "items": {
+              "$ref": "#/components/schemas/SheetIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "valid",
+          "counts"
+        ],
+        "title": "ExcelPreview",
+        "type": "object"
+      },
       "Group": {
         "additionalProperties": false,
         "properties": {
@@ -937,6 +1032,136 @@
           "session_index"
         ],
         "title": "SessionRef",
+        "type": "object"
+      },
+      "SheetIssue": {
+        "description": "An error or a warning of a workbook, located on its cell when possible.",
+        "properties": {
+          "code": {
+            "examples": [
+              "excel_invalid_day"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "C"
+            ],
+            "title": "Column"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "teacher"
+            ],
+            "title": "Entity"
+          },
+          "fixed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value used instead (warnings)",
+            "title": "Fixed"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "Jour"
+            ],
+            "title": "Header"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "T1"
+            ],
+            "title": "Id"
+          },
+          "message": {
+            "examples": [
+              "unknown day 'Lnudi'"
+            ],
+            "title": "Message",
+            "type": "string"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              5
+            ],
+            "title": "Row"
+          },
+          "sheet": {
+            "examples": [
+              "Indisponibilités et vœux"
+            ],
+            "title": "Sheet",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value read",
+            "examples": [
+              "Lnudi"
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "sheet"
+        ],
+        "title": "SheetIssue",
         "type": "object"
       },
       "SolveMode": {
@@ -1914,6 +2139,119 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/excel/preview": {
+      "post": {
+        "description": "Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns the Instance it holds, with every error and warning located on its sheet, row and column. **Nothing is written**: confirm with `POST .../import` and the returned `instance`. Invalid content is a normal answer (200, `valid: false`); a file that is not a workbook is refused (413, 415, 422).",
+        "operationId": "preview_establishments__establishment_id__excel_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content-Length missing"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "File too large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not an .xlsx workbook"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Preview the import of an Excel workbook",
+        "tags": [
+          "excel"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/export": {
       "get": {
         "description": "Same format as `data/samples/*.json`. Works on incomplete data too, as a backup (the result is then not a valid Instance).",
@@ -1977,6 +2315,71 @@
         "summary": "Export as Instance JSON",
         "tags": [
           "instance"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/export.xlsx": {
+      "get": {
+        "description": "Same layout as the template; works on incomplete data too.",
+        "operationId": "export_xlsx_establishments__establishment_id__export_xlsx_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An .xlsx workbook"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Export as an Excel workbook",
+        "tags": [
+          "excel"
         ]
       }
     },
@@ -5013,6 +5416,59 @@
         ]
       }
     },
+    "/excel/template": {
+      "get": {
+        "description": "One sheet per kind of data, French headers, an example row (row 2) and drop-down lists. A value typed by hand is always accepted.",
+        "operationId": "template_excel_template_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An .xlsx workbook"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Download the Excel template",
+        "tags": [
+          "excel"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",
@@ -5071,6 +5527,10 @@
     {
       "description": "Données complètes : lecture, validation, import, export.",
       "name": "instance"
+    },
+    {
+      "description": "Modèle Excel, export et aperçu d'un import (rien n'est écrit).",
+      "name": "excel"
     },
     {
       "description": "Résolutions : lancement, suivi en SSE, annulation, résultat.",

@@ -35,6 +35,26 @@ export const instance = {
     ),
 };
 
+/** Excel exchange. Downloads are plain links (same origin through the /api rewrite). */
+export const excel = {
+  templateUrl: "/api/excel/template",
+  exportUrl: (e: string) => `/api/establishments/${encodeURIComponent(e)}/export.xlsx`,
+  /** Reads a workbook and returns what an import would write; nothing is stored. */
+  preview: (e: string, file: File) =>
+    unwrap(
+      api.POST(`${E}/excel/preview`, {
+        ...at(e),
+        // The schema types the binary part as a string; the serializer sends the File.
+        body: { file: "" },
+        bodySerializer: () => {
+          const form = new FormData();
+          form.append("file", file);
+          return form;
+        },
+      }),
+    ),
+};
+
 export const teachers = {
   list: (e: string) => unwrap(api.GET(`${E}/teachers`, at(e))),
   create: (e: string, body: Schemas["Teacher"]) =>
