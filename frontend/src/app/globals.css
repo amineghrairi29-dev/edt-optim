@@ -145,6 +145,11 @@
   h3 {
     @apply font-heading;
   }
+  /* Reem Kufi's space is 0.13em (Inter's: 0.24em): words looked glued together.
+     Also on .font-heading, used outside h1-h3 (app name, dialog titles). */
+  :is(h1, h2, h3, .font-heading) {
+    word-spacing: 0.12em;
+  }
   /* Visible focus everywhere: 2 px saffron ring. */
   :focus-visible {
     outline: 2px solid var(--ring);
