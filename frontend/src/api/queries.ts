@@ -1,0 +1,85 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import type { ApiProblem, ValidationReport } from "./client";
+import {
+  entityEndpoints,
+  establishments,
+  instance,
+  settings,
+  type EntityKind,
+  type EntityRow,
+} from "./endpoints";
+
+/** Query keys: everything of an establishment starts with ["e", id]. */
+export const keys = {
+  establishments: ["establishments"] as const,
+  establishment: (e: string) => ["e", e] as const,
+  entities: (e: string, kind: EntityKind) => ["e", e, kind] as const,
+  grid: (e: string) => ["e", e, "grid"] as const,
+  weights: (e: string) => ["e", e, "weights"] as const,
+  validation: (e: string) => ["e", e, "validation"] as const,
+};
+
+export function useEstablishments() {
+  return useQuery({ queryKey: keys.establishments, queryFn: establishments.list });
+}
+
+export function useEstablishment(e: string) {
+  return useQuery({ queryKey: keys.establishment(e), queryFn: () => establishments.get(e) });
+}
+
+export function useEntities<K extends EntityKind>(e: string, kind: K, enabled = true) {
+  return useQuery<EntityRow<K>[], ApiProblem>({
+    queryKey: keys.entities(e, kind),
+    enabled,
+    queryFn: () => entityEndpoints[kind].list(e) as Promise<EntityRow<K>[]>,
+  });
+}
+
+/** The grid, or null when the establishment has none yet (404). */
+export function useGrid(e: string) {
+  return useQuery({
+    queryKey: keys.grid(e),
+    queryFn: async () => {
+      try {
+        return await settings.getGrid(e);
+      } catch (error) {
+        if ((error as ApiProblem).status === 404) return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function useWeights(e: string) {
+  return useQuery({ queryKey: keys.weights(e), queryFn: () => settings.getWeights(e) });
+}
+
+/**
+ * Last report of `validate`, shared by the panel and the tables (rows in error). Only the
+ * "Vérifier" button runs it.
+ */
+export function useValidation(e: string) {
+  return useQuery<ValidationReport | null>({
+    queryKey: keys.validation(e),
+    queryFn: () => null,
+    enabled: false,
+    staleTime: Infinity,
+  });
+}
+
+export function useRunValidation(e: string) {
+  const client = useQueryClient();
+  return useMutation<ValidationReport, ApiProblem>({
+    mutationFn: () => instance.validate(e),
+    onSuccess: (report) => client.setQueryData(keys.validation(e), report),
+  });
+}
+
+/** After any write: refetch the establishment's data. */
+export function useInvalidateEstablishment(e: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.establishment(e) });
+}
