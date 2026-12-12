@@ -1,0 +1,17 @@
+{
+  "nav": {
+    "timetable": "جدول الأوقات",
+    "teachers": "المدرّسون",
+    "rooms": "القاعات",
+    "groups": "الأفواج",
+    "subjects": "المواد",
+    "lessons": "الدروس",
+    "settings": "الإعدادات"
+  },
+  "locale": {
+    "label": "اللغة"
+  },
+  "validate": {
+    "button": "تحقّق"
+  }
+}

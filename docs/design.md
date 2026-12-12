@@ -30,11 +30,11 @@ Fond `#FFF8EC`, texte `#0A2A66`, texte secondaire `#5B4A2E`, bordure `#E2CFA6`, 
 
 ### Carreaux (couleur par matière)
 Attribuée automatiquement de façon stable (hachage de l'id de la matière), modifiable par l'utilisateur.
-Chaque couleur a son encre ; contraste texte ≥ 4.5:1 vérifié.
+Chaque couleur a son encre ; contraste texte ≥ 4.5:1 vérifié par un test (`frontend/src/lib/tiles.test.ts`).
 
 | Nom | Fond | Encre |
 | --- | --- | --- |
-| Cobalt | `#2F6BFF` | `#FFFFFF` |
+| Cobalt | `#2F6AFF` | `#FFFFFF` |
 | Terre cuite | `#F06A3B` | `#1A0A04` |
 | Ciel | `#8EC5FF` | `#061A33` |
 | Safran | `#F2B705` | `#1A1406` |

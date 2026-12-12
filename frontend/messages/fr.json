@@ -1,0 +1,238 @@
+{
+  "app": {
+    "name": "EDT-Optim",
+    "tagline": "Emplois du temps sans conflit",
+    "skipToContent": "Aller au contenu"
+  },
+  "common": {
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "create": "Créer",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "actions": "Actions",
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "saved": "Enregistré",
+    "required": "obligatoire"
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "timetable": "Emploi du temps",
+    "teachers": "Enseignants",
+    "rooms": "Salles",
+    "groups": "Groupes",
+    "subjects": "Matières",
+    "lessons": "Cours",
+    "settings": "Paramètres",
+    "switchEstablishment": "Changer d'établissement"
+  },
+  "locale": {
+    "label": "Langue",
+    "fr": "Français",
+    "ar": "العربية"
+  },
+  "home": {
+    "title": "Établissements",
+    "intro": "Choisissez l'établissement dont vous saisissez les données.",
+    "empty": "Aucun établissement pour l'instant.",
+    "createTitle": "Nouvel établissement",
+    "name": "Nom de l'établissement",
+    "namePlaceholder": "Centre de formation Les Berges",
+    "open": "Ouvrir"
+  },
+  "timetable": {
+    "title": "Emploi du temps",
+    "comingSoon": "La génération et l'affichage de l'emploi du temps arrivent à l'étape suivante. Saisissez d'abord les données, puis lancez « Vérifier »."
+  },
+  "entities": {
+    "teachers": {
+      "title": "Enseignants",
+      "singular": "enseignant",
+      "new": "Nouvel enseignant",
+      "editTitle": "Modifier l'enseignant {id}",
+      "empty": "Aucun enseignant. Ajoutez le premier.",
+      "deleteConfirm": "Supprimer l'enseignant {id} ?"
+    },
+    "rooms": {
+      "title": "Salles",
+      "singular": "salle",
+      "new": "Nouvelle salle",
+      "editTitle": "Modifier la salle {id}",
+      "empty": "Aucune salle. Ajoutez la première.",
+      "deleteConfirm": "Supprimer la salle {id} ?"
+    },
+    "groups": {
+      "title": "Groupes",
+      "singular": "groupe",
+      "new": "Nouveau groupe",
+      "editTitle": "Modifier le groupe {id}",
+      "empty": "Aucun groupe. Ajoutez le premier.",
+      "deleteConfirm": "Supprimer le groupe {id} ?"
+    },
+    "subjects": {
+      "title": "Matières",
+      "singular": "matière",
+      "new": "Nouvelle matière",
+      "editTitle": "Modifier la matière {id}",
+      "empty": "Aucune matière. Ajoutez la première.",
+      "deleteConfirm": "Supprimer la matière {id} ?"
+    },
+    "lessons": {
+      "title": "Cours",
+      "singular": "cours",
+      "new": "Nouveau cours",
+      "editTitle": "Modifier le cours {id}",
+      "empty": "Aucun cours. Ajoutez le premier.",
+      "deleteConfirm": "Supprimer le cours {id} ?"
+    },
+    "deleteHint": "Cette action est définitive.",
+    "count": "{count, plural, =0 {aucune ligne} one {# ligne} other {# lignes}}",
+    "inError": "Ligne en erreur",
+    "noSlots": "Toujours disponible",
+    "deleted": "Supprimé",
+    "unavailableCount": "{count, plural, one {# indisponible} other {# indisponibles}}",
+    "avoidCount": "{count, plural, other {# à éviter}}"
+  },
+  "fields": {
+    "id": "Identifiant",
+    "idHint": "Lettres, chiffres, - et _ ; non modifiable ensuite.",
+    "name": "Nom",
+    "capacity": "Capacité",
+    "kind": "Type de salle",
+    "kindHint": "Minuscules, chiffres et _ (ex. standard, labo_info).",
+    "size": "Effectif",
+    "room_kind": "Type de salle requis",
+    "group_id": "Groupe",
+    "subject_id": "Matière",
+    "teacher_id": "Enseignant",
+    "sessions_per_week": "Séances par semaine",
+    "duration": "Durée (créneaux)",
+    "unavailable": "Indisponibilités",
+    "avoid": "Créneaux à éviter",
+    "slots": "Disponibilités",
+    "choose": "Choisir…",
+    "color": "Couleur"
+  },
+  "slots": {
+    "legend": "Cliquez sur un créneau pour changer son état.",
+    "legendTeacher": "Un clic : indisponible. Deux clics : à éviter. Trois clics : libre.",
+    "free": "libre",
+    "unavailable": "indisponible",
+    "avoid": "à éviter",
+    "cell": "{day}, {start}–{end} : {state}",
+    "noGrid": "Définissez d'abord la grille horaire dans les paramètres.",
+    "goToSettings": "Ouvrir les paramètres"
+  },
+  "days": {
+    "MON": "Lundi",
+    "TUE": "Mardi",
+    "WED": "Mercredi",
+    "THU": "Jeudi",
+    "FRI": "Vendredi",
+    "SAT": "Samedi",
+    "SUN": "Dimanche"
+  },
+  "daysShort": {
+    "MON": "Lun",
+    "TUE": "Mar",
+    "WED": "Mer",
+    "THU": "Jeu",
+    "FRI": "Ven",
+    "SAT": "Sam",
+    "SUN": "Dim"
+  },
+  "validate": {
+    "button": "Vérifier",
+    "title": "Vérification des données",
+    "description": "Contrôle la cohérence des données avant la génération.",
+    "run": "Relancer la vérification",
+    "running": "Vérification…",
+    "valid": "Aucun problème : les données sont prêtes pour la génération.",
+    "invalid": "{count, plural, one {# problème à corriger} other {# problèmes à corriger}}",
+    "notRun": "Lancez la vérification pour voir les problèmes.",
+    "goTo": "Aller à la ligne",
+    "stale": "Les données ont changé depuis la dernière vérification.",
+    "times": "{count, plural, other {× #}}"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "establishment": "Établissement",
+    "grid": "Grille horaire",
+    "gridIntro": "Les créneaux sont les mêmes chaque jour. Une pause sépare deux blocs : une séance ne la traverse jamais.",
+    "days": "Jours travaillés",
+    "periods": "Créneaux",
+    "period": "Créneau {n}",
+    "start": "Début",
+    "end": "Fin",
+    "startsBlock": "Après une pause",
+    "addPeriod": "Ajouter un créneau",
+    "removePeriod": "Retirer le créneau {n}",
+    "noGrid": "Aucune grille pour l'instant : définissez les jours et les créneaux.",
+    "weights": "Poids des critères",
+    "weightsIntro": "Plus un poids est élevé, plus le solveur évite ce défaut. 0 = critère ignoré.",
+    "group_gap": "Trous des groupes",
+    "teacher_gap": "Trous des enseignants",
+    "teacher_day": "Jours de présence des enseignants",
+    "teacher_avoid": "Vœux des enseignants (créneaux à éviter)",
+    "lesson_spread": "Séances d'un cours sur des jours consécutifs",
+    "exchange": "Import / export",
+    "exchangeIntro": "Échangez toutes les données au format Instance JSON (même format que data/samples).",
+    "import": "Importer un fichier JSON",
+    "importFile": "Fichier Instance (.json)",
+    "importDone": "Import terminé : {teachers} enseignants, {rooms} salles, {groups} groupes, {subjects} matières, {lessons} cours.",
+    "importInvalid": "Le fichier n'est pas une Instance valide. Rien n'a été importé.",
+    "importNotJson": "Le fichier n'est pas un JSON lisible.",
+    "replaceTitle": "Remplacer les données ?",
+    "replaceBody": "L'établissement a déjà des données. L'import les remplacera toutes.",
+    "replace": "Remplacer",
+    "export": "Exporter en JSON"
+  },
+  "states": {
+    "loading": "Chargement des données",
+    "error": "Les données n'ont pas pu être chargées.",
+    "apiDown": "L'API ne répond pas. Vérifiez qu'elle tourne sur le port 8000."
+  },
+  "errors": {
+    "generic": "L'opération a échoué.",
+    "formHasErrors": "Corrigez les champs signalés.",
+    "where": "{entity} {id}",
+    "entity": {
+      "teacher": "Enseignant",
+      "room": "Salle",
+      "group": "Groupe",
+      "subject": "Matière",
+      "lesson": "Cours",
+      "grid": "Grille horaire",
+      "weights": "Poids"
+    },
+    "codes": {
+      "duplicate_id": "Cet identifiant existe déjà.",
+      "slot_outside_grid": "Un créneau est en dehors de la grille horaire.",
+      "avoid_unavailable_overlap": "Un créneau ne peut pas être à la fois indisponible et à éviter.",
+      "unknown_group": "Ce groupe n'existe pas.",
+      "unknown_subject": "Cette matière n'existe pas.",
+      "unknown_teacher": "Cet enseignant n'existe pas.",
+      "duration_exceeds_block": "La durée dépasse le plus long bloc de créneaux sans pause.",
+      "no_compatible_room": "Aucune salle ne convient (type et capacité).",
+      "in_use": "Impossible de supprimer : encore utilisé par des cours.",
+      "missing": "Champ obligatoire.",
+      "string_too_short": "Champ obligatoire.",
+      "string_too_long": "Texte trop long.",
+      "string_pattern_mismatch": "Caractères non autorisés.",
+      "greater_than": "La valeur doit être plus grande.",
+      "greater_than_equal": "La valeur est trop petite.",
+      "int_parsing": "Nombre entier attendu.",
+      "int_type": "Nombre entier attendu.",
+      "too_short": "Au moins un élément est requis.",
+      "time_parsing": "Heure invalide.",
+      "value_error": "Valeur invalide.",
+      "enum": "Valeur non autorisée.",
+      "extra_forbidden": "Champ inconnu."
+    },
+    "fieldMessage": "{field} : {message}"
+  }
+}
