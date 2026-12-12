@@ -13,7 +13,7 @@ from typing import Annotated, Any, cast
 
 import redis
 import redis.asyncio as aioredis
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
@@ -254,6 +254,18 @@ def get_assignments(
     ]
 
 
+@router.get(
+    "/{run_id}/instance",
+    summary="Data of a solve (snapshot)",
+    description="The Instance as it was when the solve started: lessons, teachers, rooms and "
+    "groups may have changed since, the run's assignments refer to this snapshot.",
+)
+def get_solve_instance(
+    run_id: uuid.UUID, establishment: EstablishmentDep, session: SessionDep
+) -> Instance:
+    return Instance.model_validate(_get_run(session, establishment, run_id).instance_snapshot)
+
+
 @router.post(
     "/{run_id}/cancel",
     status_code=status.HTTP_202_ACCEPTED,
@@ -302,7 +314,8 @@ def cancel_solve(
 - `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.
 
 Every event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after
-it, without loss or repeat.""",
+it, without loss or repeat. The `last_event_id` query parameter does the same, for a client
+that opens a new EventSource (which cannot set headers); the header wins if both are set.""",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {}}, "description": "Event stream"}},
 )
@@ -313,11 +326,20 @@ async def follow_solve(
     sessions: Annotated[SessionFactory, Depends(get_session_factory)],
     redis_url: Annotated[str, Depends(get_redis_url)],
     last_event_id: Annotated[str | None, Header()] = None,
+    last_event_id_query: Annotated[
+        str | None,
+        Query(
+            alias="last_event_id",
+            pattern=r"^\d+-\d+$",
+            description="Resume after this event id (same as the Last-Event-ID header).",
+        ),
+    ] = None,
 ) -> StreamingResponse:
     client = aioredis.Redis.from_url(redis_url, decode_responses=True)
+    resume_after = last_event_id or last_event_id_query
     try:
-        if last_event_id:
-            cursor = last_event_id
+        if resume_after:
+            cursor = resume_after
         else:
             # Read the stream position BEFORE the stored state: an event published after
             # this point is then either in the state or read below, never lost.

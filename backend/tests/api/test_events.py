@@ -57,8 +57,10 @@ def on_state_sent(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Any]]:
     yield actions
 
 
-def _follow(client: TestClient, eid: str, run_id: uuid.UUID, **headers: str) -> list[Any]:
-    url = f"/establishments/{eid}/solves/{run_id}/events"
+def _follow(
+    client: TestClient, eid: str, run_id: uuid.UUID, query: str = "", **headers: str
+) -> list[Any]:
+    url = f"/establishments/{eid}/solves/{run_id}/events{query}"
     with client.stream("GET", url, headers=headers) as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
@@ -136,6 +138,31 @@ def test_reconnection_resumes_after_last_event_id(
         ("progress", ids[2]),
         ("final", ids[3]),
     ]
+
+
+def test_reconnection_with_the_query_parameter(
+    client: TestClient, running: tuple[str, uuid.UUID], redis_client: redis.Redis
+) -> None:
+    """A new EventSource cannot set Last-Event-ID: the query parameter resumes the same way."""
+    eid, run_id = running
+    events = RedisEvents(redis_client, run_id)
+    for event, data in ((EventType.PROGRESS, PROGRESS_1), (EventType.FINAL, FINAL)):
+        events.publish(event, data)
+    ids = [entry_id for entry_id, _ in stream_entries(redis_client, stream_key(run_id))]
+
+    received = _follow(client, eid, run_id, f"?last_event_id={ids[0]}")
+
+    assert [(name, i) for name, _, i in received] == [("state", None), ("final", ids[1])]
+
+
+def test_malformed_last_event_id_query_is_refused(
+    client: TestClient, running: tuple[str, uuid.UUID]
+) -> None:
+    eid, run_id = running
+
+    response = client.get(f"/establishments/{eid}/solves/{run_id}/events?last_event_id=abc")
+
+    assert response.status_code == 422
 
 
 def test_finished_run_sends_state_and_final(

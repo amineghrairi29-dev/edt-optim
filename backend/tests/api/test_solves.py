@@ -144,6 +144,21 @@ def test_run_of_another_establishment_is_not_found(client: TestClient) -> None:
     run = _start(client, a)
 
     assert_problem(client.get(f"/establishments/{b}/solves/{run['id']}"), 404, "not-found")
+    assert_problem(client.get(f"/establishments/{b}/solves/{run['id']}/instance"), 404, "not-found")
+
+
+def test_instance_is_the_snapshot_taken_at_start(client: TestClient) -> None:
+    """Data changed after the start does not change the solve's instance."""
+    eid = imported(client)
+    run = _start(client, eid)
+    assert client.delete(f"/establishments/{eid}/lessons/L6").status_code == 204
+
+    response = client.get(f"/establishments/{eid}/solves/{run['id']}/instance")
+
+    assert response.status_code == 200
+    instance = Instance.model_validate(response.json())
+    assert instance == Instance.model_validate(sample("mini.json"))
+    assert "L6" in {lesson.id for lesson in instance.lessons}
 
 
 def test_stuck_running_run_is_reaped(client: TestClient, session: Session) -> None:

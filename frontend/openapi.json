@@ -3818,7 +3818,7 @@
     },
     "/establishments/{establishment_id}/solves/{run_id}/events": {
       "get": {
-        "description": "Event stream (`text/event-stream`):\n\n- `state`: sent first, the run as stored, with the last progress (`progress`, or null);\n- `status`: the run started;\n- `progress`: an improving solution (`objective_value`, `best_bound`, `gap_pct`, `mode`,\n  `elapsed_s`...). At most twice a second it carries `assignments`, compact arrays\n  `[lesson_id, session_index, day, start_period, room_id | null]`;\n- `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.\n\nEvery event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after\nit, without loss or repeat.",
+        "description": "Event stream (`text/event-stream`):\n\n- `state`: sent first, the run as stored, with the last progress (`progress`, or null);\n- `status`: the run started;\n- `progress`: an improving solution (`objective_value`, `best_bound`, `gap_pct`, `mode`,\n  `elapsed_s`...). At most twice a second it carries `assignments`, compact arrays\n  `[lesson_id, session_index, day, start_period, room_id | null]`;\n- `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.\n\nEvery event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after\nit, without loss or repeat. The `last_event_id` query parameter does the same, for a client\nthat opens a new EventSource (which cannot set headers); the header wins if both are set.",
         "operationId": "follow_solve_establishments__establishment_id__solves__run_id__events_get",
         "parameters": [
           {
@@ -3839,6 +3839,25 @@
               "format": "uuid",
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Resume after this event id (same as the Last-Event-ID header).",
+            "in": "query",
+            "name": "last_event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d+-\\d+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this event id (same as the Last-Event-ID header).",
+              "title": "Last Event Id"
             }
           },
           {
@@ -3897,6 +3916,80 @@
           }
         },
         "summary": "Follow a solve (Server-Sent Events)",
+        "tags": [
+          "solves"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/solves/{run_id}/instance": {
+      "get": {
+        "description": "The Instance as it was when the solve started: lessons, teachers, rooms and groups may have changed since, the run's assignments refer to this snapshot.",
+        "operationId": "get_solve_instance_establishments__establishment_id__solves__run_id__instance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Instance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Data of a solve (snapshot)",
         "tags": [
           "solves"
         ]

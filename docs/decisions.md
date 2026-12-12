@@ -426,3 +426,11 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   séances des deux jours. L'interface met ces carreaux en évidence et traduit la pénalité à
   partir de ces champs, pas du message (anglais, destiné aux journaux et à la CLI). Les champs
   ont des valeurs par défaut : les scores déjà enregistrés se relisent sans migration.
+- **Instantané d'un run** : `GET .../solves/{id}/instance` renvoie l'`Instance` figée au
+  démarrage. L'écran affiche un run avec ses propres données (noms, cours, salles), même si
+  elles ont changé depuis.
+- **Reprise du flux** : `EventSource` se reconnecte seul avec `Last-Event-ID` après une coupure
+  réseau, mais se ferme définitivement sur une réponse HTTP en erreur (API redémarrée derrière
+  le proxy : 500). L'interface ouvre alors un nouvel `EventSource`, qui ne peut pas poser
+  d'en-tête : l'API accepte le même curseur en paramètre `last_event_id` (l'en-tête reste
+  prioritaire).

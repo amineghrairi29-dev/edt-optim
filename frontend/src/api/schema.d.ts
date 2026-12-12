@@ -327,9 +327,30 @@ export interface paths {
          *     - `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.
          *
          *     Every event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after
-         *     it, without loss or repeat.
+         *     it, without loss or repeat. The `last_event_id` query parameter does the same, for a client
+         *     that opens a new EventSource (which cannot set headers); the header wins if both are set.
          */
         get: operations["follow_solve_establishments__establishment_id__solves__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/solves/{run_id}/instance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data of a solve (snapshot)
+         * @description The Instance as it was when the solve started: lessons, teachers, rooms and groups may have changed since, the run's assignments refer to this snapshot.
+         */
+        get: operations["get_solve_instance_establishments__establishment_id__solves__run_id__instance_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2608,7 +2629,10 @@ export interface operations {
     };
     follow_solve_establishments__establishment_id__solves__run_id__events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Resume after this event id (same as the Last-Event-ID header). */
+                last_event_id?: string | null;
+            };
             header?: {
                 "last-event-id"?: string | null;
             };
@@ -2627,6 +2651,56 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_solve_instance_establishments__establishment_id__solves__run_id__instance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
                 };
             };
             /** @description Unknown establishment or entity */
