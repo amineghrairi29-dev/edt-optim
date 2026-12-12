@@ -29,7 +29,7 @@ from alembic import command
 from app.config import get_settings
 from app.db.session import get_session
 from app.main import create_app
-from app.routers import solves
+from app.routers import exports, solves
 from tests.conftest import SAMPLES_DIR
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -109,8 +109,17 @@ def redis_client(redis_url: str) -> Iterator[redis.Redis]:
 
 
 @pytest.fixture
+def exports_sent() -> list[tuple[uuid.UUID, dict[str, Any]]]:
+    """Exports sent to the export worker by the API (no Celery in these tests)."""
+    return []
+
+
+@pytest.fixture
 def client(
-    session: Session, dispatched: list[tuple[uuid.UUID, int]], redis_url: str
+    session: Session,
+    dispatched: list[tuple[uuid.UUID, int]],
+    exports_sent: list[tuple[uuid.UUID, dict[str, Any]]],
+    redis_url: str,
 ) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
@@ -122,6 +131,10 @@ def client(
         redis_url, decode_responses=True
     )
     app.dependency_overrides[solves.get_redis_url] = lambda: redis_url
+    app.dependency_overrides[exports.get_export_redis] = lambda: redis.Redis.from_url(redis_url)
+    app.dependency_overrides[exports.get_export_dispatcher] = lambda: (
+        lambda export_id, payload: exports_sent.append((export_id, payload))
+    )
     with TestClient(app) as test_client:
         yield test_client
 
