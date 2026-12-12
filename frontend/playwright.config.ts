@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { defineConfig, devices } from "@playwright/test";
+
+import { backend, python } from "./e2e/helpers/backend";
 
 /**
  * End-to-end: a dedicated API on port 8001 against the test database (never the dev data),
@@ -11,12 +10,6 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const API_PORT = 8001;
 const WEB_PORT = 3100;
-const backend = resolve(__dirname, "../backend");
-const venvPython = resolve(
-  backend,
-  process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python",
-);
-const python = process.env.PYTHON ?? (existsSync(venvPython) ? venvPython : "python");
 const databaseUrl =
   process.env.E2E_DATABASE_URL ??
   process.env.DATABASE_URL_TEST ??
