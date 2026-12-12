@@ -1,7 +1,8 @@
 # Local services for development.
 # Ports are published on 127.0.0.1 only: nothing is reachable from the local network.
-#   docker compose up -d --wait                    PostgreSQL + Redis
-#   docker compose --profile worker up -d --build  + the Celery worker (Linux, prefork)
+#   docker compose up -d --wait --build            PostgreSQL + Redis + the export worker
+#   docker compose --profile worker up -d --build  + the solve worker (Linux, prefork)
+#   docker compose --profile test run --rm backend-test   PDF tests (Pango), any OS
 #   docker compose down                            stop (data kept in the volumes)
 services:
   db:
@@ -34,12 +35,30 @@ services:
       timeout: 3s
       retries: 30
 
-  # Optional: the worker in a Linux container (prefork pool, hard Celery time limit).
+  # Exports (PDF and Excel, queue "export"). WeasyPrint needs Pango, which does not install
+  # easily on Windows: exports always run here. No database: the API sends everything.
+  # After a change in backend/app/export: docker compose up -d --build exporter
+  exporter:
+    build:
+      context: ./backend
+      target: worker
+    environment:
+      REDIS_URL: redis://redis:6379/${EXPORT_REDIS_DB:-0}
+      QUEUES: export
+      WORKER_CONCURRENCY: ${EXPORT_CONCURRENCY:-2}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Optional: the solve worker in a Linux container (prefork pool, hard Celery time limit).
   # On Windows the usual way is the solo pool on the host (see CLAUDE.md).
   worker:
     profiles: [worker]
-    build: ./backend
+    build:
+      context: ./backend
+      target: worker
     environment:
+      QUEUES: celery
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-edt}:${POSTGRES_PASSWORD:-edt}@db:5432/${POSTGRES_DB:-edt_optim}
       REDIS_URL: redis://redis:6379/0
       SOLVER_NUM_WORKERS: ${SOLVER_NUM_WORKERS:-8}
@@ -49,6 +68,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  # Tests that print real PDFs (marker pdf), with the code mounted: no rebuild needed.
+  backend-test:
+    profiles: [test]
+    build:
+      context: ./backend
+      target: dev
+    environment:
+      REQUIRE_PDF: "1"
+    volumes:
+      - ./backend:/app
+      - ./data/samples:/data/samples:ro
+    command: ["pytest", "-m", "pdf", "-p", "no:cacheprovider"]
 
 volumes:
   pgdata:
