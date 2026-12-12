@@ -1,12 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useSolves } from "@/api/queries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
-import { pickRun } from "@/lib/runs";
+import { isActive, pickRun } from "@/lib/runs";
 
+import { GenerateControls } from "./generate-controls";
 import { RunPanel } from "./run-panel";
 
 /**
@@ -17,15 +19,32 @@ export function TimetableScreen({ establishmentId: e }: { establishmentId: strin
   const t = useTranslations("timetable");
   const runs = useSolves(e);
   const search = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const chosen = search.get("run");
+  const activeRunId = runs.data?.find(isActive)?.id ?? null;
+  // The run followed live stays shown once it ends, even if cancelled or without a solution.
+  const [followed, setFollowed] = useState<string | null>(null);
+  if (activeRunId !== null && activeRunId !== followed) setFollowed(activeRunId);
 
-  const shownId = chosen ?? (runs.data ? (pickRun(runs.data)?.id ?? null) : null);
+  const show = (id: string) => {
+    const params = new URLSearchParams(search);
+    params.set("run", id);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const shownId = chosen ?? followed ?? (runs.data ? (pickRun(runs.data)?.id ?? null) : null);
 
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <h1 id="page-title" className="text-[28px] font-bold">
-        {t("title")}
-      </h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 id="page-title" className="text-[28px] font-bold">
+          {t("title")}
+        </h1>
+        {runs.data && (
+          <GenerateControls establishmentId={e} activeRunId={activeRunId} onStarted={show} />
+        )}
+      </div>
       {runs.isError ? (
         <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
       ) : !runs.data && !chosen ? (

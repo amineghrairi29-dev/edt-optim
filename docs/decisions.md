@@ -434,3 +434,16 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   le proxy : 500). L'interface ouvre alors un nouvel `EventSource`, qui ne peut pas poser
   d'en-tête : l'API accepte le même curseur en paramètre `last_event_id` (l'en-tête reste
   prioritaire).
+- **Suivi d'une génération** : un reducer pur (`lib/solve-stream.ts`) applique les événements
+  `state`, `status`, `progress` et `final`. Un événement dont l'id n'est pas plus récent que le
+  dernier reçu est ignoré ; un `progress` plus ancien que celui de l'état (rejoué après une
+  reconnexion sans curseur) aussi, d'après `elapsed_s`. Une coupure réseau est reprise par le
+  navigateur ; après une erreur HTTP, la page rouvre un `EventSource` avec `?last_event_id=`,
+  après 1, 2, 4 puis 8 s.
+- **Run affiché** : celui de l'URL (`?run=`), sinon celui qui est suivi en direct (il reste
+  affiché quand il se termine, même annulé ou sans solution), sinon le dernier run réussi.
+  « Générer » met le nouveau run dans l'URL.
+- **Durées** : Rapide 30 s, Standard 60 s, Approfondi 120 s ; le mode reste `auto` et n'est pas
+  exposé. L'interface ne dit jamais « solveur » (un test parcourt les messages FR et AR).
+- **Barre de progression** : temps écoulé sur la durée choisie, recalé sur `elapsed_s` à chaque
+  solution et avancé localement entre deux événements.

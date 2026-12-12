@@ -126,7 +126,7 @@ export function useStartSolve(e: string) {
   const client = useQueryClient();
   return useMutation<Awaited<ReturnType<typeof solves.start>>, ApiProblem, number>({
     mutationFn: (timeLimitS) => solves.start(e, timeLimitS),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e) }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e), exact: true }),
   });
 }
 
@@ -134,6 +134,6 @@ export function useCancelSolve(e: string) {
   const client = useQueryClient();
   return useMutation<Awaited<ReturnType<typeof solves.cancel>>, ApiProblem, string>({
     mutationFn: (id) => solves.cancel(e, id),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e) }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e), exact: true }),
   });
 }

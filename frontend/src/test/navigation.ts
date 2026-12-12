@@ -4,6 +4,7 @@ import { vi } from "vitest";
 export const navigation = {
   push: vi.fn(),
   refresh: vi.fn(),
+  replace: vi.fn(),
   pathname: "/",
   search: new URLSearchParams(),
 };

@@ -18,7 +18,7 @@ vi.mock("next/navigation", async () => {
     useRouter: () => ({
       push: nav.push,
       refresh: nav.refresh,
-      replace: vi.fn(),
+      replace: nav.replace,
       back: vi.fn(),
       prefetch: vi.fn(),
     }),

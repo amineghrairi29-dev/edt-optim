@@ -1,28 +1,37 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { Instance, SolveRunDetail } from "@/api/client";
-import { useSolve, useSolveAssignments, useSolveInstance } from "@/api/queries";
+import { keys, useSolve, useSolveAssignments, useSolveInstance } from "@/api/queries";
 import { ErrorState, LoadingState } from "@/components/states";
-import { displayStatus, hasTimetable } from "@/lib/runs";
+import { displayStatus, hasTimetable, isActive, type DisplayStatus } from "@/lib/runs";
+import type { StreamState } from "@/lib/solve-stream";
 import {
   fromAssignments,
   inView,
   lessonsById,
   resolveView,
+  roomsPending,
   sessionKey,
   viewOptions,
   type Placement,
   type View,
 } from "@/lib/timetable";
 
+import { ElapsedBar } from "./elapsed-bar";
 import { ScoreValue, StatusPill, VerifiedBadge } from "./run-badges";
 import { TimetableGrid, type GridTile } from "./timetable-grid";
+import { useSolveStream } from "./use-solve-stream";
 import { ViewPicker } from "./view-picker";
 
-/** One run: its own data (snapshot), badges, the view picker and the grid. */
+/**
+ * One run: its own data (snapshot), badges, the view picker and the grid. While the run is
+ * queued or running, it follows the SSE stream; once it ends, the stored sessions (verified,
+ * with their rooms) replace the last snapshot.
+ */
 export function RunPanel({
   establishmentId: e,
   runId,
@@ -31,10 +40,20 @@ export function RunPanel({
   runId: string;
 }) {
   const t = useTranslations("timetable");
+  const client = useQueryClient();
   const instance = useSolveInstance(e, runId);
   const run = useSolve(e, runId);
   const stored = run.data !== undefined && hasTimetable(run.data);
   const assignments = useSolveAssignments(e, runId, stored);
+
+  const onFinal = useCallback(() => {
+    void client.invalidateQueries({ queryKey: keys.solve(e, runId) });
+    void client.invalidateQueries({ queryKey: keys.solves(e), exact: true });
+  }, [client, e, runId]);
+  const stream = useSolveStream(e, runId, {
+    enabled: run.data !== undefined && isActive(run.data),
+    onFinal,
+  });
 
   const failed = instance.error ?? run.error ?? assignments.error;
   if (failed) {
@@ -45,14 +64,18 @@ export function RunPanel({
       />
     );
   }
-  if (!instance.data || !run.data || (stored && !assignments.data)) {
+  const waitingForSessions = stored && !assignments.data && stream.placements === null;
+  if (!instance.data || !run.data || waitingForSessions) {
     return <LoadingState label={t("loading")} />;
   }
   return (
     <RunView
       instance={instance.data}
       run={run.data}
-      placements={assignments.data ? fromAssignments(assignments.data) : []}
+      stream={stream}
+      placements={
+        stored && assignments.data ? fromAssignments(assignments.data) : (stream.placements ?? [])
+      }
     />
   );
 }
@@ -60,18 +83,30 @@ export function RunPanel({
 function RunView({
   instance,
   run,
+  stream,
   placements,
 }: {
   instance: Instance;
   run: SolveRunDetail;
+  stream: StreamState;
   placements: readonly Placement[];
 }) {
   const t = useTranslations("timetable");
   const [chosen, setChosen] = useState<View | null>(null);
   const view = resolveView(instance, chosen);
   const lessons = useMemo(() => lessonsById(instance), [instance]);
-  const status = displayStatus(run);
+
+  // Live until the stored run says it ended (the final event comes slightly before).
+  const live = isActive(run);
+  const status: DisplayStatus = stream.final
+    ? displayStatus(stream.final)
+    : live
+      ? displayStatus({ job_status: stream.jobStatus ?? run.job_status })
+      : displayStatus(run);
   const stored = hasTimetable(run);
+  const finished = stream.final !== null || !live;
+  const showGrid = stored || (!finished && status === "running") || placements.length > 0;
+  const pending = roomsPending(placements);
 
   const tiles: GridTile[] = useMemo(
     () =>
@@ -86,30 +121,69 @@ function RunView({
   const viewName = view
     ? (viewOptions(instance, view.kind).find((o) => o.id === view.id)?.label ?? view.id)
     : "";
+  const score =
+    stored && run.score
+      ? run.score.total
+      : (stream.progress?.objective_value ?? run.objective_value);
+  const overlay =
+    view?.kind === "room" && pending
+      ? t("grid.roomsAtEnd")
+      : tiles.length === 0 && finished
+        ? t("grid.noSession")
+        : undefined;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-6 rounded-xl bg-surface p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusPill status={status} />
-          {stored && <VerifiedBadge />}
+      <div className="flex flex-col gap-4 rounded-xl bg-surface p-5">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <StatusPill status={status} />
+              {stored && <VerifiedBadge />}
+              {stream.progress && (
+                <span className="text-[13px] text-muted-foreground tabular-nums">
+                  {t("badges.solution", { n: stream.progress.solution_count })}
+                </span>
+              )}
+            </div>
+            {stream.connection === "reconnecting" && !finished && (
+              <p role="status" className="text-[13px] text-muted-foreground">
+                {t("messages.reconnecting")}
+              </p>
+            )}
+          </div>
+          <ScoreValue value={score} />
         </div>
-        <ScoreValue value={run.score?.total ?? run.objective_value} />
+        {(live || stream.progress) && (
+          <ElapsedBar
+            limitS={run.params.time_limit_s}
+            elapsedS={stream.progress?.elapsed_s ?? null}
+            startedAt={run.started_at}
+            running={!finished && status === "running"}
+          />
+        )}
       </div>
 
-      {!stored ? (
+      {status === "queued" && !finished ? (
+        <p role="status" className="text-muted-foreground">
+          {t("messages.queued")}
+        </p>
+      ) : !showGrid ? (
         <p role="status" className="text-muted-foreground">
           {t(statusMessage(status))}
         </p>
       ) : view === null ? null : (
         <>
+          {status === "cancelled" && stored && (
+            <p className="text-muted-foreground">{t("messages.cancelled")}</p>
+          )}
           <ViewPicker instance={instance} view={view} onChange={setChosen} />
           <TimetableGrid
             instance={instance}
             view={view}
             label={t("grid.label", { name: viewName })}
             tiles={tiles}
-            overlay={tiles.length === 0 ? t("grid.noSession") : undefined}
+            overlay={overlay}
           />
         </>
       )}
@@ -117,7 +191,7 @@ function RunView({
   );
 }
 
-function statusMessage(status: ReturnType<typeof displayStatus>) {
+function statusMessage(status: DisplayStatus) {
   switch (status) {
     case "infeasible":
       return "messages.infeasible" as const;
@@ -127,8 +201,6 @@ function statusMessage(status: ReturnType<typeof displayStatus>) {
       return "messages.failed" as const;
     case "cancelled":
       return "messages.cancelledEmpty" as const;
-    case "queued":
-      return "messages.queued" as const;
     default:
       return "noTimetable" as const;
   }
