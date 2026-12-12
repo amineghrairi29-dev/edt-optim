@@ -1,6 +1,7 @@
 """CP-SAT plumbing shared by the solving phases: running a search, progress, assignments."""
 
 import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 
@@ -27,16 +28,20 @@ class ProgressReporter:
     ``elapsed_s`` runs across phases (``offset_s`` = search time of earlier phases). Only
     strictly improving objectives are forwarded, compared within the current mode. With
     ``snapshot_interval_s``, an event carries the current solution's assignments when at
-    least that long has passed since the last snapshot (the first one always does).
+    least that long has passed on ``clock`` since the last snapshot (the first one always
+    does). ``clock`` is real time by default: it also counts the time between phases,
+    which the solver's own clock leaves out. Tests inject a fake one.
     """
 
     def __init__(
         self,
         on_solution: Callable[[Progress], None],
         snapshot_interval_s: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._on_solution = on_solution
         self._interval = snapshot_interval_s
+        self._clock = clock
         self._last_snapshot: float | None = None
         self._mode: SolveMode | None = None
         self._offset_s = 0.0
@@ -62,13 +67,11 @@ class ProgressReporter:
         self._count += 1
         elapsed = self._offset_s + wall_time_s
         assignments = None
-        if (
-            snapshot is not None
-            and self._interval is not None
-            and (self._last_snapshot is None or elapsed - self._last_snapshot >= self._interval)
-        ):
-            assignments = tuple(snapshot())
-            self._last_snapshot = elapsed
+        if snapshot is not None and self._interval is not None:
+            now = self._clock()
+            if self._last_snapshot is None or now - self._last_snapshot >= self._interval:
+                assignments = tuple(snapshot())
+                self._last_snapshot = now
         self._on_solution(
             Progress(
                 mode=self._mode,

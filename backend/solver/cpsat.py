@@ -33,6 +33,7 @@ Minimise the weighted soft penalties built by ``solver.soft``.
 """
 
 import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -68,6 +69,7 @@ def solve(
     mode: SolveMode = SolveMode.AUTO,
     stop: threading.Event | None = None,
     solution_interval_s: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> SolveResult:
     """Place every session of every lesson without any conflict, minimising soft penalties.
 
@@ -82,9 +84,10 @@ def solve(
     Setting ``stop`` (from any thread) stops the search: the best solution found so far
     is kept, the rooms are still assigned in two-phase mode, there is no fallback, and
     ``reason`` is CANCELLED. With ``solution_interval_s``, progress events carry the
-    current solution's assignments, at most once per interval.
+    current solution's assignments, at most once per interval of ``clock`` (real time;
+    tests inject a fake clock).
     """
-    reporter = ProgressReporter(on_solution, solution_interval_s) if on_solution else None
+    reporter = ProgressReporter(on_solution, solution_interval_s, clock) if on_solution else None
     run = _Run(instance, seed, num_workers, reporter, stop)
     if mode is SolveMode.DIRECT:
         return _solve_direct(run, time_limit_s)
