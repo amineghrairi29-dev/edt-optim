@@ -231,13 +231,15 @@ function TileFace({
       style={tileStyle(tileOf(lesson.subject_id))}
     >
       <span aria-hidden="true" className="diamond absolute end-2 top-2 size-1.5 opacity-40" />
-      <span className="pe-3 text-[15px] leading-tight font-bold">{subject}</span>
-      <span className="flex items-end justify-between gap-2 text-[13px] leading-tight">
-        <span className="truncate">{left}</span>
+      <span className="pe-4 text-[15px] leading-tight font-bold break-words hyphens-auto">
+        {subject}
+      </span>
+      <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5 text-[13px] leading-tight">
+        <span className="min-w-0 break-words">{left}</span>
         {right === null ? (
-          <span className="shrink-0 italic opacity-80">{t("roomPending")}</span>
+          <span className="ms-auto italic opacity-80">{t("roomPending")}</span>
         ) : (
-          <span className="shrink-0 font-bold">{right}</span>
+          <span className="ms-auto font-bold">{right}</span>
         )}
       </span>
     </article>

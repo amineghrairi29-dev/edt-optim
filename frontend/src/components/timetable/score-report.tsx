@@ -88,7 +88,10 @@ export function ScoreReport({
               >
                 <summary className="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-[15px] marker:text-muted-foreground">
                   <span className="font-semibold">{t(`criteria.${c.criterion}`)}</span>
-                  <span className="text-[13px] text-muted-foreground tabular-nums">
+                  <span
+                    dir="ltr"
+                    className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums"
+                  >
                     {t("criterion", { weight: c.weight, count: c.count, penalty: c.penalty })}
                   </span>
                 </summary>

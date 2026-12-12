@@ -189,7 +189,7 @@ function RunView({
             <p className="text-muted-foreground">{t("messages.cancelled")}</p>
           )}
           <ViewPicker instance={instance} view={view} onChange={setChosen} />
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <motion.div
               key={`${view.kind}:${view.id}`}
               initial={reduce ? false : { opacity: 0, y: 8 }}
