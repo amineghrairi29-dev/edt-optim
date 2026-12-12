@@ -2,7 +2,12 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FakeEventSource, installEventSource } from "@/test/event-source";
+import {
+  FakeEventSource,
+  installEventSource,
+  outsideHistory,
+  waitForStream,
+} from "@/test/event-source";
 import { navigation } from "@/test/navigation";
 import { mockApi, renderWithProviders } from "@/test/render";
 import { BASE, E, LIST, liveRun, progress, run } from "@/test/timetable-fixtures";
@@ -93,7 +98,7 @@ describe("generation", () => {
     const user = userEvent.setup();
     liveRun();
     renderWithProviders(<TimetableScreen establishmentId={E} />);
-    await screen.findByText("Génération en cours");
+    await waitForStream();
     FakeEventSource.last.emit("progress", progress(0.5, 90), "2-0");
 
     await user.click(await screen.findByRole("radio", { name: "Salle" }));
@@ -109,7 +114,7 @@ describe("generation", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     liveRun();
     renderWithProviders(<TimetableScreen establishmentId={E} />);
-    await screen.findByText("Génération en cours");
+    await waitForStream();
     const first = FakeEventSource.last;
     first.open();
     first.emit("progress", progress(0.5, 90), "2-0");
@@ -135,7 +140,7 @@ describe("generation", () => {
     const user = userEvent.setup();
     const { api, finish } = liveRun();
     renderWithProviders(<TimetableScreen establishmentId={E} />);
-    await screen.findByText("Génération en cours");
+    await waitForStream();
     FakeEventSource.last.emit("progress", progress(0.5, 90), "2-0");
 
     await user.click(screen.getByRole("button", { name: "Annuler" }));
@@ -146,7 +151,7 @@ describe("generation", () => {
     FakeEventSource.last.emit("final", { job_status: "cancelled", status: "FEASIBLE" }, "3-0");
 
     expect(await screen.findByText(/meilleure solution trouvée est conservée/)).toBeInTheDocument();
-    expect(screen.getByText("Annulé")).toBeInTheDocument();
+    expect(outsideHistory("Annulé")).toHaveLength(1);
     expect(FakeEventSource.last.readyState).toBe(FakeEventSource.CLOSED);
   });
 });

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { FakeEventSource, installEventSource } from "@/test/event-source";
+import { installEventSource, outsideHistory, waitForStream } from "@/test/event-source";
 import { renderWithProviders } from "@/test/render";
 import { E, VALID, compact, liveRun, progress } from "@/test/timetable-fixtures";
 
@@ -22,8 +22,7 @@ function changed(lesson: string, index: number, update: Partial<(typeof VALID)[n
 async function following() {
   const api = liveRun();
   renderWithProviders(<TimetableScreen establishmentId={E} />);
-  await screen.findByText("Génération en cours");
-  return { ...api, source: FakeEventSource.last };
+  return { ...api, source: await waitForStream() };
 }
 
 describe("tile animation", () => {
@@ -127,7 +126,7 @@ describe("tile animation", () => {
 
     source.emit("final", { job_status: "succeeded", status: "OPTIMAL" }, "3-0");
 
-    const badge = await screen.findByText("Optimal");
-    expect(badge.closest("[data-celebrate]")).not.toBeNull();
+    await waitFor(() => expect(outsideHistory("Optimal")).toHaveLength(1));
+    expect(outsideHistory("Optimal")[0]?.closest("[data-celebrate]")).not.toBeNull();
   });
 });

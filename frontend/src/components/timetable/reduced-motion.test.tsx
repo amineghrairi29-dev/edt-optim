@@ -1,7 +1,12 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FakeEventSource, installEventSource } from "@/test/event-source";
+import {
+  FakeEventSource,
+  installEventSource,
+  outsideHistory,
+  waitForStream,
+} from "@/test/event-source";
 import { renderWithProviders } from "@/test/render";
 import { E, liveRun, progress } from "@/test/timetable-fixtures";
 
@@ -29,7 +34,7 @@ describe("prefers-reduced-motion", () => {
   it("places tiles directly, without turning them over, and no badge pop", async () => {
     const { finish } = liveRun();
     renderWithProviders(<TimetableScreen establishmentId={E} />);
-    await screen.findByText("Génération en cours");
+    await waitForStream();
 
     FakeEventSource.last.emit("progress", progress(0.5, 76), "2-0");
 
@@ -40,7 +45,7 @@ describe("prefers-reduced-motion", () => {
     }
     finish();
     FakeEventSource.last.emit("final", { job_status: "succeeded", status: "OPTIMAL" }, "3-0");
-    const badge = await screen.findByText("Optimal");
-    expect(badge.closest("[data-celebrate]")).toBeNull();
+    await waitFor(() => expect(outsideHistory("Optimal")).toHaveLength(1));
+    expect(outsideHistory("Optimal")[0]?.closest("[data-celebrate]")).toBeNull();
   });
 });

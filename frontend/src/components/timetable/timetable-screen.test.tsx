@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { outsideHistory } from "@/test/event-source";
 import { mockApi, renderWithProviders } from "@/test/render";
 import { E, run, storedRunRoutes } from "@/test/timetable-fixtures";
 
@@ -34,7 +35,7 @@ describe("TimetableScreen", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText("0 conflit, vérifié")).toBeInTheDocument();
-    expect(screen.getByText("Optimal")).toBeInTheDocument();
+    expect(outsideHistory("Optimal")).toHaveLength(1);
     expect(screen.getByRole("status", { name: "Score" })).toHaveTextContent("76");
   });
 

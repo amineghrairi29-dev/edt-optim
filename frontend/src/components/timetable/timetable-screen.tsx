@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { isActive, pickRun } from "@/lib/runs";
 
 import { GenerateControls } from "./generate-controls";
+import { RunHistory } from "./run-history";
 import { RunPanel } from "./run-panel";
 
 /**
@@ -53,6 +54,9 @@ export function TimetableScreen({ establishmentId: e }: { establishmentId: strin
         <EmptyState message={t("empty")} />
       ) : (
         <RunPanel key={shownId} establishmentId={e} runId={shownId} />
+      )}
+      {runs.data && runs.data.length > 0 && (
+        <RunHistory runs={runs.data} shownId={shownId} onShow={show} />
       )}
     </section>
   );

@@ -1,5 +1,5 @@
-import { act } from "@testing-library/react";
-import { vi } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
+import { expect, vi } from "vitest";
 
 /**
  * A simulated EventSource: tests open it, send events, cut it (the browser retries) or fail it
@@ -73,4 +73,15 @@ export class FakeEventSource {
 export function installEventSource() {
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
+}
+
+/** Waits until the page opened its EventSource (the run panel is loaded). */
+export async function waitForStream(): Promise<FakeEventSource> {
+  await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
+  return FakeEventSource.last;
+}
+
+/** Elements with this text outside the history table (which repeats the statuses). */
+export function outsideHistory(text: string): HTMLElement[] {
+  return screen.getAllByText(text).filter((el) => !el.closest("table"));
 }
