@@ -597,3 +597,85 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
 - Un identifiant lu dans une cellule nombre (format changé, données collées) donne un
   avertissement `excel_id_number` sur sa cellule : le zéro en tête a déjà été perdu par le
   tableur, le lecteur ne peut pas le retrouver. L'identifiant est gardé tel quel (`7`).
+
+## 2026-12-12 — Export de l'emploi du temps : PDF et Excel (V1, étape 8)
+
+### Dépendances ajoutées
+| Paquet | Raison |
+|---|---|
+| `weasyprint` | PDF à partir de HTML + CSS : mise en page A4, polices embarquées, arabe mis en forme par Pango et HarfBuzz. |
+| `jinja2` | Gabarit HTML du PDF, avec `autoescape` : un nom d'établissement ou de groupe ne peut pas injecter de HTML. |
+| `pypdf` (dev) | Relire les PDF dans les tests : nombre de pages, texte extrait, polices. |
+
+### Retenu
+- **WeasyPrint et Windows, testé en premier** : `pip install weasyprint` passe sous Windows, mais
+  `import weasyprint` échoue (Pango et GObject absents). Sous Linux (`python:3.14-slim` +
+  `libpango`), un PDF A4 se génère en 0,2 s, l'arabe est correctement lié et RTL.
+  - **Tous les exports passent par un job du conteneur `exporter`**, même sous Windows, et même
+    pour un seul PDF : l'API ne peut pas imprimer sous Windows, et la règle 3 reste sans
+    exception. Installer Pango sous Windows (MSYS2) a été écarté : fragile, propre à chaque poste.
+  - L'image du backend installe Pango ; une cible `dev` ajoute les dépendances de test et
+    `poppler-utils`. `docker compose --profile test run --rm backend-test` lance les tests PDF
+    avec le code monté.
+  - WeasyPrint n'est importé qu'au moment d'imprimer : l'API et les tests sans PDF tournent
+    sous Windows.
+- **File Celery `export`** (`task_routes`), séparée des résolutions (file `celery`) : un export
+  n'attend jamais derrière une génération de deux minutes. Le worker de résolution sous Windows
+  (solo) n'écoute que `celery` ; le conteneur `exporter` n'écoute que `export`
+  (`QUEUES`, concurrence 2) ; en production, un même worker Linux peut prendre les deux.
+- **Le worker d'export ne lit pas la base** : l'API lui envoie tout le document (`ExportInput` :
+  nom de l'établissement, instantané de l'`Instance`, affectations, score, date). Le conteneur
+  n'a besoin que de Redis.
+- **Jobs dans Redis seulement** : `export:{id}` (statut JSON) et `export:{id}:file` (octets),
+  expirés après 15 min. Le fichier se télécharge tout de suite ; l'emploi du temps reste en
+  base et peut être réexporté. Pas de table, pas de migration.
+- **API** :
+  - `POST .../solves/{id}/exports` `{format, view, ids | null, locale}` → 202 ;
+  - `GET .../exports/{id}` (statut) ; `GET .../exports/{id}/file` (pièce jointe) ;
+  - 409 `no_timetable` si le run n'a pas d'affectations ; 422 `unknown_export_id` ; 409
+    `export_not_ready` ; 503 si le courtier est injoignable (le job passe `failed`).
+  - Noms de fichiers ASCII (`edt-groupe-G1.pdf`, `edt-enseignants-ar.xlsx`) : les ids le sont.
+- **Suivi côté navigateur par polling** (0,4 s, abandon après 90 s : « le service d'export ne
+  répond pas ») : un export dure de 0,3 à 5 s, un flux SSE n'apporterait rien.
+- **Contenu** (`app/export/model.py`, pur, testé partout) : une page par groupe, enseignant ou
+  salle ; lignes de créneaux et bandeaux de pause ; carreau sur ses créneaux (rowspan) ;
+  légende des matières de la page. Le carreau montre ce que la vue ne montre pas (comme à
+  l'écran). Date du run en heure de Tunis (UTC+1 fixe : pas de base de fuseaux sous Windows).
+- **PDF** : A4 paysage, thème jour, logo 2×2, score et pastille « Optimal », numéro de page.
+  La hauteur des lignes est calculée pour que grille, en-tête et légende tiennent sur une page
+  (vérifié sur `m.json`, 6 jours × 4 créneaux, et par un test). 15 pages : 3 à 4,5 s.
+- **Couleurs** : même palette et même hachage (FNV-1a sur UTF-16) que `tiles.ts`, vérifiés par
+  un test qui lit les fichiers du frontend. Encre ≥ 4,5:1 sur chaque carreau ; contour ≥ 3:1 sur
+  le papier : un carreau clair (sable, ciel, ardoise…) reçoit un contour de sa couleur assombrie.
+- **Polices et texte extrait** : Reem Kufi et Noto Kufi Arabic décomposent une lettre arabe en
+  squelette + points partagés ; le texte extrait du PDF était faux (`قاعة` → `تاعت`). Retenu :
+  Kufam (titres) et Cairo (texte) pour l'arabe, aussi dans l'interface web (voir design.md).
+  Polices embarquées, réduites à une écriture (fonttools, commandes dans
+  `app/export/fonts/README.md`). Les polices arabes gardent l'espace et la ponctuation : sans
+  eux, une espace dans un texte arabe s'imprimait comme un glyphe manquant.
+- **Bidi** : noms dans `<bdi>` ; la date est isolée (LRI…PDI), sinon l'arabe affichait l'heure
+  avant la date. WeasyPrint ignore `font-weight: 400 900` dans `@font-face` : les polices
+  variables sont déclarées sans plage, le gras fonctionne.
+- **Excel** : une feuille par entité (nom nettoyé, 31 caractères, unique), même grille, cellules
+  fusionnées pour les séances doubles, couleurs des matières, légende, A4 paysage ajusté à une
+  page, pied de page, feuille de droite à gauche en arabe. Vérifié dans LibreOffice (conversion
+  PDF : une page par feuille).
+- **Interface** : sous la grille, « Exporter » : « Cette vue » (PDF, Excel) et « Tous les
+  groupes / enseignants / salles » (PDF, Excel), dans la langue de l'interface.
+- **Tests** : modèle, couleurs, Excel relu et HTML échappé sous Windows ; vrais PDF (marqueur
+  `pdf` : pages, texte FR et AR extrait, polices) dans le conteneur et en CI (`REQUIRE_PDF=1`) ;
+  endpoints sur Redis et PostgreSQL ; Playwright télécharge un PDF, un classeur, puis un PDF en
+  arabe. Le worker d'export de bout en bout tourne dans le conteneur sous Windows (base Redis
+  14, retiré à la fin), sur la machine en CI.
+- **Vitest** : un objet exporté nommé `exports` cassait toutes les suites (« failed to find the
+  current suite »), même après renommage, tant que `node_modules/.vite` n'était pas vidé. Il
+  s'appelle `exportJobs`.
+
+### Points ouverts
+- Après une modification de `backend/app/export`, reconstruire le conteneur :
+  `docker compose up -d --build exporter`.
+- Deux matières peuvent avoir la même couleur (10 couleurs, hachage) : le nom est toujours
+  écrit sur le carreau et dans la légende. Le choix manuel d'une couleur viendra plus tard.
+- Très grandes grilles (plus de 10 créneaux par jour) : les lignes descendent à 6 mm et le texte
+  à 7,5 pt ; au-delà, un nom long est coupé.
+- Logo de l'établissement (image envoyée) : pas en V1, le logo EDT-Optim est utilisé.

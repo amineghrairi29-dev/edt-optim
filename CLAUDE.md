@@ -18,6 +18,7 @@ contraintes ; un solveur calcule un EDT sans aucun conflit ; l'utilisateur l'aju
 - Moteur : Python 3.14, Google OR-Tools (CP-SAT)
 - Backend : FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic, PostgreSQL
 - Traitements longs : Redis + Celery ; progression vers le navigateur en SSE
+- Exports : WeasyPrint + Jinja2 (PDF, dans le conteneur `exporter`), openpyxl (Excel)
 - Frontend : Next.js + TypeScript, Tailwind, shadcn/ui, Framer Motion, dnd-kit, next-intl (FR/AR, RTL)
 - IA (V2) : API LLM avec sorties JSON structurées, validées par Pydantic
 - Qualité : pytest, ruff, mypy, Playwright ; Docker Compose ; GitHub Actions
@@ -63,7 +64,7 @@ V3 — Plateforme : multi-établissements, app mobile, tableau de bord, abonneme
 ## Commandes
 ```
 copy .env.example .env               # une fois (racine du dépôt)
-docker compose up -d --wait          # PostgreSQL (port 5434) + Redis (6379)
+docker compose up -d --wait --build  # PostgreSQL (5434) + Redis (6379) + worker d'export (PDF, Excel)
 
 cd backend
 python -m venv .venv
@@ -73,7 +74,9 @@ alembic upgrade head                 # schéma de la base
 uvicorn app.main:app --reload        # API : http://localhost:8000/docs
 celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
-pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés
+pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés ; PDF ignorés sous Windows
+docker compose --profile test run --rm backend-test   # tests PDF (Pango) dans le conteneur
+docker compose up -d --build exporter                  # après un changement dans app/export
 ruff format --check . && ruff check . && mypy solver app worker tests bench
 
 cd frontend                          # Node 24+
@@ -81,7 +84,7 @@ npm ci
 npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000)
 npm run api:schema && npm run api:types   # après un changement de l'API (venv backend actif)
 npm run lint && npm run format:check && npm run typecheck && npm test
-npm run test:e2e                     # Playwright : API (8001, base de test), worker Celery (Redis base 14), build (3100)
+npm run test:e2e                     # Playwright : API (8001, base de test), workers Celery (Redis base 14 ; export dans Docker sous Windows), build (3100)
 ```
 
 ## Façon de travailler
