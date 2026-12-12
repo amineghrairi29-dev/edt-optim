@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
 from app.errors import install_error_handlers
-from app.routers import entities, establishments, excel, instance, solves
+from app.routers import entities, establishments, excel, exports, instance, solves
 
 DESCRIPTION = """
 Saisie des données d'un établissement (enseignants, salles, groupes, matières, cours,
@@ -17,6 +17,7 @@ grille horaire) et échange au format `Instance` du solveur.
   `errors` d'éléments `{code, message, entity, id, loc}`.
 - Aucun calcul d'emploi du temps ne tourne dans une requête : `POST .../solves` crée un
   job exécuté par le worker Celery ; sa progression se suit en SSE (`.../events`).
+- Les exports PDF et Excel sont aussi des jobs (`POST .../solves/{id}/exports`).
 - Pas encore d'authentification (étape 9).
 """
 
@@ -37,6 +38,10 @@ TAGS = [
         "name": "solves",
         "description": "Résolutions : lancement, suivi en SSE, annulation, résultat.",
     },
+    {
+        "name": "exports",
+        "description": "Export d'un emploi du temps en PDF ou en Excel (job du worker d'export).",
+    },
     {"name": "system", "description": "État du service."},
 ]
 
@@ -54,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(instance.router)
     app.include_router(excel.router)
     app.include_router(solves.router)
+    app.include_router(exports.router)
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:

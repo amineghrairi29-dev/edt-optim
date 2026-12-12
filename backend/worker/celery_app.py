@@ -1,7 +1,12 @@
-"""Celery application. Redis is the broker; results go to PostgreSQL, not to Celery.
+"""Celery application. Redis is the broker; results go to PostgreSQL (solves) or Redis
+(exports), not to Celery.
 
-celery -A worker.celery_app worker --pool=solo --loglevel=info        (Windows)
-celery -A worker.celery_app worker --concurrency=1 --loglevel=info    (Linux, prefork)
+Two queues:
+- "celery" (default): solves.
+    celery -A worker.celery_app worker --pool=solo --loglevel=info        (Windows)
+    celery -A worker.celery_app worker --concurrency=1 --loglevel=info    (Linux, prefork)
+- "export": PDF and Excel exports. WeasyPrint needs Pango: on Windows they run in the
+  exporter container (docker compose), on Linux any worker started with -Q export.
 """
 
 from celery import Celery
@@ -22,4 +27,5 @@ app.conf.update(
     # Longer than the longest solve (time limit + margin), or Redis redelivers it.
     broker_transport_options={"visibility_timeout": 2 * 3600},
     broker_connection_retry_on_startup=True,
+    task_routes={"edt_optim.export": {"queue": "export"}},
 )

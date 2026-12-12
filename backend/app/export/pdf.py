@@ -5,6 +5,7 @@ also in development on Windows. It is imported only when a PDF is printed, so th
 the HTML (``render_html``) work without it.
 """
 
+import logging
 import math
 from dataclasses import dataclass
 from functools import lru_cache
@@ -110,6 +111,9 @@ def render_html(doc: Document) -> str:
 
 def render_pdf(doc: Document) -> bytes:
     from weasyprint import HTML  # Pango: only in the exporter (see the module docstring)
+
+    # fontTools logs every step of font subsetting at INFO: keep the worker log readable.
+    logging.getLogger("fontTools").setLevel(logging.WARNING)
 
     # base_url must end with "/": fonts/... resolves inside the export package.
     pdf: bytes = HTML(string=render_html(doc), base_url=EXPORT_DIR.as_uri() + "/").write_pdf()

@@ -1,16 +1,21 @@
 """Celery tasks: thin wrappers around ``worker.runner``."""
 
 import uuid
+from typing import Any
 
+import redis
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.session import get_engine
 from app.events import RedisEvents, cancel_requested, redis_client
+from app.export.jobs import run_export
 from worker.celery_app import app
 from worker.runner import RunOptions, run_solve
 
 SOLVE_TASK = "edt_optim.solve"
+EXPORT_TASK = "edt_optim.export"
+EXPORT_QUEUE = "export"
 
 
 @app.task(name=SOLVE_TASK)
@@ -32,3 +37,13 @@ def solve_task(run_id: str) -> str | None:
     finally:
         client.close()
     return status.value if status else None
+
+
+@app.task(name=EXPORT_TASK)
+def export_task(export_id: str, payload: dict[str, Any]) -> str:
+    """Print a PDF or a workbook (queue "export": the exporter container, with Pango)."""
+    client = redis.Redis.from_url(get_settings().redis_url)  # bytes: the file is binary
+    try:
+        return run_export(client, uuid.UUID(export_id), payload).value
+    finally:
+        client.close()
