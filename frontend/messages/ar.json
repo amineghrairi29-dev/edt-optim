@@ -140,6 +140,21 @@
       "shown": "معروض",
       "seconds": "{seconds} ث",
       "none": "—"
+    },
+    "export": {
+      "title": "تصدير",
+      "view": "هذا العرض",
+      "all": {
+        "group": "كلّ الأفواج",
+        "teacher": "كلّ الأساتذة",
+        "room": "كلّ القاعات"
+      },
+      "pdf": "PDF",
+      "xlsx": "Excel",
+      "button": "تصدير «{scope}» بصيغة {format}",
+      "preparing": "جارٍ إعداد الملف…",
+      "failed": "تعذّر التصدير. أعد المحاولة.",
+      "timeout": "خدمة التصدير لا تستجيب. أعد المحاولة بعد قليل."
     }
   },
   "entities": {
@@ -325,7 +340,9 @@
       "time_parsing": "ساعة غير صالحة.",
       "value_error": "قيمة غير صالحة.",
       "enum": "قيمة غير مسموح بها.",
-      "extra_forbidden": "حقل غير معروف."
+      "extra_forbidden": "حقل غير معروف.",
+      "no_timetable": "لا يوجد جدول أوقات لتصديره في هذا الإعداد.",
+      "unknown_export_id": "هذا العنصر غير موجود في هذا الإعداد."
     },
     "fieldMessage": "{field}: {message}"
   },

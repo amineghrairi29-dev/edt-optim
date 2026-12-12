@@ -343,6 +343,175 @@
         "title": "ExcelPreview",
         "type": "object"
       },
+      "ExportJob": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "establishment_id": {
+            "format": "uuid",
+            "title": "Establishment Id",
+            "type": "string"
+          },
+          "file_name": {
+            "examples": [
+              "edt-groupe-G1.pdf"
+            ],
+            "title": "File Name",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "pdf",
+              "xlsx"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "locale": {
+            "enum": [
+              "fr",
+              "ar"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "pages": {
+            "description": "Pages of the PDF, or sheets of the workbook",
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File size in bytes, once done",
+            "title": "Size"
+          },
+          "solve_id": {
+            "format": "uuid",
+            "title": "Solve Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExportStatus"
+          },
+          "view": {
+            "enum": [
+              "group",
+              "teacher",
+              "room"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "establishment_id",
+          "solve_id",
+          "status",
+          "format",
+          "view",
+          "locale",
+          "pages",
+          "file_name"
+        ],
+        "title": "ExportJob",
+        "type": "object"
+      },
+      "ExportRequest": {
+        "description": "What to export from a solve.",
+        "properties": {
+          "format": {
+            "enum": [
+              "pdf",
+              "xlsx"
+            ],
+            "examples": [
+              "pdf"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Groups, teachers or rooms to export, in this order; null: all of them",
+            "examples": [
+              [
+                "G1"
+              ]
+            ],
+            "title": "Ids"
+          },
+          "locale": {
+            "default": "fr",
+            "description": "Language of the document (ar: right to left)",
+            "enum": [
+              "fr",
+              "ar"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "view": {
+            "description": "One page (or sheet) per group, teacher or room",
+            "enum": [
+              "group",
+              "teacher",
+              "room"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "view"
+        ],
+        "title": "ExportRequest",
+        "type": "object"
+      },
+      "ExportStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "ExportStatus",
+        "type": "string"
+      },
       "Group": {
         "additionalProperties": false,
         "properties": {
@@ -1831,7 +2000,7 @@
     }
   },
   "info": {
-    "description": "\nSaisie des données d'un établissement (enseignants, salles, groupes, matières, cours,\ngrille horaire) et échange au format `Instance` du solveur.\n\n- Toutes les erreurs suivent le format *problem details* (RFC 9457), avec une liste\n  `errors` d'éléments `{code, message, entity, id, loc}`.\n- Aucun calcul d'emploi du temps ne tourne dans une requête : `POST .../solves` crée un\n  job exécuté par le worker Celery ; sa progression se suit en SSE (`.../events`).\n- Pas encore d'authentification (étape 9).\n",
+    "description": "\nSaisie des données d'un établissement (enseignants, salles, groupes, matières, cours,\ngrille horaire) et échange au format `Instance` du solveur.\n\n- Toutes les erreurs suivent le format *problem details* (RFC 9457), avec une liste\n  `errors` d'éléments `{code, message, entity, id, loc}`.\n- Aucun calcul d'emploi du temps ne tourne dans une requête : `POST .../solves` crée un\n  job exécuté par le worker Celery ; sa progression se suit en SSE (`.../events`).\n- Les exports PDF et Excel sont aussi des jobs (`POST .../solves/{id}/exports`).\n- Pas encore d'authentification (étape 9).\n",
     "title": "EDT-Optim API",
     "version": "0.1.0"
   },
@@ -2380,6 +2549,143 @@
         "summary": "Export as an Excel workbook",
         "tags": [
           "excel"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/exports/{export_id}": {
+      "get": {
+        "description": "`queued`, `running`, then `done` (download the file) or `failed` (`error`). 404 once expired (15 minutes).",
+        "operationId": "get_export_establishments__establishment_id__exports__export_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Follow an export",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/exports/{export_id}/file": {
+      "get": {
+        "operationId": "download_export_establishments__establishment_id__exports__export_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            },
+            "description": "The PDF or the workbook (attachment)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "description": "The export is not done"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Download an export",
+        "tags": [
+          "exports"
         ]
       }
     },
@@ -4324,6 +4630,86 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/solves/{run_id}/exports": {
+      "post": {
+        "description": "Creates an export job for the worker: one page (PDF) or sheet (Excel) per group, teacher or room (`ids`, or all of them). Follow it with `GET .../exports/{id}`, then download `.../file`. 409 if the solve has no timetable; jobs and files expire after 15 minutes.",
+        "operationId": "start_export_establishments__establishment_id__solves__run_id__exports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "description": "The solve has no timetable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "503": {
+            "description": "Task queue unreachable"
+          }
+        },
+        "summary": "Export a timetable (PDF or Excel)",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/solves/{run_id}/instance": {
       "get": {
         "description": "The Instance as it was when the solve started: lessons, teachers, rooms and groups may have changed since, the run's assignments refer to this snapshot.",
@@ -5535,6 +5921,10 @@
     {
       "description": "Résolutions : lancement, suivi en SSE, annulation, résultat.",
       "name": "solves"
+    },
+    {
+      "description": "Export d'un emploi du temps en PDF ou en Excel (job du worker d'export).",
+      "name": "exports"
     },
     {
       "description": "État du service.",

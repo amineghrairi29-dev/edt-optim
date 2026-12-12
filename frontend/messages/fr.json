@@ -140,6 +140,21 @@
       "shown": "Affiché",
       "seconds": "{seconds} s",
       "none": "—"
+    },
+    "export": {
+      "title": "Exporter",
+      "view": "Cette vue",
+      "all": {
+        "group": "Tous les groupes",
+        "teacher": "Tous les enseignants",
+        "room": "Toutes les salles"
+      },
+      "pdf": "PDF",
+      "xlsx": "Excel",
+      "button": "Exporter « {scope} » en {format}",
+      "preparing": "Préparation du fichier…",
+      "failed": "L'export a échoué. Réessayez.",
+      "timeout": "Le service d'export ne répond pas. Réessayez dans un instant."
     }
   },
   "entities": {
@@ -325,7 +340,9 @@
       "time_parsing": "Heure invalide.",
       "value_error": "Valeur invalide.",
       "enum": "Valeur non autorisée.",
-      "extra_forbidden": "Champ inconnu."
+      "extra_forbidden": "Champ inconnu.",
+      "no_timetable": "Cette génération n'a pas d'emploi du temps à exporter.",
+      "unknown_export_id": "Cet élément n'existe pas dans cette génération."
     },
     "fieldMessage": "{field} : {message}"
   },

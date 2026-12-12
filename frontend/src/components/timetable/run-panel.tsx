@@ -23,6 +23,7 @@ import {
 } from "@/lib/timetable";
 
 import { ElapsedBar } from "./elapsed-bar";
+import { ExportControls } from "./export-controls";
 import { ScoreValue, StatusPill, VerifiedBadge } from "./run-badges";
 import { AnimatedGrid } from "./animated-grid";
 import { ScoreReport, penaltyTarget } from "./score-report";
@@ -77,6 +78,7 @@ export function RunPanel({
   }
   return (
     <RunView
+      establishmentId={e}
       instance={instance.data}
       run={run.data}
       stream={stream}
@@ -86,11 +88,13 @@ export function RunPanel({
 }
 
 function RunView({
+  establishmentId,
   instance,
   run,
   stream,
   placements,
 }: {
+  establishmentId: string;
   instance: Instance;
   run: SolveRunDetail;
   stream: StreamState;
@@ -189,6 +193,9 @@ function RunView({
             <p className="text-muted-foreground">{t("messages.cancelled")}</p>
           )}
           <ViewPicker instance={instance} view={view} onChange={setChosen} />
+          {stored && (
+            <ExportControls establishmentId={establishmentId} runId={run.id} view={view} />
+          )}
           <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <motion.div
               key={`${view.kind}:${view.id}`}

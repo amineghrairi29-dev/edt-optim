@@ -101,6 +101,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/establishments/{establishment_id}/exports/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow an export
+         * @description `queued`, `running`, then `done` (download the file) or `failed` (`error`). 404 once expired (15 minutes).
+         */
+        get: operations["get_export_establishments__establishment_id__exports__export_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/exports/{export_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an export */
+        get: operations["download_export_establishments__establishment_id__exports__export_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/grid": {
         parameters: {
             query?: never;
@@ -373,6 +410,26 @@ export interface paths {
         get: operations["follow_solve_establishments__establishment_id__solves__run_id__events_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/solves/{run_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a timetable (PDF or Excel)
+         * @description Creates an export job for the worker: one page (PDF) or sheet (Excel) per group, teacher or room (`ids`, or all of them). Follow it with `GET .../exports/{id}`, then download `.../file`. 409 if the solve has no timetable; jobs and files expire after 15 minutes.
+         */
+        post: operations["start_export_establishments__establishment_id__solves__run_id__exports_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -718,6 +775,95 @@ export interface components {
              */
             warnings?: components["schemas"]["SheetIssue"][];
         };
+        /** ExportJob */
+        ExportJob: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Establishment Id
+             * Format: uuid
+             */
+            establishment_id: string;
+            /**
+             * File Name
+             * @example edt-groupe-G1.pdf
+             */
+            file_name: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "pdf" | "xlsx";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "fr" | "ar";
+            /**
+             * Pages
+             * @description Pages of the PDF, or sheets of the workbook
+             */
+            pages: number;
+            /**
+             * Size
+             * @description File size in bytes, once done
+             */
+            size?: number | null;
+            /**
+             * Solve Id
+             * Format: uuid
+             */
+            solve_id: string;
+            status: components["schemas"]["ExportStatus"];
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "group" | "teacher" | "room";
+        };
+        /**
+         * ExportRequest
+         * @description What to export from a solve.
+         */
+        ExportRequest: {
+            /**
+             * Format
+             * @example pdf
+             * @enum {string}
+             */
+            format: "pdf" | "xlsx";
+            /**
+             * Ids
+             * @description Groups, teachers or rooms to export, in this order; null: all of them
+             * @example [
+             *       "G1"
+             *     ]
+             */
+            ids?: string[] | null;
+            /**
+             * Locale
+             * @description Language of the document (ar: right to left)
+             * @default fr
+             * @enum {string}
+             */
+            locale: "fr" | "ar";
+            /**
+             * View
+             * @description One page (or sheet) per group, teacher or room
+             * @enum {string}
+             */
+            view: "group" | "teacher" | "room";
+        };
+        /**
+         * ExportStatus
+         * @enum {string}
+         */
+        ExportStatus: "queued" | "running" | "done" | "failed";
         /** Group */
         Group: {
             /** Id */
@@ -1700,6 +1846,105 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_export_establishments__establishment_id__exports__export_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    download_export_establishments__establishment_id__exports__export_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF or the workbook (attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The export is not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Invalid data */
             422: {
@@ -2994,6 +3239,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    start_export_establishments__establishment_id__solves__run_id__exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The solve has no timetable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Task queue unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

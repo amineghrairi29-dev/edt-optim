@@ -24,6 +24,8 @@ export type Penalty = Schemas["Penalty"];
 export type Criterion = Schemas["Criterion"];
 export type ExcelPreview = Schemas["ExcelPreview"];
 export type SheetIssue = Schemas["SheetIssue"];
+export type ExportRequest = Schemas["ExportRequest"];
+export type ExportJob = Schemas["ExportJob"];
 
 /** An API answer other than 2xx, as RFC 9457 problem details (or built from the status). */
 export class ApiProblem extends Error {

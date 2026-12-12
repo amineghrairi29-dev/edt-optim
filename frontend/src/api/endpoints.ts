@@ -174,6 +174,19 @@ export const solves = {
   },
 };
 
+const exportJob = (establishment_id: string, export_id: string) => ({
+  params: { path: { establishment_id, export_id } },
+});
+
+/** Timetable exports (PDF, Excel): a job for the export worker, then a plain download. */
+export const exportJobs = {
+  start: (e: string, runId: string, body: Schemas["ExportRequest"]) =>
+    unwrap(api.POST(`${E}/solves/{run_id}/exports`, { ...run(e, runId), body })),
+  get: (e: string, id: string) => unwrap(api.GET(`${E}/exports/{export_id}`, exportJob(e, id))),
+  fileUrl: (e: string, id: string) =>
+    `/api/establishments/${encodeURIComponent(e)}/exports/${encodeURIComponent(id)}/file`,
+};
+
 export const entityEndpoints = { teachers, rooms, groups, subjects, lessons };
 export type EntityKind = keyof typeof entityEndpoints;
 export type EntityRow<K extends EntityKind> = Awaited<
