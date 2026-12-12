@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-import { LOCALE_COOKIE, locales, type Locale } from "@/i18n/config";
+import { LOCALE_COOKIE, localeOf, locales, type Locale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 
 function storeLocale(locale: Locale) {
@@ -13,7 +13,7 @@ function storeLocale(locale: Locale) {
 
 export function LocaleSwitcher() {
   const t = useTranslations("locale");
-  const current = useLocale();
+  const current = localeOf(useLocale());
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 

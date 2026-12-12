@@ -350,4 +350,60 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
 - Sous Windows, Vitest échoue (« failed to find the current suite ») si le terminal est dans
   `c:\…` en minuscule : lancer les tests depuis `C:\…`.
 - Le sélecteur de fichier d'import garde le texte natif du navigateur.
-- Traductions arabes à compléter (seules la navigation et « Vérifier » le sont).
+
+## 2026-12-12 — Traduction arabe de l'interface (V1, étape 7a)
+
+### Retenu
+- **Arabe standard**, vocabulaire de l'administration scolaire tunisienne. Toutes les clés de
+  `fr.json` sont traduites ; un test échoue si une clé manque dans `ar.json` ou si un message
+  n'a pas les mêmes arguments ICU (`{id}`, `{count}`…) qu'en français.
+- **Chiffres occidentaux (0-9)** : next-intl reçoit la locale `ar-u-nu-latn` (Unicode
+  extension « numbering system = latin »), quel que soit l'ICU du navigateur ; un `ar` seul
+  donne `١٢` sur certains navigateurs. L'application garde `ar` (cookie, `lang`, `dir`).
+  Heures au format `08:30`, telles que saisies dans la grille.
+- **Pluriels arabes** : formes `one` (واحد), `two` (المثنّى), `few` (3 à 10, جمع),
+  `many` (11 à 99, تمييز منصوب) et `other` (100 et plus) dans les compteurs.
+- **Ponctuation** : `؟` et `،` arabes ; les identifiants et noms techniques (JSON, Instance,
+  `data/samples`) restent en caractères latins.
+
+### Termes choisis (à relire)
+
+| Français | Arabe | Remarque |
+|---|---|---|
+| Emploi du temps | جدول الأوقات | |
+| Établissement | مؤسسة / المؤسسات | |
+| Enseignant | أستاذ / الأساتذة | remplace « المدرّسون » de l'étape 7a |
+| Salle | قاعة / القاعات | |
+| Groupe | فوج / الأفواج | |
+| Matière | مادة / المواد | |
+| Cours (matière × groupe × enseignant) | درس / الدروس | à confirmer : « حصص » désigne déjà les séances |
+| Séance | حصة / الحصص | « عدد الحصص في الأسبوع » |
+| Créneau | فترة / الفترات | distinct de la séance (حصة) |
+| Grille horaire | الشبكة الزمنية | |
+| Pause | استراحة | |
+| Bloc (entre deux pauses) | كتلة | |
+| Libre / indisponible / à éviter | متاحة / غير متاحة / يُفضَّل تجنّبها | |
+| Disponibilités / indisponibilités | التوفّر / فترات عدم التوفّر | |
+| Trous (groupes, enseignants) | ساعات الفراغ | |
+| Vœux des enseignants | رغبات الأساتذة | |
+| Poids des critères | أوزان المعايير | |
+| Solveur | المُحلِّل | |
+| Jours travaillés | أيام العمل | |
+| Effectif | عدد المتعلّمين | couvre élèves, étudiants et stagiaires |
+| Capacité | السعة | |
+| Type de salle | نوع القاعة | |
+| Identifiant | المعرّف | |
+| Durée (créneaux) | المدّة (بالفترات) | |
+| Vérifier / vérification | تحقّق / التحقّق | |
+| Génération (de l'EDT) | إعداد الجدول | |
+| Paramètres | الإعدادات | |
+| Import / export | استيراد / تصدير | |
+| Enregistrer / Supprimer / Modifier | حفظ / حذف / تعديل | |
+| Obligatoire | إجباري | |
+| Ligne (d'un tableau) | سطر / أسطر | |
+| Lundi … Dimanche | الإثنين، الثلاثاء، الأربعاء، الخميس، الجمعة، السبت، الأحد | |
+| Lun … Dim (abrégés) | إثنين، ثلاثاء، أربعاء، خميس، جمعة، سبت، أحد | sans l'article |
+
+### Points ouverts
+- « درس » pour *Cours* et « المُحلِّل » pour *Solveur* : à valider avec un établissement.
+- Relecture par un locuteur natif du milieu scolaire avant la mise en production.

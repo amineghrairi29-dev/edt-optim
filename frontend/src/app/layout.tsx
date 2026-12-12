@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { Providers } from "@/components/providers";
-import { directionOf } from "@/i18n/config";
+import { directionOf, localeOf } from "@/i18n/config";
 
 import "./globals.css";
 
@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await getLocale();
+  const locale = localeOf(await getLocale());
   const dir = directionOf(locale);
   return (
     <html
