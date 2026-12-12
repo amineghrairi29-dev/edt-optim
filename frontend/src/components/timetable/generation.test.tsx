@@ -5,49 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEventSource, installEventSource } from "@/test/event-source";
 import { navigation } from "@/test/navigation";
 import { mockApi, renderWithProviders } from "@/test/render";
-import { E, MINI, VALID, compact, run } from "@/test/timetable-fixtures";
+import { BASE, E, LIST, liveRun, progress, run } from "@/test/timetable-fixtures";
 
 import { TimetableScreen } from "./timetable-screen";
-
-const LIST = `/establishments/${E}/solves`;
-const BASE = `${LIST}/live`;
-
-const progress = (elapsed: number, objective: number, assignments = compact(VALID, false)) => ({
-  mode: "two_phase",
-  elapsed_s: elapsed,
-  objective_value: objective,
-  best_bound: 0,
-  gap_pct: 100,
-  solution_count: 3,
-  assignments,
-});
-
-/** A run in progress, its routes, and how to end it (the API then stores the result). */
-function liveRun(jobStatus: "queued" | "running" = "running") {
-  const active = run({
-    id: "live",
-    job_status: jobStatus,
-    status: null,
-    objective_value: null,
-    score: null,
-    finished_at: null,
-  });
-  const detail = { path: BASE, body: active as unknown };
-  const list = { path: LIST, body: [active] as unknown };
-  const api = mockApi([
-    list,
-    detail,
-    { path: `${BASE}/instance`, body: MINI },
-    { path: `${BASE}/assignments`, body: VALID },
-    { method: "POST", path: `${BASE}/cancel`, status: 202, body: active },
-  ]);
-  const finish = (overrides: Parameters<typeof run>[0] = {}) => {
-    const done = run({ id: "live", ...overrides });
-    detail.body = done;
-    list.body = [done];
-  };
-  return { api, finish };
-}
 
 describe("generation", () => {
   beforeEach(installEventSource);

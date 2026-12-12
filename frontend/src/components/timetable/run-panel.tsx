@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
@@ -8,6 +9,7 @@ import type { Instance, SolveRunDetail } from "@/api/client";
 import { keys, useSolve, useSolveAssignments, useSolveInstance } from "@/api/queries";
 import { ErrorState, LoadingState } from "@/components/states";
 import { displayStatus, hasTimetable, isActive, type DisplayStatus } from "@/lib/runs";
+import { matchSessions, type KeyedPlacement } from "@/lib/match-sessions";
 import type { StreamState } from "@/lib/solve-stream";
 import {
   fromAssignments,
@@ -15,7 +17,6 @@ import {
   lessonsById,
   resolveView,
   roomsPending,
-  sessionKey,
   viewOptions,
   type Placement,
   type View,
@@ -23,7 +24,7 @@ import {
 
 import { ElapsedBar } from "./elapsed-bar";
 import { ScoreValue, StatusPill, VerifiedBadge } from "./run-badges";
-import { TimetableGrid, type GridTile } from "./timetable-grid";
+import { AnimatedGrid } from "./animated-grid";
 import { useSolveStream } from "./use-solve-stream";
 import { ViewPicker } from "./view-picker";
 
@@ -55,6 +56,11 @@ export function RunPanel({
     onFinal,
   });
 
+  const storedPlacements = useMemo(
+    () => (assignments.data ? fromAssignments(assignments.data) : null),
+    [assignments.data],
+  );
+
   const failed = instance.error ?? run.error ?? assignments.error;
   if (failed) {
     return (
@@ -73,9 +79,7 @@ export function RunPanel({
       instance={instance.data}
       run={run.data}
       stream={stream}
-      placements={
-        stored && assignments.data ? fromAssignments(assignments.data) : (stream.placements ?? [])
-      }
+      placements={(stored ? storedPlacements : null) ?? stream.placements ?? NONE}
     />
   );
 }
@@ -92,6 +96,7 @@ function RunView({
   placements: readonly Placement[];
 }) {
   const t = useTranslations("timetable");
+  const reduce = useReducedMotion() ?? false;
   const [chosen, setChosen] = useState<View | null>(null);
   const view = resolveView(instance, chosen);
   const lessons = useMemo(() => lessonsById(instance), [instance]);
@@ -108,14 +113,10 @@ function RunView({
   const showGrid = stored || (!finished && status === "running") || placements.length > 0;
   const pending = roomsPending(placements);
 
-  const tiles: GridTile[] = useMemo(
-    () =>
-      view === null
-        ? []
-        : placements
-            .filter((p) => inView(lessons, p, view))
-            .map((p) => ({ ...p, key: sessionKey(p.lessonId, p.sessionIndex) })),
-    [placements, lessons, view],
+  const matched = useMatchedTiles(placements);
+  const tiles = useMemo(
+    () => (view === null ? [] : matched.filter((p) => inView(lessons, p, view))),
+    [matched, lessons, view],
   );
 
   const viewName = view
@@ -138,7 +139,7 @@ function RunView({
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <StatusPill status={status} />
+              <StatusPill status={status} celebrate={stream.final?.status === "OPTIMAL"} />
               {stored && <VerifiedBadge />}
               {stream.progress && (
                 <span className="text-[13px] text-muted-foreground tabular-nums">
@@ -178,17 +179,41 @@ function RunView({
             <p className="text-muted-foreground">{t("messages.cancelled")}</p>
           )}
           <ViewPicker instance={instance} view={view} onChange={setChosen} />
-          <TimetableGrid
-            instance={instance}
-            view={view}
-            label={t("grid.label", { name: viewName })}
-            tiles={tiles}
-            overlay={overlay}
-          />
+          <motion.div
+            key={`${view.kind}:${view.id}`}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+          >
+            <AnimatedGrid
+              instance={instance}
+              view={view}
+              label={t("grid.label", { name: viewName })}
+              tiles={tiles}
+              overlay={overlay}
+            />
+          </motion.div>
         </>
       )}
     </div>
   );
+}
+
+const NONE: readonly Placement[] = [];
+
+/**
+ * Tiles with keys kept from one solution to the next (see matchSessions), for every session:
+ * filtering by view comes after, so a tile keeps its key when it leaves a view and comes back.
+ */
+function useMatchedTiles(placements: readonly Placement[]): readonly KeyedPlacement[] {
+  const [state, setState] = useState(() => ({
+    source: placements,
+    tiles: matchSessions([], placements),
+  }));
+  if (state.source === placements) return state.tiles;
+  const tiles = matchSessions(state.tiles, placements); // derived state: a new solution
+  setState({ source: placements, tiles });
+  return tiles;
 }
 
 function statusMessage(status: DisplayStatus) {

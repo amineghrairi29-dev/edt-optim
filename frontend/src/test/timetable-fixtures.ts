@@ -1,6 +1,7 @@
 /** Runs of data/samples/mini.json, for the timetable tests. */
 import type { Assignment, Instance, SolveRunDetail } from "@/api/client";
 import type { CompactAssignment } from "@/lib/timetable";
+import { mockApi } from "@/test/render";
 import mini from "../../../data/samples/mini.json";
 
 export const MINI = mini as unknown as Instance;
@@ -91,4 +92,50 @@ export function storedRunRoutes(detail: SolveRunDetail, assignments: Assignment[
     { path: `${base}/instance`, body: MINI },
     { path: `${base}/assignments`, body: assignments },
   ];
+}
+
+export const LIST = `/establishments/${E}/solves`;
+export const BASE = `${LIST}/live`;
+
+export const progress = (
+  elapsed: number,
+  objective: number,
+  assignments = compact(VALID, false),
+) => ({
+  mode: "two_phase",
+  elapsed_s: elapsed,
+  objective_value: objective,
+  best_bound: 0,
+  gap_pct: 100,
+  solution_count: 3,
+  assignments,
+});
+
+/** A run in progress, its routes, and how to end it (the API then stores the result). */
+export function liveRun(jobStatus: "queued" | "running" = "running") {
+  const active = run({
+    id: "live",
+    job_status: jobStatus,
+    status: null,
+    objective_value: null,
+    score: null,
+    finished_at: null,
+  });
+  const detail = { path: BASE, body: active as unknown };
+  const list = { path: LIST, body: [active] as unknown };
+  const stored = { path: `${BASE}/assignments`, body: VALID as unknown };
+  const api = mockApi([
+    list,
+    detail,
+    { path: `${BASE}/instance`, body: MINI },
+    stored,
+    { method: "POST", path: `${BASE}/cancel`, status: 202, body: active },
+  ]);
+  const finish = (overrides: Parameters<typeof run>[0] = {}, assignments = VALID) => {
+    const done = run({ id: "live", ...overrides });
+    stored.body = assignments;
+    detail.body = done;
+    list.body = [done];
+  };
+  return { api, finish };
 }

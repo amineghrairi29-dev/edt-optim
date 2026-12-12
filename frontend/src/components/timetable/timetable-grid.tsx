@@ -38,6 +38,7 @@ export function TimetableGrid({
   tiles,
   highlight = null,
   overlay,
+  wrapTiles = (children) => children,
   renderTile = (tile, content, style) => (
     <li key={tile.key} style={style} className="list-none">
       {content}
@@ -53,6 +54,8 @@ export function TimetableGrid({
   overlay?: ReactNode;
   /** How a tile is mounted (the animated grid wraps it in a motion element). */
   renderTile?: TileRender;
+  /** Around the list of tiles (the animated grid puts AnimatePresence there). */
+  wrapTiles?: (children: ReactNode) => ReactNode;
 }) {
   const t = useTranslations("timetable.grid");
   const days = useTranslations("days");
@@ -137,30 +140,32 @@ export function TimetableGrid({
       )}
 
       <ul aria-label={label} className="contents">
-        {tiles.map((tile) => {
-          const lesson = lessons.get(tile.lessonId);
-          const line = lines.get(tile.start);
-          const column = grid.days.indexOf(tile.day);
-          if (!lesson || line === undefined || column < 0) return null;
-          const style: CSSProperties = {
-            gridColumn: column + 2,
-            gridRow: `${line} / span ${durationOf(lesson)}`,
-          };
-          const first = grid.periods[tile.start];
-          const last = grid.periods[tile.start + durationOf(lesson) - 1];
-          const content = (
-            <TileFace
-              tile={tile}
-              time={{ start: first ? hhmm(first.start) : "", end: last ? hhmm(last.end) : "" }}
-              lesson={lesson}
-              view={view}
-              names={names}
-              dimmed={highlight !== null && !highlight.sessions.has(sessionKeyOf(tile))}
-              highlighted={highlight?.sessions.has(sessionKeyOf(tile)) ?? false}
-            />
-          );
-          return renderTile(tile, content, style);
-        })}
+        {wrapTiles(
+          tiles.map((tile) => {
+            const lesson = lessons.get(tile.lessonId);
+            const line = lines.get(tile.start);
+            const column = grid.days.indexOf(tile.day);
+            if (!lesson || line === undefined || column < 0) return null;
+            const style: CSSProperties = {
+              gridColumn: column + 2,
+              gridRow: `${line} / span ${durationOf(lesson)}`,
+            };
+            const first = grid.periods[tile.start];
+            const last = grid.periods[tile.start + durationOf(lesson) - 1];
+            const content = (
+              <TileFace
+                tile={tile}
+                time={{ start: first ? hhmm(first.start) : "", end: last ? hhmm(last.end) : "" }}
+                lesson={lesson}
+                view={view}
+                names={names}
+                dimmed={highlight !== null && !highlight.sessions.has(sessionKeyOf(tile))}
+                highlighted={highlight?.sessions.has(sessionKeyOf(tile)) ?? false}
+              />
+            );
+            return renderTile(tile, content, style);
+          }),
+        )}
       </ul>
 
       {overlay && (

@@ -447,3 +447,20 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   exposé. L'interface ne dit jamais « solveur » (un test parcourt les messages FR et AR).
 - **Barre de progression** : temps écoulé sur la durée choisie, recalé sur `elapsed_s` à chaque
   solution et avancé localement entre deux événements.
+- **Correspondance des carreaux** (`lib/match-sessions.ts`) : les séances d'un cours sont
+  interchangeables et le solveur renumérote `session_index` dans l'ordre chronologique après
+  chaque solution. Une clé (cours, index) ferait glisser plusieurs carreaux pour un seul
+  déplacement. Pour chaque cours : une séance restée sur son créneau garde son carreau ; les
+  autres reprennent les carreaux restants, dans l'ordre de la semaine ; une séance en trop
+  reçoit un nouveau carreau. Les clés sont calculées sur toutes les séances, puis filtrées par
+  vue : un carreau qui quitte une vue (changement de salle) et y revient garde sa clé.
+- **Animation** (Motion) : la grille d'une vue est montée une fois par vue
+  (`AnimatePresence initial={false}`) ; changer de vue ne rejoue pas les arrivées (fondu de
+  200 ms). Un carreau qui entre dans la vue se retourne (`rotateX -85° → 0`, 500 ms), dans
+  l'ordre d'arrivée de l'événement, avec 40 à 110 ms d'écart (vague d'environ 1,2 s au plus) ;
+  un carreau qui change de créneau glisse (`layout="position"`, 700 ms) avec un contour blanc
+  de 3 px ; un carreau qui quitte la vue s'efface en fondu (200 ms). Le badge « Optimal » ne
+  s'anime qu'à la fin d'une génération suivie en direct. `prefers-reduced-motion` : ni
+  retournement, ni glissement, ni halo.
+- **Taille M** : seule la vue choisie est rendue (une trentaine de carreaux, pas 190), les
+  instantanés arrivent au plus deux fois par seconde.
