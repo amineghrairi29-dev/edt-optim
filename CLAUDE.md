@@ -75,6 +75,13 @@ celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
 pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés
 ruff format --check . && ruff check . && mypy solver app worker tests bench
+
+cd frontend                          # Node 24+
+npm ci
+npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000)
+npm run api:schema && npm run api:types   # après un changement de l'API (venv backend actif)
+npm run lint && npm run format:check && npm run typecheck && npm test
+npm run test:e2e                     # Playwright : API (8001, base de test) + build (3100)
 ```
 
 ## Façon de travailler

@@ -11,6 +11,9 @@ Génération automatique d'emplois du temps sans conflit pour les centres de for
   établissement, ainsi que l'import, l'export et la validation au format `Instance`.
 - `backend/worker/` : le worker Celery qui lance le solveur et publie la progression dans
   Redis (suivie par le navigateur en SSE).
+- `frontend/` : l'interface Next.js (thème « Zellige », voir [docs/design.md](docs/design.md)) :
+  saisie des enseignants, salles, groupes, matières et cours, grille horaire, poids,
+  vérification et import / export JSON.
 - `backend/bench/` : un générateur d'instances réalistes et le benchmark
   (voir [docs/benchmarks.md](docs/benchmarks.md)).
 - `data/samples/` : des jeux de données de test.
@@ -36,6 +39,18 @@ Dans un autre terminal, le worker qui calcule les EDT :
 
 La documentation de l'API est servie sur http://localhost:8000/docs.
 
+L'interface (Node 24 ou plus), l'API étant lancée sur le port 8000 :
+
+```
+cd frontend
+npm ci
+npm run dev                          # http://localhost:3000
+```
+
+Les appels `/api/*` passent par Next.js vers `http://127.0.0.1:8000` (`API_ORIGIN` pour
+changer). Après un changement de l'API : `npm run api:schema && npm run api:types`
+(environnement Python du backend activé).
+
 Pour résoudre une instance en ligne de commande :
 `python -m solver.cli ../data/samples/m.json --time-limit 60`.
 
@@ -44,4 +59,8 @@ Pour résoudre une instance en ligne de commande :
 ```
 pytest
 ruff format --check . && ruff check . && mypy solver app worker tests bench
+
+cd frontend
+npm run lint && npm run format:check && npm run typecheck && npm test
+npm run test:e2e                     # PostgreSQL lancé ; API et interface démarrées par Playwright
 ```
