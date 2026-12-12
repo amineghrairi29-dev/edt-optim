@@ -1,0 +1,570 @@
+import io
+import json
+import re
+import zipfile
+from datetime import time
+from typing import Any
+
+import pytest
+from openpyxl import load_workbook
+
+from app.excel import layout, writer
+from app.excel.reader import ExcelPreview, SheetIssue, read_workbook
+from app.excel.upload import MAX_BYTES, RejectedFileError, check_file
+from solver.models import Instance
+from tests.conftest import SAMPLES_DIR
+from tests.xlsx import append, build, edit, exported, headers, remove_sheet
+
+GRID, TEACHERS, ROOMS, GROUPS = (
+    layout.GRID.name,
+    layout.TEACHERS.name,
+    layout.ROOMS.name,
+    layout.GROUPS.name,
+)
+SUBJECTS, LESSONS, SLOTS, WEIGHTS = (
+    layout.SUBJECTS.name,
+    layout.LESSONS.name,
+    layout.SLOTS.name,
+    layout.WEIGHTS.name,
+)
+
+
+def preview(content: bytes) -> ExcelPreview:
+    check_file("donnees.xlsx", content)
+    return read_workbook(content)
+
+
+def located(issues: list[SheetIssue]) -> list[tuple[str, str, int | None, str | None]]:
+    return [(i.code, i.sheet, i.row, i.column) for i in issues]
+
+
+def only_error(content: bytes) -> SheetIssue:
+    result = preview(content)
+    assert not result.valid
+    assert result.instance is None
+    assert len(result.errors) == 1, located(result.errors)
+    return result.errors[0]
+
+
+@pytest.fixture
+def mini() -> bytes:
+    """mini.json exported. Rows: grid periods 3-6 (A-C), days E3-E7; teachers T1-T3 on
+    rows 3-5; slots: T1 FRI 0-3 (rows 3-6), T3 MON 0-1 (7-8), T2 avoid (9-11), T3 avoid
+    (12-13)."""
+    data = json.loads((SAMPLES_DIR / "mini.json").read_text(encoding="utf-8"))
+    return exported(data)
+
+
+# --- round trip -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["mini.json", "s.json", "m.json"])
+def test_export_then_read_gives_the_same_instance(name: str) -> None:
+    data = json.loads((SAMPLES_DIR / name).read_text(encoding="utf-8"))
+
+    result = preview(exported(data))
+
+    assert result.errors == [] and result.warnings == []
+    assert result.valid
+    assert result.instance == Instance.model_validate(data)
+
+
+def test_counts(mini: bytes) -> None:
+    counts = preview(mini).counts
+    assert counts.model_dump() == {
+        "days": 5,
+        "periods": 4,
+        "teachers": 3,
+        "rooms": 2,
+        "groups": 2,
+        "subjects": 3,
+        "lessons": 6,
+        "unavailable": 6,
+        "avoid": 5,
+    }
+
+
+# --- template ---------------------------------------------------------------------------
+
+
+def test_template_layout() -> None:
+    wb = load_workbook(io.BytesIO(writer.template()))
+
+    assert wb.sheetnames == [layout.README_TITLE, *(s.name for s in layout.SHEETS)]
+    for spec in layout.SHEETS:
+        ws = wb[spec.name]
+        assert [ws.cell(1, i + 1).value for i in range(len(spec.columns))] == [
+            c.header or None for c in spec.columns
+        ]
+        if spec.example:
+            row = tuple(ws.cell(2, i + 1).value for i in range(len(spec.example)))
+            assert row == spec.example_row
+            assert all(v is None or str(v).startswith("ex. ") for v in row)
+    weights = wb[WEIGHTS]
+    assert [weights.cell(r, 1).value for r in range(2, 7)] == list(layout.WEIGHT_LABELS.values())
+    assert set(wb.defined_names) == {"Enseignant", "Salle", "Groupe"}
+
+
+def test_template_lists_never_refuse_a_value_typed_by_hand() -> None:
+    wb = load_workbook(io.BytesIO(writer.template()))
+
+    validations = [v for ws in wb.worksheets for v in ws.data_validations.dataValidation]
+
+    assert len(validations) == 12
+    assert all(v.type == "list" and v.showErrorMessage is False for v in validations)
+    assert all(v.allow_blank for v in validations)
+    slots = wb[SLOTS].data_validations.dataValidation
+    assert any(v.formula1 == "INDIRECT($A2)" for v in slots)
+
+
+def test_empty_template_reports_missing_data_only() -> None:
+    result = preview(writer.template())
+
+    assert located(result.errors) == [
+        ("too_short", GRID, None, None),
+        ("too_short", GRID, None, None),
+        ("too_short", ROOMS, None, None),
+    ]
+    assert {e.header for e in result.errors[:2]} == {"Jours travaillés", "Début"}
+    assert result.warnings == []
+
+
+def test_filled_template_keeps_the_example_row_out() -> None:
+    content = writer.template()
+    content = append(content, GRID, [("8h30", "10h", "", None, "Lundi")])
+    content = append(content, TEACHERS, [("P1", "Mme Trabelsi")])
+    content = append(content, ROOMS, [("R1", "Salle 1", 30)])
+    content = append(content, GROUPS, [("G1", "Groupe 1", 20)])
+    content = append(content, SUBJECTS, [("MATH", "Maths")])
+    content = append(content, LESSONS, [("C1", "G1", "MATH", "P1", 1)])
+
+    result = preview(content)
+
+    assert result.errors == []
+    assert result.instance is not None
+    assert [t.id for t in result.instance.teachers] == ["P1"]  # not T1, the example
+    assert [s.id for s in result.instance.subjects] == ["MATH"]
+    assert result.instance.teachers[0].unavailable == frozenset()  # example slot skipped
+
+
+def test_example_row_typed_over_is_data() -> None:
+    # Real values typed over the examples, even equal to them: data.
+    content = edit(writer.template(), GRID, {"A2": "08:30", "B2": "10:00", "C2": "Oui"})
+    content = edit(content, GRID, {"E2": "Lundi"})
+    content = edit(content, TEACHERS, {"A2": "T1", "B2": "Mme Ben Salah"})
+    content = edit(content, ROOMS, {"A2": "S1", "B2": "Salle 1", "C2": 30, "D2": "standard"})
+    content = edit(content, GROUPS, {"A2": "G1", "B2": "1re année A", "C2": 24})
+    content = edit(content, SUBJECTS, {"A2": "MATH", "B2": "Mathématiques", "C2": None})
+    content = edit(content, LESSONS, {"A2": "C1", "B2": "G1", "C2": "MATH", "D2": "T1"})
+    content = edit(content, LESSONS, {"E2": 2, "F2": 1})
+    content = edit(content, SLOTS, {"A2": None, "B2": None, "C2": None, "D2": None, "E2": None})
+
+    result = preview(content)
+
+    assert located(result.errors) == []
+    assert result.counts.model_dump() == {
+        "days": 1,
+        "periods": 1,
+        "teachers": 1,
+        "rooms": 1,
+        "groups": 1,
+        "subjects": 1,
+        "lessons": 1,
+        "unavailable": 0,
+        "avoid": 0,
+    }
+
+
+def test_half_overwritten_example_is_reported(mini: bytes) -> None:
+    error = only_error(edit(mini, ROOMS, {"A2": "R9", "B2": "Salle 9"}))  # C2 "ex. 30"
+    assert (error.code, error.row, error.column, error.value) == (
+        "excel_invalid_number",
+        2,
+        "C",
+        "ex. 30",
+    )
+
+
+# --- tolerance --------------------------------------------------------------------------
+
+
+def _typed_by_hand() -> bytes:
+    """A workbook typed without the template: reordered, lower-case or shortened headers,
+    an extra column, blank rows, numbers as ids, Arabic and abbreviated days."""
+    return build(
+        {
+            "grille ": [
+                ("jours", None, "début", "FIN", "après une pause"),
+                ("lun", None, "8h30", "10:00", "x"),
+                ("الثلاثاء", None, "10h15", "11.45", None),
+                (None, None, None, None, None),
+                ("Mer.", None, "13:00", "14h30", "oui"),
+                (None, None, None, None, None),
+            ],
+            "ENSEIGNANTS": [
+                ("Nom", "Identifiant", "Remarque"),
+                ("  Mme   Ben Ali ", "T1", "titulaire"),
+                (None, None, None),
+                ("M. Gharbi", 12, None),
+            ],
+            "Salles": [
+                ("Id", "Nom", "Capacité", "Type"),
+                ("R1", "Salle 1", "30", None),
+                ("LAB", "Labo", 24.0, "Labo Info"),
+            ],
+            "Groupes": [("Identifiant", "Nom", "Effectif"), ("G1", "Groupe 1", 22)],
+            "Matières": [
+                ("Identifiant", "Nom", "Type de salle"),
+                ("MATH", "Maths", ""),
+                ("INFO", "Info", "Labo Info"),
+            ],
+            "Cours": [
+                ("Identifiant", "Groupe", "Matière", "Enseignant", "Séances", "Durée"),
+                ("C1", "g1", "MATH", "t1", 2, None),
+                ("C2", "G1", "INFO", "12", 1, 2),
+            ],
+            "Indisponibilités": [
+                ("Ressource", "Identifiant", "Jour", "Créneau", "Nature"),
+                ("enseignant", "T1", "Mardi", None, None),
+                ("Enseignant", "12", "lundi", "8h30 - 10h00", "à éviter"),
+                ("salle", "lab", "الأربعاء", 1, "Indisponible"),
+                ("Groupe", "G1", "LUN", time(10, 15), "indispo"),
+            ],
+        }
+    )
+
+
+def test_values_typed_by_hand_are_read() -> None:
+    result = preview(_typed_by_hand())
+
+    assert result.errors == []
+    assert result.instance == Instance.model_validate(
+        {
+            "grid": {
+                "days": ["MON", "TUE", "WED"],
+                "periods": [
+                    {"start": "08:30", "end": "10:00", "starts_block": True},
+                    {"start": "10:15", "end": "11:45"},
+                    {"start": "13:00", "end": "14:30", "starts_block": True},
+                ],
+            },
+            "teachers": [
+                {
+                    "id": "T1",
+                    "name": "Mme Ben Ali",
+                    "unavailable": [{"day": "TUE", "period": p} for p in range(3)],
+                },
+                {"id": "12", "name": "M. Gharbi", "avoid": [{"day": "MON", "period": 0}]},
+            ],
+            "rooms": [
+                {"id": "R1", "name": "Salle 1", "capacity": 30},
+                {
+                    "id": "LAB",
+                    "name": "Labo",
+                    "capacity": 24,
+                    "kind": "labo_info",
+                    "unavailable": [{"day": "WED", "period": 0}],
+                },
+            ],
+            "groups": [
+                {
+                    "id": "G1",
+                    "name": "Groupe 1",
+                    "size": 22,
+                    "unavailable": [{"day": "MON", "period": 1}],
+                }
+            ],
+            "subjects": [
+                {"id": "MATH", "name": "Maths"},
+                {"id": "INFO", "name": "Info", "room_kind": "labo_info"},
+            ],
+            "lessons": [
+                {
+                    "id": "C1",
+                    "group_id": "G1",
+                    "subject_id": "MATH",
+                    "teacher_id": "T1",
+                    "sessions_per_week": 2,
+                },
+                {
+                    "id": "C2",
+                    "group_id": "G1",
+                    "subject_id": "INFO",
+                    "teacher_id": "12",
+                    "sessions_per_week": 1,
+                    "duration": 2,
+                },
+            ],
+        }
+    )
+
+
+def test_corrections_are_never_silent() -> None:
+    result = preview(_typed_by_hand())
+
+    assert [(w.code, w.sheet, w.row, w.column, w.value, w.fixed) for w in result.warnings] == [
+        ("excel_room_kind_normalized", "Salles", 3, "D", "Labo Info", "labo_info"),
+        ("excel_room_kind_normalized", "Matières", 3, "C", "Labo Info", "labo_info"),
+        ("excel_reference_case", "Cours", 2, "B", "g1", "G1"),
+        ("excel_reference_case", "Cours", 2, "D", "t1", "T1"),
+        ("excel_reference_case", "Indisponibilités", 4, "B", "lab", "LAB"),  # the user's title
+    ]
+    assert result.valid  # warnings never block
+
+
+def test_ambiguous_case_is_not_corrected(mini: bytes) -> None:
+    content = append(mini, TEACHERS, [("t1", "Homonyme")])
+    content = edit(content, LESSONS, {"D3": "T1"})
+    content = edit(content, LESSONS, {"D4": "t2 "})  # only T2: corrected
+    result = preview(edit(content, SLOTS, {"B3": "T9"}))
+
+    assert located(result.errors) == [("excel_unknown_resource", SLOTS, 3, "B")]
+    assert [(w.value, w.fixed) for w in result.warnings] == [("t2", "T2")]
+
+
+# --- errors located on their cell -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("sheet", "cells", "expected"),
+    [
+        (TEACHERS, {"B4": None}, ("excel_required", TEACHERS, 4, "B")),
+        (TEACHERS, {"B4": "   "}, ("excel_required", TEACHERS, 4, "B")),
+        (ROOMS, {"C3": "trente"}, ("excel_invalid_number", ROOMS, 3, "C")),
+        (GRID, {"B4": "midi"}, ("excel_invalid_time", GRID, 4, "B")),
+        (GRID, {"C5": "peut-être"}, ("excel_invalid_bool", GRID, 5, "C")),
+        (GRID, {"E8": "Lundy"}, ("excel_invalid_day", GRID, 8, "E")),
+        (SLOTS, {"C4": "Jeudo"}, ("excel_invalid_day", SLOTS, 4, "C")),
+        (SLOTS, {"D5": "09:00"}, ("excel_unknown_period", SLOTS, 5, "D")),
+        (SLOTS, {"D5": 0}, ("excel_unknown_period", SLOTS, 5, "D")),
+        (SLOTS, {"A3": "Classe"}, ("excel_unknown_resource_type", SLOTS, 3, "A")),
+        (SLOTS, {"B3": "T9"}, ("excel_unknown_resource", SLOTS, 3, "B")),
+        (SLOTS, {"E3": "Peut-être"}, ("excel_invalid_nature", SLOTS, 3, "E")),
+        (
+            SLOTS,
+            {"A3": "Salle", "B3": "R1", "E3": "À éviter"},
+            ("excel_avoid_only_teacher", SLOTS, 3, "E"),
+        ),
+        (WEIGHTS, {"A3": "Trous des salles"}, ("excel_unknown_criterion", WEIGHTS, 3, "A")),
+        (WEIGHTS, {"B4": "beaucoup"}, ("excel_invalid_number", WEIGHTS, 4, "B")),
+    ],
+)
+def test_reader_errors(
+    mini: bytes, sheet: str, cells: dict[str, Any], expected: tuple[str, str, int, str]
+) -> None:
+    error = only_error(edit(mini, sheet, cells))
+
+    assert (error.code, error.sheet, error.row, error.column) == expected
+    spec = next(spec for spec in layout.SHEETS if spec.name == sheet)
+    assert error.header == headers(spec)[ord(expected[3]) - ord("A")]
+
+
+@pytest.mark.parametrize(
+    ("sheet", "cells", "expected"),
+    [
+        (ROOMS, {"C3": 0}, ("greater_than", ROOMS, 3, "C")),
+        (GROUPS, {"C4": -5}, ("greater_than", GROUPS, 4, "C")),
+        (ROOMS, {"A3": "R 1"}, ("string_pattern_mismatch", ROOMS, 3, "A")),
+        (LESSONS, {"E5": 0}, ("greater_than", LESSONS, 5, "E")),
+        (WEIGHTS, {"B2": -1}, ("greater_than_equal", WEIGHTS, 2, "B")),
+        (GRID, {"B3": "08:00"}, ("value_error", GRID, 3, "B")),  # ends before it starts
+        (GRID, {"C3": "Non"}, ("value_error", GRID, 3, "C")),  # first period after a pause
+        (GRID, {"B3": "10:30"}, ("value_error", GRID, 4, "A")),  # starts before 3 ends
+        (GRID, {"E7": "Lundi"}, ("value_error", GRID, 7, "E")),  # day twice
+    ],
+)
+def test_model_errors_are_located(
+    mini: bytes, sheet: str, cells: dict[str, Any], expected: tuple[str, str, int, str]
+) -> None:
+    error = only_error(edit(mini, sheet, cells))
+
+    assert (error.code, error.sheet, error.row, error.column) == expected
+
+
+@pytest.mark.parametrize(
+    ("sheet", "cells", "expected"),
+    [
+        (ROOMS, {"A4": "R1"}, [("duplicate_id", ROOMS, 4, "A")]),
+        (LESSONS, {"D6": "T9"}, [("unknown_teacher", LESSONS, 6, "D")]),
+        (LESSONS, {"B3": "G7"}, [("unknown_group", LESSONS, 3, "B")]),
+        (LESSONS, {"C4": "SPORT"}, [("unknown_subject", LESSONS, 4, "C")]),
+        (LESSONS, {"F3": 3}, [("duration_exceeds_block", LESSONS, 3, "F")]),
+        (
+            ROOMS,
+            {"C4": 10},
+            [("no_compatible_room", LESSONS, 5, "C"), ("no_compatible_room", LESSONS, 8, "C")],
+        ),
+        (SLOTS, {"C5": "Samedi"}, [("slot_outside_grid", SLOTS, 5, "C")]),
+        (SLOTS, {"D7": 9}, [("slot_outside_grid", SLOTS, 7, "D")]),
+        (
+            SLOTS,
+            {"C12": "Lundi", "D12": "08:30"},
+            [
+                ("avoid_unavailable_overlap", SLOTS, 7, "E"),
+                ("avoid_unavailable_overlap", SLOTS, 12, "E"),
+            ],
+        ),
+    ],
+)
+def test_consistency_errors_are_located(
+    mini: bytes, sheet: str, cells: dict[str, Any], expected: list[tuple[str, str, int, str]]
+) -> None:
+    result = preview(edit(mini, sheet, cells))
+
+    assert located(result.errors) == expected
+    assert all(e.entity and e.id for e in result.errors)
+
+
+def test_overlap_only_with_avoid_on_the_same_slot(mini: bytes) -> None:
+    # Row 12 (T3 avoids THU 2) becomes "unavailable" too: one teacher, same slot, twice.
+    result = preview(append(mini, SLOTS, [("Enseignant", "T3", "Jeudi", "13:00", "À éviter")]))
+    assert result.valid  # the same slot avoided twice is one slot
+
+
+def test_missing_sheet_and_column(mini: bytes) -> None:
+    result = preview(remove_sheet(mini, ROOMS))
+    assert located(result.errors) == [("excel_missing_sheet", ROOMS, None, None)]
+
+    error = only_error(edit(mini, ROOMS, {"C1": "Places"}))
+    assert (error.code, error.row, error.column, error.header) == (
+        "excel_missing_column",
+        1,
+        None,
+        "Capacité",
+    )
+
+
+def test_optional_sheets_and_columns(mini: bytes) -> None:
+    content = remove_sheet(remove_sheet(mini, WEIGHTS), SLOTS)
+    content = edit(content, LESSONS, {"F1": None, "F5": None, "F8": None})
+
+    instance = preview(content).instance
+
+    assert instance is not None
+    assert (
+        instance.weights
+        == Instance.model_validate(
+            json.loads((SAMPLES_DIR / "mini.json").read_text(encoding="utf-8"))
+        ).weights
+    )
+    assert all(t.unavailable == frozenset() for t in instance.teachers)
+    assert {lesson.duration for lesson in instance.lessons} == {1}
+
+
+def test_errors_are_all_reported_at_once(mini: bytes) -> None:
+    content = edit(mini, ROOMS, {"C3": "trente"})
+    content = edit(content, SLOTS, {"C4": "Jeudo", "D5": "07:00"})
+    content = edit(content, TEACHERS, {"B5": None})
+
+    assert located(preview(content).errors) == [
+        ("excel_required", TEACHERS, 5, "B"),
+        ("excel_invalid_number", ROOMS, 3, "C"),
+        ("excel_invalid_day", SLOTS, 4, "C"),
+        ("excel_unknown_period", SLOTS, 5, "D"),
+    ]
+
+
+def test_formulas_are_read_as_their_values(mini: bytes) -> None:
+    # A formula cell as Excel saves it: the formula and its last computed value.
+    archive = zipfile.ZipFile(io.BytesIO(mini))
+    path = "xl/worksheets/sheet3.xml"  # Lisez-moi, Grille, Enseignants...
+    xml = archive.read(path).decode()
+    xml, count = re.subn(
+        r'<c r="B3"[^>]*>.*?</c>',
+        '<c r="B3" t="str"><f>UPPER("x")</f><v>Calculé</v></c>',
+        xml,
+    )
+    assert count == 1
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as rebuilt:
+        for item in archive.infolist():
+            rebuilt.writestr(item, xml if item.filename == path else archive.read(item))
+
+    instance = preview(out.getvalue()).instance
+
+    assert instance is not None
+    assert instance.teachers[0].name == "Calculé"
+
+
+def test_a_formula_without_value_is_not_computed(mini: bytes) -> None:
+    error = only_error(edit(mini, TEACHERS, {"B3": "=A3"}))  # openpyxl stores no value
+    assert (error.code, error.row, error.column) == ("excel_required", 3, "B")
+
+
+def test_export_writes_formula_like_text_as_text(mini: bytes) -> None:
+    data = json.loads((SAMPLES_DIR / "mini.json").read_text(encoding="utf-8"))
+    data["teachers"][0]["name"] = "=HYPERLINK(1)"
+
+    content = exported(data)
+
+    assert b"<f>" not in zipfile.ZipFile(io.BytesIO(content)).read("xl/worksheets/sheet3.xml")
+    instance = preview(content).instance
+    assert instance is not None
+    assert instance.teachers[0].name == "=HYPERLINK(1)"
+
+
+# --- refused files ----------------------------------------------------------------------
+
+
+def _zip(members: dict[str, bytes]) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in members.items():
+            archive.writestr(name, content)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "code"),
+    [
+        ("donnees.xls", b"PK\x03\x04", "excel_not_xlsx"),
+        ("donnees.csv", b"id;nom\n", "excel_not_xlsx"),
+        (None, b"PK\x03\x04", "excel_not_xlsx"),
+        ("donnees.xlsx", b"id;nom\n", "excel_not_xlsx"),
+        ("donnees.xlsx", b"PK\x03\x04 broken", "excel_not_xlsx"),
+        ("donnees.xlsx", _zip({"word/document.xml": b"<x/>"}), "excel_not_xlsx"),
+        (
+            "macros.xlsx",
+            _zip({"xl/workbook.xml": b"", "xl/vbaProject.bin": b""}),
+            "excel_not_xlsx",
+        ),
+        ("big.xlsx", b"PK\x03\x04" + b"\0" * MAX_BYTES, "excel_too_large"),
+        (
+            "bomb.xlsx",
+            _zip({"xl/workbook.xml": b"", "xl/a.xml": b"\0" * (60 * 1024 * 1024)}),
+            "excel_too_large",
+        ),
+        (
+            "parts.xlsx",
+            _zip({"xl/workbook.xml": b"", **{f"x/{i}": b"" for i in range(600)}}),
+            "excel_unreadable",
+        ),
+    ],
+)
+def test_refused_files(filename: str | None, content: bytes, code: str) -> None:
+    with pytest.raises(RejectedFileError) as exc:
+        check_file(filename, content)
+    assert exc.value.code == code
+
+
+def test_damaged_workbook_is_refused() -> None:
+    content = _zip({"[Content_Types].xml": b"<nope", "xl/workbook.xml": b"<nope"})
+    check_file("abime.xlsx", content)
+    with pytest.raises(RejectedFileError) as exc:
+        read_workbook(content)
+    assert exc.value.code == "excel_unreadable"
+
+
+def test_too_many_rows_is_refused(mini: bytes) -> None:
+    rows = [(f"X{i}", f"Enseignant {i}") for i in range(layout.MAX_DATA_ROWS)]
+    content = append(mini, TEACHERS, rows)  # 3 + 2000 data rows
+    with pytest.raises(RejectedFileError) as exc:
+        preview(content)
+    assert exc.value.code == "excel_too_many_rows"
+
+
+def test_rows_at_the_limit_are_read() -> None:
+    template = writer.template()
+    rows = [(f"X{i}", f"Enseignant {i}") for i in range(layout.MAX_DATA_ROWS)]
+    result = preview(append(template, TEACHERS, rows))
+    assert result.counts.teachers == layout.MAX_DATA_ROWS
