@@ -1,12 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import { backend, python } from "./e2e/helpers/backend";
+import { EXPORTER_CONTAINER, exporterMode, repository } from "./e2e/helpers/exporter";
 
 /**
  * End-to-end: a dedicated API on port 8001 against the test database (never the dev data),
  * a Celery worker, and a production build of the frontend on port 3100 whose /api rewrite
  * points at the API. API and worker share Redis database 14: a development worker (database
  * 0) never takes an end-to-end task.
+ *
+ * Exports need WeasyPrint (Pango): on Windows the export worker runs in the exporter
+ * container (docker compose, image rebuilt if needed), on Linux (CI) on the host.
  */
 const API_PORT = 8001;
 const WEB_PORT = 3100;
@@ -16,9 +20,13 @@ const databaseUrl =
   "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim_test";
 const redisUrl = process.env.E2E_REDIS_URL ?? "redis://127.0.0.1:6379/14";
 const backendEnv = { DATABASE_URL: databaseUrl, REDIS_URL: redisUrl, SOLVER_NUM_WORKERS: "4" };
+// Same Redis database, seen from the compose network.
+const containerRedisUrl = `redis://redis:6379${new URL(redisUrl).pathname}`;
+const quiet = process.platform === "win32" ? ">NUL 2>&1 &" : ">/dev/null 2>&1;";
 
 export default defineConfig({
   testDir: "./e2e",
+  globalTeardown: "./e2e/helpers/teardown.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -48,6 +56,25 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
     },
+    exporterMode === "docker"
+      ? {
+          command:
+            `docker rm -f ${EXPORTER_CONTAINER} ${quiet} ` +
+            `docker compose run --rm -T --build --name ${EXPORTER_CONTAINER} ` +
+            `-e REDIS_URL=${containerRedisUrl} exporter`,
+          cwd: repository,
+          wait: { stderr: /ready\./ },
+          reuseExistingServer: false,
+          timeout: 600_000, // first run: the image is built
+        }
+      : {
+          command: `"${python}" -m celery -A worker.celery_app worker -Q export --pool=solo -n export@e2e --loglevel=info`,
+          cwd: backend,
+          env: backendEnv,
+          wait: { stderr: /ready\./ },
+          reuseExistingServer: false,
+          timeout: 60_000,
+        },
     {
       // Rewrites are fixed at build time: build with API_ORIGIN pointing at the e2e API.
       command: `npx next build && npx next start -H 127.0.0.1 -p ${WEB_PORT}`,
