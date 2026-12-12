@@ -1,0 +1,100 @@
+"""Real PDFs printed by WeasyPrint (needs Pango: Linux, the exporter image or CI).
+
+Skipped where WeasyPrint cannot load Pango (Windows), unless REQUIRE_PDF is set (CI).
+Locally on Windows: docker compose --profile test run --rm backend-test
+"""
+
+import io
+import os
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from pypdf import PdfReader
+
+from app.export.model import build_document
+from app.export.pdf import render_pdf
+from tests.export_helpers import ARABIC_SUBJECTS, export_input, solved
+
+pytestmark = pytest.mark.pdf
+
+
+@pytest.fixture(scope="module", autouse=True)
+def weasyprint() -> Iterator[None]:
+    try:
+        import weasyprint  # noqa: F401
+    except OSError as exc:  # Pango missing
+        if os.environ.get("REQUIRE_PDF"):
+            raise
+        pytest.skip(f"WeasyPrint cannot load Pango here ({exc.__class__.__name__})")
+    yield
+
+
+def _text(reader: PdfReader) -> list[str]:
+    return [page.extract_text() for page in reader.pages]
+
+
+def _fonts(reader: PdfReader) -> set[str]:
+    names: set[str] = set()
+    for page in reader.pages:
+        resources: Any = page["/Resources"]
+        for font in resources.get("/Font", {}).values():
+            names.add(str(font.get_object()["/BaseFont"]).split("+")[-1])
+    return names
+
+
+def test_french_group_pdf() -> None:
+    reader = PdfReader(io.BytesIO(render_pdf(build_document(export_input("group")))))
+    instance, _ = solved()
+
+    assert len(reader.pages) == len(instance.groups)
+    box = reader.pages[0].mediabox
+    assert (round(float(box.width)), round(float(box.height))) == (842, 595)  # A4 landscape
+    first, second = _text(reader)
+    for word in ("Institut Ennour", "Emploi du temps", "Groupe 1"):
+        assert word in first
+    for word in ("LUNDI", "VENDREDI", "PAUSE"):  # labels in capitals (CSS)
+        assert word in first
+    for word in ("Mathématiques", "Français", "Informatique", "Score", "40", "Optimal"):
+        assert word in first
+    assert "12/12/2026 14:30" in first
+    assert "Page 1 sur 2" in first and "Page 2 sur 2" in second
+    assert "Groupe 2" in second
+    assert {"Inter", "Reem-Kufi"} <= {f.split("-Bold")[0] for f in _fonts(reader)}
+
+
+def test_arabic_teacher_pdf_has_correct_text() -> None:
+    """Shaped Arabic must extract as the original letters (the reason for Kufam and Cairo)."""
+    data = export_input("teacher", locale="ar", arabic=True)
+    reader = PdfReader(io.BytesIO(render_pdf(build_document(data))))
+
+    assert len(reader.pages) == 3
+    text = " ".join(_text(reader))
+    words = [
+        "جدول الأوقات",
+        "الأستاذ",
+        "الإثنين",
+        "الجمعة",
+        "استراحة",
+        "النتيجة",
+        "أمثل",
+        "المواد",
+        *ARABIC_SUBJECTS.values(),
+        # "أ. بن صالح": the extracted text is in visual order, the dot may move.
+        "بن",
+        "صالح",
+    ]
+    for word in words:
+        assert word in text, word
+    fonts = {f.split("-Bold")[0] for f in _fonts(reader)}
+    assert {"Cairo", "Kufam"} <= fonts
+
+
+def test_bulk_pdf_has_one_page_per_room() -> None:
+    data = export_input("room", sample="m.json")
+    reader = PdfReader(io.BytesIO(render_pdf(build_document(data))))
+    instance, _ = solved("m.json")
+
+    assert len(reader.pages) == len(instance.rooms)
+    for page, room in zip(_text(reader), instance.rooms, strict=True):
+        assert room.name in page
