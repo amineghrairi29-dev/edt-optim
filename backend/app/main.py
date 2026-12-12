@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
 from app.errors import install_error_handlers
-from app.routers import entities, establishments, instance, solves
+from app.routers import entities, establishments, excel, instance, solves
 
 DESCRIPTION = """
 Saisie des données d'un établissement (enseignants, salles, groupes, matières, cours,
@@ -30,6 +30,10 @@ TAGS = [
     {"name": "lessons", "description": "Besoins horaires : groupe, matière, enseignant."},
     {"name": "instance", "description": "Données complètes : lecture, validation, import, export."},
     {
+        "name": "excel",
+        "description": "Modèle Excel, export et aperçu d'un import (rien n'est écrit).",
+    },
+    {
         "name": "solves",
         "description": "Résolutions : lancement, suivi en SSE, annulation, résultat.",
     },
@@ -48,6 +52,7 @@ def create_app() -> FastAPI:
     app.include_router(establishments.router)
     app.include_router(entities.router)
     app.include_router(instance.router)
+    app.include_router(excel.router)
     app.include_router(solves.router)
 
     @app.get("/", include_in_schema=False)
