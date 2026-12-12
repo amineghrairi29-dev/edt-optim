@@ -474,3 +474,10 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
 - **Vérification dans un vrai navigateur** : captures sur `mini.json` et `m.json` (6 jours). Le
   rapport de score passe sous la grille (à côté seulement en `2xl`) pour que six jours
   tiennent ; les noms des carreaux passent à la ligne au lieu d'être coupés.
+- **Horloge d'animation simulée dans les tests** : le retournement des carreaux est vérifié
+  image par image (`tile-landing.test.tsx`), avec les faux timers de Vitest sur
+  `requestAnimationFrame` et `performance`, comme le `FakeClock` du backend. Motion lit
+  `requestAnimationFrame` une seule fois, au chargement de sa boucle d'images : le faux timer
+  est donc installé par `vi.hoisted`, avant tout import, dans un fichier à part. `setTimeout`
+  reste réel, si bien que `findBy` / `waitFor` fonctionnent. L'assertion d'origine, qui
+  dépendait du temps réel, échouait sous charge ; elle est maintenant déterministe.

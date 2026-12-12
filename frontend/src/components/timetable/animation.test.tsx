@@ -42,6 +42,7 @@ describe("tile animation", () => {
     const delays = keysInGrid().map((key) => tile(key ?? "")?.dataset.delayMs);
     expect(delays).toEqual(["0", "110", "220", "330", "440"]);
     expect(document.querySelectorAll("li[data-entering]")).toHaveLength(5);
+    // The turn-over itself, frame by frame: tile-landing.test.tsx (fake animation clock).
   });
 
   it("better solution: only the tile that changes slot slides, as the same element", async () => {
