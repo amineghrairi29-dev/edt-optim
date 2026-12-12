@@ -20,22 +20,31 @@ const reemKufi = Reem_Kufi({
 /*
  * Arabic: Cairo (text) and Kufam (headings), the fonts of the PDF exports (docs/design.md).
  * Arabic-only files and unicode-range: Latin letters, digits and spaces keep Inter and
- * Reem Kufi, whatever the order of the font stack.
+ * Reem Kufi, whatever the order of the font stack. Font loader options must be literals.
  */
-const ARABIC_RANGE = "U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F";
 const cairo = localFont({
   src: "../fonts/Cairo-Arabic.woff2",
   weight: "200 1000",
   variable: "--font-cairo",
   display: "swap",
-  declarations: [{ prop: "unicode-range", value: ARABIC_RANGE }],
+  declarations: [
+    {
+      prop: "unicode-range",
+      value: "U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F",
+    },
+  ],
 });
 const kufam = localFont({
   src: "../fonts/Kufam-Arabic.woff2",
   weight: "400 900",
   variable: "--font-kufam",
   display: "swap",
-  declarations: [{ prop: "unicode-range", value: ARABIC_RANGE }],
+  declarations: [
+    {
+      prop: "unicode-range",
+      value: "U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F",
+    },
+  ],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
