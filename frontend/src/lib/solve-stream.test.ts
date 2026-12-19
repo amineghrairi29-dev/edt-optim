@@ -57,6 +57,27 @@ describe("solve stream", () => {
     expect(state.connection).toBe("closed");
   });
 
+  it("knows whether a solve worker runs: from the state, then worker events", () => {
+    const queued = run({ job_status: "queued" });
+    expect(initialStream.solveWorker).toBeNull();
+
+    const none = play(event("state", { run: queued, progress: null, solve_worker: false }));
+    expect(none.solveWorker).toBe(false);
+
+    const back = play(
+      event("state", { run: queued, progress: null, solve_worker: false }),
+      event("worker", { solve_worker: true }),
+    );
+    expect(back.solveWorker).toBe(true);
+
+    // A run that starts was taken by a worker, whatever the last check said.
+    const started = play(
+      event("state", { run: queued, progress: null, solve_worker: false }),
+      event("status", { job_status: "running" }, "1-0"),
+    );
+    expect(started.solveWorker).toBe(true);
+  });
+
   it("drops repeated events and progress older than the state's", () => {
     const state = play(
       event("progress", progress(0.4, 90), "2-0"),

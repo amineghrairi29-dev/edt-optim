@@ -1,8 +1,9 @@
 /**
  * State of a generation followed over SSE (GET .../solves/{id}/events), as a pure reducer.
  *
- * Events: `state` (the run as stored, with the last progress), `status` (started), `progress`
- * (an improving solution, sometimes with its sessions) and `final`. Every event but `state`
+ * Events: `state` (the run as stored, with the last progress and whether a solve worker is
+ * running), `status` (started), `progress` (an improving solution, sometimes with its
+ * sessions), `worker` (a solve worker appeared or vanished while the run waits) and `final`. Every event but `state`
  * carries a stream id ("ms-seq"); an event at or before the last id seen is a repeat (the API
  * may send one again after a reconnection) and is ignored.
  */
@@ -41,6 +42,8 @@ export type StreamState = {
   snapshots: number;
   final: FinalEvent | null;
   lastEventId: string | null;
+  /** A worker reads the solve queue (null: not known yet). False: a queued run never starts. */
+  solveWorker: boolean | null;
 };
 
 export const initialStream: StreamState = {
@@ -51,6 +54,7 @@ export const initialStream: StreamState = {
   snapshots: 0,
   final: null,
   lastEventId: null,
+  solveWorker: null,
 };
 
 export type StreamAction =
@@ -94,14 +98,29 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
   const data: unknown = JSON.parse(action.data);
   switch (name) {
     case "state": {
-      const { run, progress } = data as { run: SolveRun; progress: ProgressEvent | null };
+      const { run, progress, solve_worker } = data as {
+        run: SolveRun;
+        progress: ProgressEvent | null;
+        solve_worker?: boolean;
+      };
       return withProgress(
-        { ...state, jobStatus: state.final ? state.jobStatus : run.job_status },
+        {
+          ...state,
+          jobStatus: state.final ? state.jobStatus : run.job_status,
+          solveWorker: solve_worker ?? state.solveWorker,
+        },
         progress,
       );
     }
     case "status":
-      return { ...state, jobStatus: (data as { job_status: JobStatus }).job_status };
+      // Started: a worker took it, whatever an earlier check said.
+      return {
+        ...state,
+        jobStatus: (data as { job_status: JobStatus }).job_status,
+        solveWorker: true,
+      };
+    case "worker":
+      return { ...state, solveWorker: (data as { solve_worker: boolean }).solve_worker };
     case "progress":
       return withProgress({ ...state, jobStatus: "running" }, data as ProgressEvent);
     case "final": {

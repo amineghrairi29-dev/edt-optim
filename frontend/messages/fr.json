@@ -79,6 +79,8 @@
     },
     "messages": {
       "queued": "En attente d'un poste de calcul libre…",
+      "noWorker": "Aucun moteur de calcul actif",
+      "noWorkerHint": "Le calcul démarrera dès qu'un moteur de calcul sera lancé. S'il ne démarre pas, prévenez la personne qui gère la plateforme.",
       "infeasible": "Aucun emploi du temps ne respecte toutes les contraintes. Vérifiez les indisponibilités et le nombre de séances.",
       "noSolution": "Aucune solution trouvée dans le temps choisi. Essayez une durée plus longue.",
       "failed": "La génération a échoué. Relancez-la.",

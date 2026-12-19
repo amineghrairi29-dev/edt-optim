@@ -186,7 +186,15 @@ function RunView({
         )}
       </div>
 
-      {status === "queued" && !finished ? (
+      {status === "queued" && !finished && stream.solveWorker === false ? (
+        <div
+          role="status"
+          className="flex flex-col gap-1 rounded-md border border-danger/60 bg-danger/15 p-4"
+        >
+          <p className="font-semibold">{t("messages.noWorker")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("messages.noWorkerHint")}</p>
+        </div>
+      ) : status === "queued" && !finished ? (
         <p role="status" className="text-muted-foreground">
           {t("messages.queued")}
         </p>

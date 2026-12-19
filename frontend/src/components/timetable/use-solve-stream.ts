@@ -10,7 +10,7 @@ import {
   type StreamState,
 } from "@/lib/solve-stream";
 
-const EVENTS = ["state", "status", "progress", "final"] as const;
+const EVENTS = ["state", "status", "progress", "worker", "final"] as const;
 /** Delays before opening a new EventSource after the browser gave up (HTTP error). */
 export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
 

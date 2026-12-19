@@ -94,6 +94,28 @@ describe("generation", () => {
     expect(await screen.findByRole("button", { name: "Générer" })).toBeInTheDocument();
   });
 
+  it("says clearly when no solve worker is running, and waits again once one starts", async () => {
+    liveRun("queued");
+    renderWithProviders(<TimetableScreen establishmentId={E} />);
+    await screen.findByText(/En attente d'un poste de calcul/);
+    const source = FakeEventSource.last;
+
+    source.open();
+    source.emit("state", {
+      run: run({ job_status: "queued" }),
+      progress: null,
+      solve_worker: false,
+    });
+
+    expect(await screen.findByText("Aucun moteur de calcul actif")).toBeInTheDocument();
+    expect(screen.queryByText(/En attente d'un poste de calcul/)).toBeNull();
+
+    source.emit("worker", { solve_worker: true });
+
+    expect(await screen.findByText(/En attente d'un poste de calcul/)).toBeInTheDocument();
+    expect(screen.queryByText("Aucun moteur de calcul actif")).toBeNull();
+  });
+
   it("in a room view, says rooms come at the end instead of an empty grid", async () => {
     const user = userEvent.setup();
     liveRun();
