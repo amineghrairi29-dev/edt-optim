@@ -26,6 +26,12 @@ export type ExcelPreview = Schemas["ExcelPreview"];
 export type SheetIssue = Schemas["SheetIssue"];
 export type ExportRequest = Schemas["ExportRequest"];
 export type ExportJob = Schemas["ExportJob"];
+export type Me = Schemas["Me"];
+export type Role = Schemas["Role"];
+export type Member = Schemas["MemberRead"];
+export type Invitation = Schemas["InvitationRead"];
+export type LinkCreated = Schemas["LinkCreated"];
+export type LinkInfo = Schemas["LinkInfo"];
 
 /** An API answer other than 2xx, as RFC 9457 problem details (or built from the status). */
 export class ApiProblem extends Error {
@@ -49,6 +55,38 @@ function isProblem(value: unknown): value is Schemas["Problem"] {
   );
 }
 
+/** Cookie set by the API at sign-in: its value goes back in the X-CSRF-Token header. */
+const CSRF_COOKIES = ["__Host-edt_csrf", "edt_csrf"];
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+/** Answers 401 as part of their normal work: no redirection to the login page. */
+const OWN_401 = ["/auth/login", "/auth/links/", "/auth/signup"];
+
+export function csrfToken(
+  cookies: string = typeof document === "undefined" ? "" : document.cookie,
+) {
+  for (const part of cookies.split(";")) {
+    const [name, ...value] = part.trim().split("=");
+    if (name && CSRF_COOKIES.includes(name)) return decodeURIComponent(value.join("="));
+  }
+  return null;
+}
+
+/** A local path to come back to after signing in, never another site (open redirect). */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
+    return "/";
+  }
+  return next;
+}
+
+/** The session expired or was revoked: go to the login page, then come back here. */
+export function redirectToLogin() {
+  if (typeof window === "undefined" || window.location.pathname === "/login") return;
+  const here = window.location.pathname + window.location.search + window.location.hash;
+  // A full load, not the router: nothing of the expired session stays in memory.
+  window.location.assign(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`);
+}
+
 /**
  * The single typed client. Requests go through the Next.js rewrite /api -> FastAPI, on the
  * page's own origin. It is only called in the browser (TanStack Query, event handlers).
@@ -57,6 +95,20 @@ export const api = createClient<paths>({
   baseUrl: typeof window === "undefined" ? "http://127.0.0.1/api" : `${window.location.origin}/api`,
   // Read fetch at call time, so tests can replace it.
   fetch: (request) => globalThis.fetch(request),
+});
+
+api.use({
+  onRequest({ request }) {
+    if (SAFE_METHODS.has(request.method)) return request;
+    const token = csrfToken();
+    if (token) request.headers.set("X-CSRF-Token", token);
+    return request;
+  },
+  onResponse({ request, response }) {
+    const path = new URL(request.url).pathname.replace(/^\/api/, "");
+    if (response.status === 401 && !OWN_401.some((p) => path.startsWith(p))) redirectToLogin();
+    return response;
+  },
 });
 
 /** Returns the data of an openapi-fetch result, or throws ApiProblem. */

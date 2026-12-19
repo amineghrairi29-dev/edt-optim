@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer, useRef } from "react";
 
-import { solves } from "@/api/endpoints";
+import { auth, solves } from "@/api/endpoints";
 import {
   initialStream,
   streamReducer,
@@ -65,6 +65,9 @@ export function useSolveStream(
         if (current.readyState !== EventSource.CLOSED) return; // the browser retries itself
         const delay = RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)];
         failures += 1;
+        // An EventSource does not expose the status: the session may have expired (401).
+        // Asking who is signed in sends the page to the login page in that case.
+        auth.me().catch(() => undefined);
         timer = setTimeout(connect, delay);
       };
     };

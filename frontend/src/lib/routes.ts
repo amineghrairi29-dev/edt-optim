@@ -21,6 +21,8 @@ export const routes = {
   establishment: (e: string) => `/e/${e}`,
   entities: (e: string, kind: EntityKind) => `/e/${e}/${kind}`,
   settings: (e: string) => `/e/${e}/settings`,
+  members: (e: string) => `/e/${e}/members`,
+  login: () => "/login",
 };
 
 /**

@@ -199,6 +199,39 @@ export const exportJobs = {
     `/api/establishments/${encodeURIComponent(e)}/exports/${encodeURIComponent(id)}/file`,
 };
 
+/** Session and single-use links. */
+export const auth = {
+  login: (body: Schemas["LoginRequest"]) => unwrap(api.POST("/auth/login", { body })),
+  logout: () => unwrap(api.POST("/auth/logout")),
+  me: () => unwrap(api.GET("/auth/me")),
+  inspectLink: (token: string) => unwrap(api.POST("/auth/links/inspect", { body: { token } })),
+  acceptLink: (body: Schemas["LinkAccept"]) => unwrap(api.POST("/auth/links/accept", { body })),
+};
+
+const member = (establishment_id: string, user_id: string) => ({
+  params: { path: { establishment_id, user_id } },
+});
+
+/** Members of an establishment and invitations (admins). */
+export const members = {
+  list: (e: string) => unwrap(api.GET(`${E}/members`, at(e))),
+  setRole: (e: string, userId: string, role: Schemas["Role"]) =>
+    unwrap(api.PATCH(`${E}/members/{user_id}`, { ...member(e, userId), body: { role } })),
+  remove: (e: string, userId: string) =>
+    unwrap(api.DELETE(`${E}/members/{user_id}`, member(e, userId))),
+  resetLink: (e: string, userId: string) =>
+    unwrap(api.POST(`${E}/members/{user_id}/password-reset`, member(e, userId))),
+  invitations: (e: string) => unwrap(api.GET(`${E}/invitations`, at(e))),
+  invite: (e: string, body: Schemas["InvitationCreate"]) =>
+    unwrap(api.POST(`${E}/invitations`, { ...at(e), body })),
+  revoke: (e: string, id: string) =>
+    unwrap(
+      api.DELETE(`${E}/invitations/{invitation_id}`, {
+        params: { path: { establishment_id: e, invitation_id: id } },
+      }),
+    ),
+};
+
 export const entityEndpoints = { teachers, rooms, groups, subjects, lessons };
 export type EntityKind = keyof typeof entityEndpoints;
 export type EntityRow<K extends EntityKind> = Awaited<

@@ -28,7 +28,8 @@
     "subjects": "Matières",
     "lessons": "Cours",
     "settings": "Paramètres",
-    "switchEstablishment": "Changer d'établissement"
+    "switchEstablishment": "Changer d'établissement",
+    "members": "Membres"
   },
   "locale": {
     "label": "Langue",
@@ -42,7 +43,8 @@
     "createTitle": "Nouvel établissement",
     "name": "Nom de l'établissement",
     "namePlaceholder": "Centre de formation Les Berges",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "emptyMember": "Vous n'êtes membre d'aucun établissement. Demandez une invitation à son administrateur."
   },
   "timetable": {
     "title": "Emploi du temps",
@@ -139,7 +141,8 @@
       "show": "Afficher",
       "shown": "Affiché",
       "seconds": "{seconds} s",
-      "none": "—"
+      "none": "—",
+      "startedBy": "Lancée par"
     },
     "export": {
       "title": "Exporter",
@@ -298,7 +301,8 @@
     "replaceTitle": "Remplacer les données ?",
     "replaceBody": "L'établissement a déjà des données. L'import les remplacera toutes.",
     "replace": "Remplacer",
-    "export": "Exporter en JSON"
+    "export": "Exporter en JSON",
+    "adminOnly": "Cette page est réservée aux administrateurs de l'établissement."
   },
   "states": {
     "loading": "Chargement des données",
@@ -342,7 +346,23 @@
       "enum": "Valeur non autorisée.",
       "extra_forbidden": "Champ inconnu.",
       "no_timetable": "Cette génération n'a pas d'emploi du temps à exporter.",
-      "unknown_export_id": "Cet élément n'existe pas dans cette génération."
+      "unknown_export_id": "Cet élément n'existe pas dans cette génération.",
+      "invalid_credentials": "E-mail ou mot de passe incorrect.",
+      "too_many_attempts": "Trop de tentatives. Réessayez dans quelques minutes.",
+      "not_authenticated": "Votre session a expiré. Reconnectez-vous.",
+      "csrf_failed": "Requête refusée par sécurité. Rechargez la page.",
+      "forbidden_role": "Action réservée aux administrateurs.",
+      "superadmin_required": "Seul un super-administrateur crée des établissements.",
+      "link_invalid": "Ce lien a expiré, a déjà été utilisé ou a été révoqué. Demandez-en un nouveau.",
+      "sign_in_required": "Connectez-vous avec le compte invité, puis rouvrez le lien.",
+      "password_too_short": "Mot de passe trop court (10 caractères au moins).",
+      "password_too_long": "Mot de passe trop long (128 caractères au plus).",
+      "password_is_email": "Le mot de passe ne peut pas être l'adresse e-mail.",
+      "wrong_password": "Mot de passe actuel incorrect.",
+      "already_member": "Cette personne est déjà membre.",
+      "last_admin": "L'établissement doit garder au moins un administrateur.",
+      "reset_not_allowed": "Impossible : ce membre appartient aussi à des établissements que vous n'administrez pas.",
+      "email_taken": "Un compte utilise déjà cette adresse."
     },
     "fieldMessage": "{field} : {message}"
   },
@@ -419,5 +439,72 @@
     "free": "libre",
     "usedBy": "déjà utilisée : {names}",
     "saved": "{name} : couleur {colour} enregistrée"
+  },
+  "roles": {
+    "admin": "Administrateur",
+    "reader": "Lecteur"
+  },
+  "userMenu": {
+    "label": "Compte : {name}",
+    "role": "Rôle : {role}",
+    "superadmin": "Peut créer des établissements",
+    "logout": "Se déconnecter"
+  },
+  "auth": {
+    "loginTitle": "Connexion",
+    "loginIntro": "Connectez-vous pour gérer vos emplois du temps.",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "passwordHint": "10 caractères au moins.",
+    "confirm": "Confirmer le mot de passe",
+    "mismatch": "Les deux mots de passe sont différents.",
+    "name": "Votre nom",
+    "submit": "Se connecter",
+    "pending": "Connexion…",
+    "noAccount": "Pas de compte ? Demandez une invitation à l'administrateur de votre établissement.",
+    "mosaicLabel": "Mosaïque de carreaux",
+    "linkChecking": "Vérification du lien…",
+    "linkMissing": "Ce lien est incomplet. Ouvrez le lien reçu en entier.",
+    "inviteTitle": "Invitation",
+    "inviteIntro": "Vous êtes invité à rejoindre {establishment} en tant que {role}.",
+    "inviteCreate": "Créez votre compte ({email}).",
+    "inviteCreateSubmit": "Créer mon compte",
+    "inviteJoin": "Rejoindre {establishment}",
+    "inviteSignIn": "Un compte existe déjà pour {email}. Connectez-vous avec ce compte, puis rouvrez le lien.",
+    "inviteWrongAccount": "Vous êtes connecté avec {current}. Déconnectez-vous puis connectez-vous avec {email}.",
+    "goSignIn": "Se connecter",
+    "resetTitle": "Nouveau mot de passe",
+    "resetIntro": "Choisissez un nouveau mot de passe pour {email}. Toutes vos sessions seront déconnectées.",
+    "resetSubmit": "Enregistrer le mot de passe",
+    "backToLogin": "Retour à la connexion",
+    "showPassword": "Afficher le mot de passe"
+  },
+  "members": {
+    "title": "Membres",
+    "intro": "Les administrateurs modifient tout ; les lecteurs consultent et exportent les emplois du temps.",
+    "name": "Nom",
+    "email": "E-mail",
+    "role": "Rôle",
+    "since": "Depuis",
+    "you": "(vous)",
+    "changeRole": "Rôle de {name}",
+    "remove": "Retirer {name}",
+    "removeConfirm": "Retirer {name} de l'établissement ?",
+    "removeHint": "Le compte reste ; il perd l'accès à cet établissement immédiatement.",
+    "removed": "{name} a été retiré.",
+    "roleSaved": "Rôle de {name} : {role}.",
+    "reset": "Lien de réinitialisation",
+    "resetFor": "Lien de réinitialisation du mot de passe de {name}",
+    "inviteTitle": "Inviter une personne",
+    "inviteSubmit": "Créer le lien d'invitation",
+    "linkTitle": "Lien à transmettre",
+    "linkHint": "Copiez ce lien et envoyez-le vous-même à {email}. Il ne sera plus affiché. Usage unique, valable jusqu'au {expires}.",
+    "copy": "Copier le lien",
+    "copied": "Lien copié.",
+    "pendingTitle": "Invitations en attente",
+    "pendingEmpty": "Aucune invitation en attente.",
+    "expires": "Expire le",
+    "revoke": "Révoquer l'invitation de {email}",
+    "revoked": "Invitation révoquée."
   }
 }

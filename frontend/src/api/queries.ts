@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { ApiProblem, ValidationReport } from "./client";
 import {
+  auth,
   entityEndpoints,
+  members,
   establishments,
   instance,
   settings,
@@ -17,7 +19,10 @@ import type { TileName } from "@/lib/tiles";
 
 /** Query keys: everything of an establishment starts with ["e", id]. */
 export const keys = {
+  me: ["me"] as const,
   establishments: ["establishments"] as const,
+  members: (e: string) => ["e", e, "members"] as const,
+  invitations: (e: string) => ["e", e, "invitations"] as const,
   establishment: (e: string) => ["e", e] as const,
   entities: (e: string, kind: EntityKind) => ["e", e, kind] as const,
   grid: (e: string) => ["e", e, "grid"] as const,
@@ -30,12 +35,39 @@ export const keys = {
   solveInstance: (e: string, id: string) => ["e", e, "solves", id, "instance"] as const,
 };
 
+/** The signed-in user. */
+export function useMe() {
+  return useQuery({ queryKey: keys.me, queryFn: auth.me, staleTime: 60_000 });
+}
+
+/** Role of the signed-in user here; null while unknown. */
+export function useRole(e: string, enabled = true) {
+  return useEstablishment(e, enabled).data?.role ?? null;
+}
+
+/** Admins change the data; readers only view and export. Unknown role: nothing to change. */
+export function useCanEdit(e: string) {
+  return useRole(e) === "admin";
+}
+
+export function useMembers(e: string) {
+  return useQuery({ queryKey: keys.members(e), queryFn: () => members.list(e) });
+}
+
+export function useInvitations(e: string) {
+  return useQuery({ queryKey: keys.invitations(e), queryFn: () => members.invitations(e) });
+}
+
 export function useEstablishments() {
   return useQuery({ queryKey: keys.establishments, queryFn: establishments.list });
 }
 
-export function useEstablishment(e: string) {
-  return useQuery({ queryKey: keys.establishment(e), queryFn: () => establishments.get(e) });
+export function useEstablishment(e: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.establishment(e),
+    queryFn: () => establishments.get(e),
+    enabled,
+  });
 }
 
 export function useEntities<K extends EntityKind>(e: string, kind: K, enabled = true) {
