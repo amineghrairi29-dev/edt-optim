@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
 import type { Day, Instance } from "@/api/client";
-import { assignTiles, tileIn, tileStyle, type TileName } from "@/lib/tiles";
+import { completeColours, tileStyle, type StoredColours, type TileName } from "@/lib/tiles";
 import {
   durationOf,
   gridRows,
@@ -36,6 +36,7 @@ export function TimetableGrid({
   view,
   label,
   tiles,
+  colours,
   highlight = null,
   overlay,
   wrapTiles = (children) => children,
@@ -49,6 +50,8 @@ export function TimetableGrid({
   view: View;
   label: string;
   tiles: readonly GridTile[];
+  /** Stored subject colours (the same as the PDF and the Excel export). */
+  colours: StoredColours | undefined;
   highlight?: Highlight | null;
   /** A message over the grid (rooms not assigned yet, nothing to show). */
   overlay?: ReactNode;
@@ -64,7 +67,10 @@ export function TimetableGrid({
   const lines = periodLines(rows);
   const lessons = lessonsById(instance);
   const names = namesOf(instance);
-  const colours = assignTiles(instance.subjects.map((s) => s.id));
+  const subjectColours = completeColours(
+    instance.subjects.map((s) => s.id),
+    colours,
+  );
 
   return (
     <div
@@ -160,7 +166,7 @@ export function TimetableGrid({
                 lesson={lesson}
                 view={view}
                 names={names}
-                colour={tileIn(colours, lesson.subject_id)}
+                colour={subjectColours.get(lesson.subject_id) ?? "cobalt"}
                 dimmed={highlight !== null && !highlight.sessions.has(sessionKeyOf(tile))}
                 highlighted={highlight?.sessions.has(sessionKeyOf(tile)) ?? false}
               />

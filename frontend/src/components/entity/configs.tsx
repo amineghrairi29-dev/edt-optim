@@ -5,9 +5,10 @@ import type { ReactNode } from "react";
 
 import type { TimeSlot } from "@/api/client";
 import type { EntityKind, EntityRow } from "@/api/endpoints";
-import { useEntities } from "@/api/queries";
+import { useEntities, useSubjectColours } from "@/api/queries";
+import { SubjectColourPicker } from "@/components/subject-colour-picker";
 import { SubjectSwatch } from "@/components/subject-swatch";
-import { assignTiles, tileIn } from "@/lib/tiles";
+import { completeColours, type TileName } from "@/lib/tiles";
 
 import type { FieldSpec, FormValues } from "./entity-form";
 
@@ -26,7 +27,8 @@ export interface Column<R> {
     | "sessions_per_week"
     | "duration"
     | "slots"
-    | "unavailable";
+    | "unavailable"
+    | "color";
   cell: (row: R) => ReactNode;
   numeric?: boolean;
 }
@@ -83,9 +85,24 @@ export function useEntityConfig<K extends EntityKind>(
 ): EntityConfig<EntityRow<K>> {
   const needsRefs = kind === "lessons";
   const groups = useEntities(e, "groups", needsRefs);
-  // Subjects: also for their colours, assigned over all of them (same list as the screen).
-  const subjects = useEntities(e, "subjects", needsRefs || kind === "subjects");
-  const tiles = assignTiles((subjects.data ?? []).map((s) => s.id));
+  const needsColours = needsRefs || kind === "subjects";
+  const subjects = useEntities(e, "subjects", needsColours);
+  const stored = useSubjectColours(e, needsColours).data;
+  const tiles = completeColours(
+    (subjects.data ?? []).map((s) => s.id),
+    stored,
+  );
+  const tileOf = (id: string): TileName => tiles.get(id) ?? "cobalt";
+  /** Names of the subjects holding each colour, but `except`. */
+  const usedBy = (except: string) => {
+    const users = new Map<TileName, string[]>();
+    for (const s of subjects.data ?? []) {
+      if (s.id === except) continue;
+      const colour = tileOf(s.id);
+      users.set(colour, [...(users.get(colour) ?? []), s.name]);
+    }
+    return users;
+  };
   const teachers = useEntities(e, "teachers", needsRefs);
   const nameOf = <R extends { id: string; name: string }>(rows: R[] | undefined, id: string) =>
     rows?.find((r) => r.id === id)?.name ?? id;
@@ -197,8 +214,20 @@ export function useEntityConfig<K extends EntityKind>(
       toBody: (v) => ({ id: str(v, "id"), name: str(v, "name"), room_kind: str(v, "room_kind") }),
       columns: [
         { header: "id", cell: (r) => r.id },
-        { header: "name", cell: (r) => <SubjectSwatch tile={tileIn(tiles, r.id)} name={r.name} /> },
+        { header: "name", cell: (r) => <SubjectSwatch tile={tileOf(r.id)} name={r.name} /> },
         { header: "room_kind", cell: (r) => r.room_kind },
+        {
+          header: "color",
+          cell: (r) => (
+            <SubjectColourPicker
+              establishmentId={e}
+              subjectId={r.id}
+              subjectName={r.name}
+              colour={tileOf(r.id)}
+              usedBy={usedBy(r.id)}
+            />
+          ),
+        },
       ],
     },
     lessons: {
@@ -216,7 +245,7 @@ export function useEntityConfig<K extends EntityKind>(
           required: true,
           options: (subjects.data ?? []).map((s) => ({
             value: s.id,
-            label: <SubjectSwatch tile={tileIn(tiles, s.id)} name={`${s.name} (${s.id})`} />,
+            label: <SubjectSwatch tile={tileOf(s.id)} name={`${s.name} (${s.id})`} />,
           })),
         },
         {
@@ -261,10 +290,7 @@ export function useEntityConfig<K extends EntityKind>(
         {
           header: "subject_id",
           cell: (r) => (
-            <SubjectSwatch
-              tile={tileIn(tiles, r.subject_id)}
-              name={nameOf(subjects.data, r.subject_id)}
-            />
+            <SubjectSwatch tile={tileOf(r.subject_id)} name={nameOf(subjects.data, r.subject_id)} />
           ),
         },
         { header: "teacher_id", cell: (r) => nameOf(teachers.data, r.teacher_id) },

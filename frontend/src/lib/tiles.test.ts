@@ -2,13 +2,17 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { assignTiles, hashId, TILE_NAMES, tileIn } from "./tiles";
+import { completeColours, TILE_NAMES, type StoredColours, type TileName } from "./tiles";
 
 const css = readFileSync(resolve("src/app/globals.css"), "utf8");
 /** Shared with backend/tests/test_export.py: screen, PDF and Excel give the same colours. */
 const vectors = JSON.parse(readFileSync(resolve("../data/tile-vectors.json"), "utf8")) as {
-  hash: Record<string, number>;
-  assignments: { name: string; subjects: string[]; tiles: Record<string, string> }[];
+  complete: {
+    name: string;
+    subjects: string[];
+    stored: StoredColours;
+    colours: Record<string, TileName>;
+  }[];
 };
 
 function token(name: string): string {
@@ -29,29 +33,38 @@ function contrast(a: string, b: string): number {
 }
 
 describe("tile colours", () => {
-  it.each(Object.entries(vectors.hash))("hash of %s matches the shared vectors", (id, hash) => {
-    expect(hashId(id)).toBe(hash);
-  });
-
-  it.each(vectors.assignments)("assignment matches the shared vectors: $name", (vector) => {
-    expect(Object.fromEntries(assignTiles(vector.subjects))).toEqual(vector.tiles);
+  it.each(vectors.complete)("completion matches the shared vectors: $name", (vector) => {
+    const colours = completeColours(vector.subjects, vector.stored);
+    expect([...colours.keys()]).toEqual(vector.subjects);
+    expect(Object.fromEntries(colours)).toEqual(vector.colours);
   });
 
   it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
     "%i subjects never share a colour",
     (count) => {
-      const ids = Array.from({ length: count }, (_, i) => `X${hashId(String(i)).toString(16)}`);
-      expect(new Set(assignTiles(ids).values()).size).toBe(count);
+      const ids = Array.from({ length: count }, (_, i) => `X${i}`);
+      expect(new Set(completeColours(ids, {}).values()).size).toBe(count);
     },
   );
 
-  it("takes the hash beyond ten subjects, and for an unknown one", () => {
-    const ids = Array.from({ length: 25 }, (_, i) => `S${String(i).padStart(2, "0")}`);
-    const tiles = assignTiles(ids);
-    for (const id of ids.slice(10)) {
-      expect(tiles.get(id)).toBe(TILE_NAMES[hashId(id) % TILE_NAMES.length]);
+  it("adding a subject never changes the colour of the others", () => {
+    let stored: Record<string, TileName> = {};
+    const ids: string[] = [];
+    for (let i = 0; i < 25; i += 1) {
+      ids.push(String((i * 7) % 25).padStart(2, "0"));
+      const colours = Object.fromEntries(completeColours(ids, stored));
+      for (const [id, colour] of Object.entries(stored)) expect(colours[id]).toBe(colour);
+      stored = colours;
     }
-    expect(tileIn(tiles, "ZZZ")).toBe(TILE_NAMES[hashId("ZZZ") % TILE_NAMES.length]);
+  });
+
+  it("ignores an unknown stored value and works before the colours are loaded", () => {
+    const stored = { A: "fuchsia" } as unknown as StoredColours;
+    expect(Object.fromEntries(completeColours(["A", "B"], stored))).toEqual({
+      A: "cobalt",
+      B: "terracotta",
+    });
+    expect(completeColours(["A"], undefined).get("A")).toBe("cobalt");
   });
 
   it.each(TILE_NAMES)("%s ink has a contrast of at least 4.5:1", (name) => {

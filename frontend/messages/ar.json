@@ -403,5 +403,21 @@
       "excel_unreadable": "الملف تالف أو غير مقروء.",
       "excel_no_file": "لم يُستلَم أي ملف."
     }
+  },
+  "colours": {
+    "cobalt": "كوبالتي",
+    "terracotta": "طين محروق",
+    "sky": "سماوي",
+    "saffron": "زعفراني",
+    "turquoise": "فيروزي",
+    "mauve": "بنفسجي فاتح",
+    "rose": "وردي",
+    "olive": "زيتوني",
+    "sand": "رملي",
+    "slate": "رمادي أردوازي",
+    "label": "لون {name}",
+    "free": "متاح",
+    "usedBy": "مستعمل مسبقًا: {names}",
+    "saved": "{name}: تمّ حفظ اللون {colour}"
   }
 }

@@ -130,6 +130,18 @@ export const subjects = {
     ),
 };
 
+/** Colours of the subjects (UI side, never in the Instance). */
+export const subjectColours = {
+  list: (e: string) => unwrap(api.GET(`${E}/subject-colours`, at(e))),
+  set: (e: string, id: string, colour: Schemas["TileName"]) =>
+    unwrap(
+      api.PUT(`${E}/subjects/{subject_id}/colour`, {
+        params: { path: { establishment_id: e, subject_id: id } },
+        body: { colour },
+      }),
+    ),
+};
+
 export const lessons = {
   list: (e: string) => unwrap(api.GET(`${E}/lessons`, at(e))),
   create: (e: string, body: Schemas["Lesson"]) =>

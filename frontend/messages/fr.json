@@ -403,5 +403,21 @@
       "excel_unreadable": "Le fichier est abîmé ou illisible.",
       "excel_no_file": "Aucun fichier reçu."
     }
+  },
+  "colours": {
+    "cobalt": "Cobalt",
+    "terracotta": "Terre cuite",
+    "sky": "Ciel",
+    "saffron": "Safran",
+    "turquoise": "Turquoise",
+    "mauve": "Mauve",
+    "rose": "Rose",
+    "olive": "Olive",
+    "sand": "Sable",
+    "slate": "Ardoise",
+    "label": "Couleur de {name}",
+    "free": "libre",
+    "usedBy": "déjà utilisée : {names}",
+    "saved": "{name} : couleur {colour} enregistrée"
   }
 }

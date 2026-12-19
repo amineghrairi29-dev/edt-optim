@@ -207,7 +207,7 @@ export interface paths {
         put?: never;
         /**
          * Import an Instance JSON
-         * @description Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`.
+         * @description Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`. Subjects already there keep their colour; new ones get the first free colours.
          */
         post: operations["import_instance_establishments__establishment_id__import_post"];
         delete?: never;
@@ -456,6 +456,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/establishments/{establishment_id}/subject-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Colours of the subjects
+         * @description Tile colour of each subject, by id (UI side, never part of the Instance). A subject gets the first free colour of the establishment when it is created or imported, then keeps it until it is changed here. Deleted subjects keep theirs, for the past timetables that still show them.
+         */
+        get: operations["list_subject_colours_establishments__establishment_id__subject_colours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/subjects": {
         parameters: {
             query?: never;
@@ -491,6 +511,26 @@ export interface paths {
         head?: never;
         /** Update a subject */
         patch: operations["update_subject_establishments__establishment_id__subjects__subject_id__patch"];
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/subjects/{subject_id}/colour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the colour of a subject
+         * @description Any of the ten colours, even one already used by another subject.
+         */
+        put: operations["put_subject_colour_establishments__establishment_id__subjects__subject_id__colour_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/establishments/{establishment_id}/teachers": {
@@ -1303,6 +1343,17 @@ export interface components {
              */
             room_kind: string;
         };
+        /** SubjectColour */
+        SubjectColour: {
+            colour: components["schemas"]["TileName"];
+            /** Subject Id */
+            subject_id: string;
+        };
+        /** SubjectColourUpdate */
+        SubjectColourUpdate: {
+            /** @example saffron */
+            colour: components["schemas"]["TileName"];
+        };
         /**
          * SubjectUpdate
          * @example {
@@ -1354,6 +1405,12 @@ export interface components {
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
         };
+        /**
+         * TileName
+         * @description The ten colours, in palette order (the order of the first free colour).
+         * @enum {string}
+         */
+        TileName: "cobalt" | "terracotta" | "sky" | "saffron" | "turquoise" | "mauve" | "rose" | "olive" | "sand" | "slate";
         /**
          * TimeGrid
          * @description The weekly grid: which days are worked and the periods of each day.
@@ -3351,6 +3408,57 @@ export interface operations {
             };
         };
     };
+    list_subject_colours_establishments__establishment_id__subject_colours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["TileName"];
+                    };
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_subjects_establishments__establishment_id__subjects_get: {
         parameters: {
             query?: never;
@@ -3574,6 +3682,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Subject"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_subject_colour_establishments__establishment_id__subjects__subject_id__colour_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectColourUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectColour"];
                 };
             };
             /** @description Unknown establishment or entity */

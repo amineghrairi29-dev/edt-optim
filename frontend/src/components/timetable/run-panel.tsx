@@ -6,7 +6,13 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useState } from "react";
 
 import type { Instance, SolveRunDetail } from "@/api/client";
-import { keys, useSolve, useSolveAssignments, useSolveInstance } from "@/api/queries";
+import {
+  keys,
+  useSolve,
+  useSolveAssignments,
+  useSolveInstance,
+  useSubjectColours,
+} from "@/api/queries";
 import { ErrorState, LoadingState } from "@/components/states";
 import { displayStatus, hasTimetable, isActive, type DisplayStatus } from "@/lib/runs";
 import { matchSessions, type KeyedPlacement } from "@/lib/match-sessions";
@@ -106,6 +112,7 @@ function RunView({
   const [penalty, setPenalty] = useState<number | null>(null);
   const view = resolveView(instance, chosen);
   const lessons = useMemo(() => lessonsById(instance), [instance]);
+  const colours = useSubjectColours(establishmentId).data;
 
   // Live until the stored run says it ended (the final event comes slightly before).
   const live = isActive(run);
@@ -208,6 +215,7 @@ function RunView({
                 view={view}
                 label={t("grid.label", { name: viewName })}
                 tiles={tiles}
+                colours={colours}
                 highlight={target?.highlight ?? null}
                 overlay={overlay}
               />

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -37,6 +37,31 @@ describe("TimetableScreen", () => {
     expect(screen.getByText("0 conflit, vérifié")).toBeInTheDocument();
     expect(outsideHistory("Optimal")).toHaveLength(1);
     expect(screen.getByRole("status", { name: "Score" })).toHaveTextContent("76");
+  });
+
+  it("paints each subject with its stored colour, the one of the PDF", async () => {
+    const ok = run();
+    mockApi([
+      { path: LIST, body: [ok] },
+      { path: `/establishments/${E}/subject-colours`, body: { INFO: "rose" } },
+      ...storedRunRoutes(ok),
+    ]);
+
+    renderWithProviders(<TimetableScreen establishmentId={E} />);
+
+    const info = await screen.findByRole("article", { name: /^Mercredi, 08:30–11:45/ });
+    await waitFor(() => expect(info.style.background).toBe("var(--color-tile-rose)"));
+    // MATH and FR have none stored (not possible through the API): the first free colours.
+    const backgrounds = new Set(
+      screen.getAllByRole("article").map((tile) => tile.style.background),
+    );
+    expect(backgrounds).toEqual(
+      new Set([
+        "var(--color-tile-rose)",
+        "var(--color-tile-cobalt)",
+        "var(--color-tile-terracotta)",
+      ]),
+    );
   });
 
   it("places a double session over two rows, under its day, with a break band", async () => {

@@ -121,4 +121,54 @@ describe("EntityScreen", () => {
     await waitFor(() => expect(row).toHaveAttribute("data-invalid", "true"));
     expect(within(row).getByText(/encore utilisé par des cours/)).toBeInTheDocument();
   });
+
+  it("lets the user choose a subject's colour, saying which ones are used", async () => {
+    const { calls } = mockApi([
+      {
+        path: "/establishments/E1/subjects",
+        body: [
+          { id: "MATH", name: "Mathématiques", room_kind: "standard" },
+          { id: "FR", name: "Français", room_kind: "standard" },
+          { id: "INFO", name: "Informatique", room_kind: "lab_info" },
+        ],
+      },
+      {
+        path: "/establishments/E1/subject-colours",
+        body: { MATH: "cobalt", FR: "cobalt", INFO: "sky", OLD: "saffron" },
+      },
+      {
+        method: "PUT",
+        path: "/establishments/E1/subjects/MATH/colour",
+        body: { subject_id: "MATH", colour: "saffron" },
+      },
+      BASE[1]!,
+    ]);
+    renderWithProviders(<EntityScreen establishmentId="E1" kind="subjects" />);
+
+    const picker = await screen.findByRole("combobox", { name: "Couleur de Mathématiques" });
+    await waitFor(() => expect(picker).toHaveTextContent("Cobalt"));
+    await userEvent.click(picker);
+
+    const option = (name: string) => screen.getByRole("option", { name: new RegExp(`^${name}`) });
+    expect(option("Cobalt")).toHaveTextContent("déjà utilisée : Français");
+    expect(option("Ciel")).toHaveTextContent("déjà utilisée : Informatique");
+    // OLD is a deleted subject: its colour is free again.
+    expect(option("Safran")).toHaveTextContent("libre");
+    await userEvent.click(option("Safran"));
+
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "PUT",
+        url: "/establishments/E1/subjects/MATH/colour",
+        body: { colour: "saffron" },
+      }),
+    );
+    expect(
+      await screen.findByRole("combobox", { name: "Couleur de Mathématiques" }),
+    ).toHaveTextContent("Safran");
+    expect(screen.getByText("Mathématiques").previousElementSibling).toHaveAttribute(
+      "data-tile",
+      "saffron",
+    );
+  });
 });

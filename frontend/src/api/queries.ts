@@ -8,10 +8,12 @@ import {
   establishments,
   instance,
   settings,
+  subjectColours,
   solves,
   type EntityKind,
   type EntityRow,
 } from "./endpoints";
+import type { TileName } from "@/lib/tiles";
 
 /** Query keys: everything of an establishment starts with ["e", id]. */
 export const keys = {
@@ -20,6 +22,7 @@ export const keys = {
   entities: (e: string, kind: EntityKind) => ["e", e, kind] as const,
   grid: (e: string) => ["e", e, "grid"] as const,
   weights: (e: string) => ["e", e, "weights"] as const,
+  subjectColours: (e: string) => ["e", e, "subject-colours"] as const,
   validation: (e: string) => ["e", e, "validation"] as const,
   solves: (e: string) => ["e", e, "solves"] as const,
   solve: (e: string, id: string) => ["e", e, "solves", id] as const,
@@ -40,6 +43,30 @@ export function useEntities<K extends EntityKind>(e: string, kind: K, enabled = 
     queryKey: keys.entities(e, kind),
     enabled,
     queryFn: () => entityEndpoints[kind].list(e) as Promise<EntityRow<K>[]>,
+  });
+}
+
+/**
+ * Stored colour of each subject, deleted ones included (past runs still show them). Refetched
+ * with the rest of the establishment's data: a new subject gets its colour on the server.
+ */
+export function useSubjectColours(e: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.subjectColours(e),
+    enabled,
+    queryFn: () => subjectColours.list(e),
+  });
+}
+
+export function useSetSubjectColour(e: string) {
+  const client = useQueryClient();
+  return useMutation<unknown, ApiProblem, { id: string; colour: TileName }>({
+    mutationFn: ({ id, colour }) => subjectColours.set(e, id, colour),
+    onSuccess: (_, { id, colour }) =>
+      client.setQueryData<Record<string, TileName>>(keys.subjectColours(e), (current) => ({
+        ...current,
+        [id]: colour,
+      })),
   });
 }
 

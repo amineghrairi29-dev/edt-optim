@@ -1,9 +1,9 @@
 /**
- * Tile colours (docs/design.md, "Carreaux"), assigned per establishment: the first ten
- * subjects (sorted by id) get ten different colours, the others the colour of their id's
- * hash. Same function in Python for the PDF and Excel exports (backend/app/export/tiles.py),
- * checked on both sides with the vectors of data/tile-vectors.json. A manual choice will be
- * stored later by the UI side, never in the Instance.
+ * Tile colours (docs/design.md, "Carreaux"). A subject's colour is stored by the API
+ * (`GET .../subject-colours`, never in the Instance): given when the subject is created,
+ * then changed only by the user. `completeColours` gives one to a subject without a stored
+ * colour, with the same rule as the server and the exports (backend/app/export/tiles.py),
+ * checked on both sides with the vectors of data/tile-vectors.json.
  */
 export const TILE_NAMES = [
   "cobalt",
@@ -19,34 +19,46 @@ export const TILE_NAMES = [
 ] as const;
 export type TileName = (typeof TILE_NAMES)[number];
 
-/** FNV-1a 32-bit: small, stable across sessions and machines. */
-export function hashId(id: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < id.length; i += 1) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
+export type StoredColours = Readonly<Record<string, TileName>>;
 
-function hashedTile(subjectId: string): TileName {
-  return TILE_NAMES[hashId(subjectId) % TILE_NAMES.length] ?? "cobalt";
+/**
+ * The first colour of the palette no subject uses; when all ten are taken, the least used
+ * one (the first in palette order among equals).
+ */
+function nextColour(used: ReadonlyMap<TileName, number>): TileName {
+  let best: TileName = TILE_NAMES[0];
+  for (const name of TILE_NAMES) {
+    if ((used.get(name) ?? 0) < (used.get(best) ?? 0)) best = name;
+  }
+  return best;
 }
 
 /**
- * A tile for each subject: sorted by id (default sort, UTF-16 code units), the n-th of the
- * first ten gets the n-th colour, so ten subjects never share one; beyond ten, the hash.
+ * A colour for each subject: its stored colour, else the next colour given the colours
+ * already held, subjects taken in the given order. Only the given subjects count as users of
+ * a colour (a deleted subject frees its own).
  */
-export function assignTiles(subjectIds: Iterable<string>): Map<string, TileName> {
-  const ordered = [...new Set(subjectIds)].sort();
-  return new Map(
-    ordered.map((id, i) => [id, i < TILE_NAMES.length ? TILE_NAMES[i]! : hashedTile(id)]),
-  );
+export function completeColours(
+  subjectIds: Iterable<string>,
+  stored: StoredColours | undefined,
+): Map<string, TileName> {
+  const ids = [...new Set(subjectIds)];
+  const colours = new Map<string, TileName>();
+  const used = new Map<TileName, number>();
+  const hold = (id: string, colour: TileName) => {
+    colours.set(id, colour);
+    used.set(colour, (used.get(colour) ?? 0) + 1);
+  };
+  for (const id of ids) {
+    const colour = stored?.[id];
+    if (colour !== undefined && isTileName(colour)) hold(id, colour);
+  }
+  for (const id of ids) if (!colours.has(id)) hold(id, nextColour(used));
+  return new Map(ids.map((id) => [id, colours.get(id)!]));
 }
 
-/** The tile of one subject among the establishment's (an unknown id: its hash). */
-export function tileIn(tiles: ReadonlyMap<string, TileName>, subjectId: string): TileName {
-  return tiles.get(subjectId) ?? hashedTile(subjectId);
+export function isTileName(value: string): value is TileName {
+  return (TILE_NAMES as readonly string[]).includes(value);
 }
 
 /** Background and ink as CSS variables (from the @theme tokens). */
