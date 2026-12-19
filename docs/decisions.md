@@ -898,3 +898,17 @@ Côté frontend, aucune : `proxy.ts` (Next.js 16), `openapi-fetch` (middleware) 
 - Pas de désactivation d'un compte : retirer ses appartenances suffit en V1.
 - Les commits intermédiaires de l'étape ne sont pas tous verts isolément (modèle, dépendances et
   fixtures de test partagés) ; l'état final l'est.
+
+## 2026-12-19 — Flux SSE : timeout de lecture Redis
+
+- redis-py 8 lit avec un `socket_timeout` de 5 s par défaut (avant : aucun). Le flux SSE
+  bloque sur `XREAD` pendant `KEEPALIVE_S` (15 s) : sans événement pendant 5 s, la lecture
+  levait `TimeoutError` et coupait le flux au lieu d'envoyer un keepalive.
+- Le client Redis du flux (`stream_client`) a désormais un timeout de lecture de
+  `KEEPALIVE_S + 10 s`. Les autres clients Redis ne font aucun appel bloquant et gardent le
+  défaut.
+- Les tests ne l'avaient pas vu : ils réduisaient `KEEPALIVE_S` à 0,2 s. Un test garde
+  maintenant un flux muet pendant 6 s (plus que le défaut de redis-py).
+- Un run qui reste « en file d'attente » sans erreur veut dire qu'aucun worker n'écoute la
+  queue `celery` : le conteneur `exporter` n'écoute que `export`. Un test vérifie le routage
+  des deux tâches et les `QUEUES` du compose.

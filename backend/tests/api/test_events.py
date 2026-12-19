@@ -207,6 +207,39 @@ def test_final_from_database_when_the_worker_is_gone(
     assert received[1][1]["job_status"] == "failed"
 
 
+def test_the_stream_client_waits_longer_than_the_block() -> None:
+    """redis-py's default read timeout (5 s) is shorter than the 15 s XREAD block."""
+    client = solves.stream_client("redis://127.0.0.1:6379/15")
+
+    timeout = client.connection_pool.connection_kwargs["socket_timeout"]
+
+    assert timeout > solves.KEEPALIVE_S
+
+
+def test_a_quiet_stream_survives_a_keepalive_longer_than_the_default_read_timeout(
+    client: TestClient,
+    running: tuple[str, uuid.UUID],
+    redis_client: redis.Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No event for one whole keepalive (6 s, more than redis-py's 5 s default): the stream
+    sends a keepalive comment, then still delivers the next event."""
+    eid, run_id = running
+    monkeypatch.setattr(solves, "KEEPALIVE_S", 6.0)
+    url = f"/establishments/{eid}/solves/{run_id}/events"
+
+    with client.stream("GET", url) as response:
+        assert response.status_code == 200
+        lines = response.iter_lines()
+        for line in lines:
+            if line == ": keepalive":
+                break
+        RedisEvents(redis_client, run_id).publish(EventType.FINAL, FINAL)
+        rest = list(lines)
+
+    assert "event: final" in rest
+
+
 def test_unknown_run_is_not_found(client: TestClient, running: tuple[str, uuid.UUID]) -> None:
     eid, _ = running
 

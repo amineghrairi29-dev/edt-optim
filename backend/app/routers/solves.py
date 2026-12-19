@@ -61,6 +61,10 @@ router = APIRouter(
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 Dispatcher = Callable[[uuid.UUID, int], None]
 KEEPALIVE_S = 15.0
+# How much longer than the XREAD block the stream client waits for a reply. redis-py 8
+# reads with a 5 s socket timeout by default: shorter than the block, every quiet stream
+# raised TimeoutError ("Timeout reading from ...") instead of sending a keepalive.
+READ_MARGIN_S = 10.0
 # Stream entries as returned with decode_responses=True: [(id, {field: value})].
 _Entries = list[tuple[str, dict[str, str]]]
 
@@ -376,7 +380,7 @@ async def follow_solve(
         ),
     ] = None,
 ) -> StreamingResponse:
-    client = aioredis.Redis.from_url(redis_url, decode_responses=True)
+    client = stream_client(redis_url)
     resume_after = last_event_id or last_event_id_query
     try:
         if resume_after:
@@ -406,6 +410,13 @@ async def follow_solve(
         # no-transform: a compressing proxy would buffer the whole stream. Next.js
         # (`next start`) gzips responses and only skips those marked no-transform.
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
+def stream_client(url: str) -> aioredis.Redis:
+    """The SSE stream's Redis client: its read timeout outlasts the XREAD block."""
+    return aioredis.Redis.from_url(
+        url, decode_responses=True, socket_timeout=KEEPALIVE_S + READ_MARGIN_S
     )
 
 
