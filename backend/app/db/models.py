@@ -18,6 +18,7 @@ from datetime import datetime, time
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Enum,
@@ -94,6 +95,101 @@ def _establishment_fk() -> Mapped[uuid.UUID]:
         primary_key=True,
         sort_order=-2,
     )
+
+
+class Role(enum.StrEnum):
+    """Role of a user in an establishment: admin (everything), reader (view and export)."""
+
+    ADMIN = "admin"
+    READER = "reader"
+
+
+class TokenKind(enum.StrEnum):
+    INVITE = "invite"
+    PASSWORD_RESET = "password_reset"
+
+
+EMAIL_LENGTH = 254
+HASH_LENGTH = 64  # sha256, hex
+
+
+class User(Base):
+    """An account. ``email`` is stored normalised (stripped, lower case).
+
+    ``is_superadmin`` (creating establishments) is granted by the command line only.
+    """
+
+    __tablename__ = "app_user"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(EMAIL_LENGTH), unique=True)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    password_hash: Mapped[str] = mapped_column(Text)
+    is_superadmin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = _created_at()
+    password_changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class UserSession(Base):
+    """A server-side session. Only the sha256 of the cookie's token is stored: a leaked
+    table cannot be replayed. Valid until ``expires_at`` (absolute) and while used at least
+    once per idle timeout (sliding, from ``last_seen_at``)."""
+
+    __tablename__ = "user_session"
+
+    token_hash: Mapped[str] = mapped_column(String(HASH_LENGTH), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), index=True
+    )
+    csrf_token: Mapped[str] = mapped_column(String(HASH_LENGTH))
+    user_agent: Mapped[str | None] = mapped_column(String(NAME_LENGTH))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship(lazy="joined")
+
+
+class Membership(Base):
+    __tablename__ = "membership"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[Role] = mapped_column(_str_enum(Role, "role"))
+    created_at: Mapped[datetime] = _created_at()
+
+    user: Mapped[User] = relationship(lazy="joined")
+
+
+class AuthToken(Base):
+    """A single-use link: an invitation to an establishment, or a password reset made by an
+    admin. Only the sha256 of the token is stored; the link is shown once to its creator."""
+
+    __tablename__ = "auth_token"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    token_hash: Mapped[str] = mapped_column(String(HASH_LENGTH), unique=True)
+    kind: Mapped[TokenKind] = mapped_column(_str_enum(TokenKind, "token_kind"))
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(EMAIL_LENGTH))
+    role: Mapped[Role | None] = mapped_column(_str_enum(Role, "role"))  # invitations
+    user_id: Mapped[uuid.UUID | None] = mapped_column(  # password resets
+        ForeignKey("app_user.id", ondelete="CASCADE")
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Establishment(Base):
@@ -319,9 +415,14 @@ class SolveRun(Base):
     best_bound: Mapped[int | None]
     score: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(  # who started it (null before auth)
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = _created_at()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    creator: Mapped[User | None] = relationship(lazy="joined")
 
 
 class Assignment(Base):

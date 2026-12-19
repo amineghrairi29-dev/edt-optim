@@ -12,6 +12,7 @@ import redis
 from celery.contrib.testing.worker import start_worker
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
 from app import config
 from app.db import session as db_session
@@ -20,7 +21,7 @@ from app.routers import solves
 from solver.models import Instance
 from solver.result import Assignment
 from solver.verify import verify
-from tests.api.conftest import sample, sse_events
+from tests.api.conftest import make_user, sample, sign_in, sse_events
 
 pytestmark = pytest.mark.redis
 
@@ -39,10 +40,17 @@ def live(
 
     monkeypatch.setattr(celery_app.conf, "broker_url", redis_url)
     with (
+        Session(engine) as session,
         start_worker(celery_app, pool="solo", perform_ping_check=False, loglevel="WARNING"),
-        TestClient(create_app()) as client,
+        TestClient(create_app(), base_url="https://testserver") as client,
     ):
-        yield client
+        user = make_user(session, "integration@edt.tn", superadmin=True)
+        sign_in(client, session, user)
+        try:
+            yield client
+        finally:
+            session.delete(user)  # its sessions and memberships cascade
+            session.commit()
 
     for cached in (config.get_settings, db_session.get_engine, solves._shared_redis):
         cached.cache_clear()

@@ -24,6 +24,32 @@ class Settings(BaseSettings):
     # Celery hard time limit is time_limit + this margin too (prefork pool only).
     stale_margin_s: int = 120
 
+    # --- authentication (step 9) ---
+    # Secure cookies need HTTPS; browsers also accept them on http://localhost and
+    # http://127.0.0.1 (development, end-to-end tests). Off only for a plain-HTTP host.
+    cookie_secure: bool = True
+    session_idle_days: int = 7  # sliding: a session unused this long expires
+    session_max_days: int = 30  # absolute cap, however active the session
+    invite_valid_days: int = 7
+    reset_valid_hours: int = 24
+    allow_signup: bool = False  # public sign-up (no establishment until invited)
+    # Failed logins per (email, IP) and per IP within the window, then 429.
+    login_max_failures: int = 5
+    login_max_failures_per_ip: int = 30
+    login_window_s: int = 900
+    # Argon2id parameters (argon2-cffi defaults, RFC 9106 low-memory profile). Tests lower
+    # them: hashing then takes a millisecond instead of ~50 ms.
+    argon2_time_cost: int = 3
+    argon2_memory_kib: int = 65536
+    argon2_parallelism: int = 4
+    # Origins allowed on state-changing requests from browsers that send no Sec-Fetch-Site
+    # header (modern browsers send it, and only same-origin requests are accepted then).
+    trusted_origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3100",
+    ]
+
 
 @lru_cache
 def get_settings() -> Settings:

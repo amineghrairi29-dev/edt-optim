@@ -1,10 +1,16 @@
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from solver.models import Instance
+
+# Cheap Argon2 in tests (set before the settings are first read): ~1 ms per hash.
+os.environ.setdefault("ARGON2_TIME_COST", "1")
+os.environ.setdefault("ARGON2_MEMORY_KIB", "8")
+os.environ.setdefault("ARGON2_PARALLELISM", "1")
 
 SAMPLES_DIR = Path(__file__).resolve().parents[2] / "data" / "samples"
 

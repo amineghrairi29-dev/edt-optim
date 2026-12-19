@@ -8,7 +8,7 @@ validated again by the solver model. Cross-entity rules stay on ``Instance``.
 
 import uuid
 from datetime import datetime
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import (
     BaseModel,
@@ -16,10 +16,12 @@ from pydantic import (
     Field,
     NonNegativeInt,
     PositiveInt,
+    StringConstraints,
     model_validator,
 )
 
-from app.db.models import JobStatus
+from app.auth.passwords import MAX_LENGTH as PASSWORD_MAX_LENGTH
+from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind
 from app.errors import ErrorItem
 from app.export.tiles import TileName
 from solver.models import Id, Name, RoomKind, TimeSlot
@@ -68,6 +70,117 @@ class EstablishmentRead(BaseModel):
     name: str
     created_at: datetime
     updated_at: datetime
+    role: Role = Field(description="Role of the signed-in user in this establishment")
+
+
+# --- accounts, sessions, members ---------------------------------------------------------
+
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        min_length=3,
+        max_length=EMAIL_LENGTH,
+        pattern=r"^[^@\s]+@[^@\s]+$",
+    ),
+    Field(examples=["admin@centre.tn"]),
+]
+# Checked against the policy by the route (error codes); only bounded here.
+Password = Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]
+LinkTokenValue = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class LoginRequest(_Strict):
+    email: Email
+    password: Password
+
+
+class MembershipRead(BaseModel):
+    establishment_id: uuid.UUID
+    establishment_name: str
+    role: Role
+
+
+class Me(BaseModel):
+    """The signed-in user."""
+
+    id: uuid.UUID
+    email: str
+    name: str
+    is_superadmin: bool
+    memberships: list[MembershipRead]
+
+
+class PasswordChange(_Strict):
+    current_password: Password
+    new_password: Password
+
+
+class SignupRequest(_Strict):
+    email: Email
+    name: Name
+    password: Password
+
+
+class LinkToken(_Strict):
+    token: LinkTokenValue
+
+
+class LinkInfo(BaseModel):
+    """What a single-use link does, shown before it is used."""
+
+    kind: TokenKind
+    establishment_name: str
+    email: str
+    role: Role | None = None
+    account_exists: bool = Field(description="An account already uses this email")
+    signed_in_email: str | None = Field(description="Email of the current session, if any")
+
+
+class LinkAccept(_Strict):
+    token: LinkTokenValue
+    name: Name | None = Field(default=None, description="New account: required")
+    password: Password | None = Field(
+        default=None, description="New account or password reset: required"
+    )
+
+
+class MemberRead(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    name: str
+    role: Role
+    since: datetime
+
+
+class MemberUpdate(_Strict):
+    role: Role
+
+
+class InvitationCreate(_Strict):
+    email: Email
+    role: Role = Role.READER
+
+
+class InvitationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    role: Role
+    created_at: datetime
+    expires_at: datetime
+
+
+class LinkCreated(BaseModel):
+    """A new single-use link. The token is shown this once: only its hash is stored."""
+
+    id: uuid.UUID
+    kind: TokenKind
+    email: str
+    token: str
+    expires_at: datetime
 
 
 class TeacherUpdate(_Update):
@@ -163,6 +276,9 @@ class SolveRunSummary(BaseModel):
     best_bound: int | None = None
     gap_pct: float | None = None
     error: str | None = None
+    started_by: str | None = Field(
+        default=None, description="Name of who started it (null if unknown or deleted)"
+    )
     created_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None

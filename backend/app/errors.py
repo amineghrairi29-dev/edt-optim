@@ -58,15 +58,32 @@ class ApiError(Exception):
         title: str,
         detail: str,
         errors: Iterable[ErrorItem] = (),
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(detail)
         self.problem = Problem(
             type=f"/problems/{slug}", title=title, status=status, detail=detail, errors=list(errors)
         )
+        self.headers = headers
 
 
 def not_found(entity: str, entity_id: str) -> ApiError:
     return ApiError(404, "not-found", "Not found", f"{entity} '{entity_id}' does not exist")
+
+
+def coded(status: int, slug: str, title: str, code: str, message: str) -> ApiError:
+    """An error with one item carrying ``code`` (what the interface translates)."""
+    return ApiError(status, slug, title, message, [ErrorItem(code=code, message=message)])
+
+
+def not_authenticated() -> ApiError:
+    return coded(
+        401, "not-authenticated", "Not authenticated", "not_authenticated", "sign in first"
+    )
+
+
+def forbidden(code: str, message: str) -> ApiError:
+    return coded(403, "forbidden", "Forbidden", code, message)
 
 
 def conflict(detail: str, errors: Iterable[ErrorItem] = ()) -> ApiError:
@@ -113,16 +130,19 @@ def _field_item(code: str, message: str, loc: Sequence[str | int], data: Any) ->
     )
 
 
-def _response(problem: Problem) -> JSONResponse:
+def _response(problem: Problem, headers: dict[str, str] | None = None) -> JSONResponse:
     return JSONResponse(
-        problem.model_dump(mode="json"), status_code=problem.status, media_type=PROBLEM_MEDIA_TYPE
+        problem.model_dump(mode="json"),
+        status_code=problem.status,
+        media_type=PROBLEM_MEDIA_TYPE,
+        headers=headers,
     )
 
 
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
-        return _response(exc.problem)
+        return _response(exc.problem, exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def _request_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -152,6 +172,8 @@ def install_error_handlers(app: FastAPI) -> None:
 
 
 PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": Problem, "description": "Not signed in, or the session expired"},
+    403: {"model": Problem, "description": "Role too low, or CSRF check failed"},
     404: {"model": Problem, "description": "Unknown establishment or entity"},
     409: {"model": Problem, "description": "Duplicate id, or entity still in use"},
     422: {"model": Problem, "description": "Invalid data"},
