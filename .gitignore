@@ -8,3 +8,6 @@ __pycache__/
 build/
 dist/
 .env
+
+# dev.ps1: windows it opened (dev-stop.ps1 closes them)
+.dev/
