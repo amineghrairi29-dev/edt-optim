@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.colours import give_colours, set_colour, stored_colours
 from app.db import models as db
 from app.errors import (
     PROBLEM_RESPONSES,
@@ -26,6 +27,7 @@ from app.errors import (
     unprocessable,
     validation_items,
 )
+from app.export.tiles import TileName
 from app.mapping import (
     group_data,
     lesson_data,
@@ -40,7 +42,15 @@ from app.mapping import (
     write_teacher,
 )
 from app.routers.deps import EstablishmentDep, SessionDep
-from app.schemas import GroupUpdate, LessonUpdate, RoomUpdate, SubjectUpdate, TeacherUpdate
+from app.schemas import (
+    GroupUpdate,
+    LessonUpdate,
+    RoomUpdate,
+    SubjectColour,
+    SubjectColourUpdate,
+    SubjectUpdate,
+    TeacherUpdate,
+)
 from solver import models as sm
 from solver.models import IssueCode
 
@@ -156,6 +166,8 @@ def _create[R: db.BusinessEntity, M: BaseModel](
     row.position = next_position(session, kind.orm, establishment.id)
     kind.write(session, row, item)
     session.add(row)
+    if isinstance(item, sm.Subject):
+        give_colours(session, establishment.id, [entity_id])  # the first free colour
     session.commit()
     return item
 
@@ -387,6 +399,39 @@ def update_subject(
 )
 def delete_subject(subject_id: str, establishment: EstablishmentDep, session: SessionDep) -> None:
     _delete(session, SUBJECT, establishment, subject_id)
+
+
+@router.get(
+    "/subject-colours",
+    tags=["subjects"],
+    summary="Colours of the subjects",
+    description="Tile colour of each subject, by id (UI side, never part of the Instance). "
+    "A subject gets the first free colour of the establishment when it is created or "
+    "imported, then keeps it until it is changed here. Deleted subjects keep theirs, for the "
+    "past timetables that still show them.",
+)
+def list_subject_colours(
+    establishment: EstablishmentDep, session: SessionDep
+) -> dict[str, TileName]:
+    return stored_colours(session, establishment.id)
+
+
+@router.put(
+    "/subjects/{subject_id}/colour",
+    tags=["subjects"],
+    summary="Choose the colour of a subject",
+    description="Any of the ten colours, even one already used by another subject.",
+)
+def put_subject_colour(
+    subject_id: str,
+    body: SubjectColourUpdate,
+    establishment: EstablishmentDep,
+    session: SessionDep,
+) -> SubjectColour:
+    _row(session, SUBJECT, establishment, subject_id)
+    set_colour(session, establishment.id, subject_id, body.colour)
+    session.commit()
+    return SubjectColour(subject_id=subject_id, colour=body.colour)
 
 
 # --- lessons ---------------------------------------------------------------------------

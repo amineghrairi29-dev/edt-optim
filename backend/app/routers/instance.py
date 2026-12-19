@@ -5,7 +5,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Query
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from sqlalchemy import select
 
+from app.colours import give_colours
+from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, conflict, unprocessable, validation_items
 from app.mapping import clear_instance, instance_data, is_empty, store_instance
 from app.routers.deps import EstablishmentDep, SessionDep
@@ -114,7 +117,8 @@ def export(establishment: EstablishmentDep, session: SessionDep) -> JSONResponse
     "/import",
     summary="Import an Instance JSON",
     description="Validates the whole document first (422 with every problem). Refused "
-    "with 409 if the establishment already has data, unless `replace=true`.",
+    "with 409 if the establishment already has data, unless `replace=true`. Subjects "
+    "already there keep their colour; new ones get the first free colours.",
 )
 def import_instance(
     establishment: EstablishmentDep,
@@ -134,9 +138,16 @@ def import_instance(
     empty = is_empty(session, establishment.id)
     if not empty and not replace:
         raise conflict("the establishment already has data; use replace=true to replace it")
+    # Subjects already there keep their colour; only the new ones get one.
+    before = set(
+        session.scalars(
+            select(db.Subject.id).where(db.Subject.establishment_id == establishment.id)
+        )
+    )
     if not empty:
         clear_instance(session, establishment.id)
     store_instance(session, establishment, instance)
+    give_colours(session, establishment.id, [s.id for s in instance.subjects if s.id not in before])
     session.commit()
     return ImportSummary(
         replaced=not empty,

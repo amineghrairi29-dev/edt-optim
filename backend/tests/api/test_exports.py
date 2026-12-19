@@ -67,6 +67,8 @@ def test_export_job_is_queued_with_everything_the_worker_needs(
     assert (data.score, data.optimal, data.generated_at) == (40, True, FINISHED)
     assert data.request.locale == "ar" and data.request.ids == ["G1"]
     assert len(data.assignments) == len(solved()[1])
+    # The stored colours, as on the screen (mini.json: given in import order).
+    assert data.colours == {"MATH": "cobalt", "FR": "terracotta", "INFO": "sky"}
     assert client.get(f"/establishments/{eid}/exports/{job['id']}").json() == job
 
 

@@ -1748,6 +1748,39 @@
         "title": "Subject",
         "type": "object"
       },
+      "SubjectColour": {
+        "properties": {
+          "colour": {
+            "$ref": "#/components/schemas/TileName"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_id",
+          "colour"
+        ],
+        "title": "SubjectColour",
+        "type": "object"
+      },
+      "SubjectColourUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "colour": {
+            "$ref": "#/components/schemas/TileName",
+            "examples": [
+              "saffron"
+            ]
+          }
+        },
+        "required": [
+          "colour"
+        ],
+        "title": "SubjectColourUpdate",
+        "type": "object"
+      },
       "SubjectUpdate": {
         "additionalProperties": false,
         "examples": [
@@ -1889,6 +1922,23 @@
         },
         "title": "TeacherUpdate",
         "type": "object"
+      },
+      "TileName": {
+        "description": "The ten colours, in palette order (the order of the first free colour).",
+        "enum": [
+          "cobalt",
+          "terracotta",
+          "sky",
+          "saffron",
+          "turquoise",
+          "mauve",
+          "rose",
+          "olive",
+          "sand",
+          "slate"
+        ],
+        "title": "TileName",
+        "type": "string"
       },
       "TimeGrid": {
         "additionalProperties": false,
@@ -3222,7 +3272,7 @@
     },
     "/establishments/{establishment_id}/import": {
       "post": {
-        "description": "Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`.",
+        "description": "Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`. Subjects already there keep their colour; new ones get the first free colours.",
         "operationId": "import_instance_establishments__establishment_id__import_post",
         "parameters": [
           {
@@ -4784,6 +4834,74 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/subject-colours": {
+      "get": {
+        "description": "Tile colour of each subject, by id (UI side, never part of the Instance). A subject gets the first free colour of the establishment when it is created or imported, then keeps it until it is changed here. Deleted subjects keep theirs, for the past timetables that still show them.",
+        "operationId": "list_subject_colours_establishments__establishment_id__subject_colours_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/TileName"
+                  },
+                  "title": "Response List Subject Colours Establishments  Establishment Id  Subject Colours Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Colours of the subjects",
+        "tags": [
+          "subjects"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/subjects": {
       "get": {
         "operationId": "list_subjects_establishments__establishment_id__subjects_get",
@@ -5141,6 +5259,89 @@
           }
         },
         "summary": "Update a subject",
+        "tags": [
+          "subjects"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/subjects/{subject_id}/colour": {
+      "put": {
+        "description": "Any of the ten colours, even one already used by another subject.",
+        "operationId": "put_subject_colour_establishments__establishment_id__subjects__subject_id__colour_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "title": "Subject Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectColourUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectColour"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Choose the colour of a subject",
         "tags": [
           "subjects"
         ]

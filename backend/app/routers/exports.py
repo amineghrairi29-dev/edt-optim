@@ -14,6 +14,7 @@ import redis
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 
+from app.colours import stored_colours
 from app.config import get_settings
 from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, ApiError, ErrorItem, conflict, not_found, unprocessable
@@ -140,6 +141,7 @@ def start_export(
         score=run.score["total"] if run.score else None,
         optimal=run.status == SolveStatus.OPTIMAL,
         generated_at=run.finished_at or run.created_at,
+        colours=stored_colours(session, establishment.id),  # the colours of the screen
     )
     job = ExportJob(
         id=uuid.uuid4(),

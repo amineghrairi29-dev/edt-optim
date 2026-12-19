@@ -21,6 +21,7 @@ from pydantic import (
 
 from app.db.models import JobStatus
 from app.errors import ErrorItem
+from app.export.tiles import TileName
 from solver.models import Id, Name, RoomKind, TimeSlot
 from solver.result import ModelStats, ScoreReport, SolveMode, SolveReason, SolveStatus
 
@@ -41,6 +42,15 @@ class _Update(_Strict):
 
     def changes(self) -> dict[str, object]:
         return self.model_dump(mode="json", exclude_unset=True)
+
+
+class SubjectColourUpdate(_Strict):
+    colour: TileName = Field(examples=["saffron"])
+
+
+class SubjectColour(BaseModel):
+    subject_id: str
+    colour: TileName
 
 
 class EstablishmentCreate(_Strict):

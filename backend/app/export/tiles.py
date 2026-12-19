@@ -1,8 +1,15 @@
-"""Tile colours of the exports: the same palette and the same assignment as the web
-interface (``frontend/src/lib/tiles.ts``, docs/design.md "Carreaux"), checked by tests on
-shared vectors (``data/tile-vectors.json``)."""
+"""Tile colours: the palette of docs/design.md ("Carreaux") and the rule that gives a colour
+to a subject without a stored one. The same palette and rule as the web interface
+(``frontend/src/lib/tiles.ts``), checked by tests on shared vectors
+(``data/tile-vectors.json``).
 
-from collections.abc import Iterable
+A subject's colour is stored by the UI side (table ``subject_colour``, never in the solver
+``Instance``): chosen when the subject is created, then changed only by the user.
+"""
+
+import enum
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 PAPER = "#FFF8EC"  # day theme background (docs/design.md)
@@ -11,6 +18,21 @@ INK_MUTED = "#5B4A2E"
 LINE = "#E2CFA6"
 BAND = "#F3E7CF"  # break band
 ACCENT = "#C2410C"  # white text only on this accent
+
+
+class TileName(enum.StrEnum):
+    """The ten colours, in palette order (the order of the first free colour)."""
+
+    COBALT = "cobalt"
+    TERRACOTTA = "terracotta"
+    SKY = "sky"
+    SAFFRON = "saffron"
+    TURQUOISE = "turquoise"
+    MAUVE = "mauve"
+    ROSE = "rose"
+    OLIVE = "olive"
+    SAND = "sand"
+    SLATE = "slate"
 
 
 @dataclass(frozen=True)
@@ -37,35 +59,38 @@ TILES: tuple[Tile, ...] = (
     Tile("sand", "#E9D3A6", "#2B1E05"),
     Tile("slate", "#B8C4D9", "#0B1730"),
 )
+TILE_BY_NAME: dict[str, Tile] = {t.name: t for t in TILES}
+PALETTE: tuple[TileName, ...] = tuple(TileName)
 
 
-def hash_id(value: str) -> int:
-    """FNV-1a 32-bit over UTF-16 code units, like ``hashId`` in tiles.ts."""
-    h = 0x811C9DC5
-    data = value.encode("utf-16-le")
-    for i in range(0, len(data), 2):
-        h ^= data[i] | (data[i + 1] << 8)
-        h = (h * 0x01000193) & 0xFFFFFFFF
-    return h
+def next_colour(used: Counter[TileName]) -> TileName:
+    """The first colour of the palette no subject uses; when all ten are taken, the least
+    used one (the first in palette order among equals)."""
+    return min(PALETTE, key=lambda c: (used[c], PALETTE.index(c)))
 
 
-def _utf16(value: str) -> bytes:
-    """Sort key in UTF-16 code units: the order of JavaScript's default sort."""
-    return value.encode("utf-16-be")
+def complete_colours(
+    subject_ids: Iterable[str], stored: Mapping[str, TileName | str]
+) -> dict[str, TileName]:
+    """A colour for each subject: its stored colour, else the next colour (``next_colour``)
+    given the colours already held, subjects taken in the given order.
 
-
-def assign_tiles(subject_ids: Iterable[str]) -> dict[str, Tile]:
-    """A tile for each subject of an establishment, without collision for the first ten.
-
-    Subjects are sorted by id (UTF-16 code units, as in TypeScript): the n-th of the first
-    ten gets the n-th colour of the palette, so ten subjects never share a colour. Beyond
-    ten, colours repeat: a subject takes the colour of its id's hash.
+    Only the given subjects count as users of a colour: a stored colour of a subject not in
+    the list (a deleted one) frees its colour.
     """
-    ordered = sorted(set(subject_ids), key=_utf16)
-    return {
-        sid: TILES[i] if i < len(TILES) else TILES[hash_id(sid) % len(TILES)]
-        for i, sid in enumerate(ordered)
-    }
+    ids = list(dict.fromkeys(subject_ids))
+    colours = {sid: TileName(stored[sid]) for sid in ids if sid in stored}
+    used = Counter(colours.values())
+    for sid in ids:
+        if sid not in colours:
+            colour = next_colour(used)
+            colours[sid] = colour
+            used[colour] += 1
+    return {sid: colours[sid] for sid in ids}
+
+
+def tiles_of(subject_ids: Iterable[str], stored: Mapping[str, TileName | str]) -> dict[str, Tile]:
+    return {sid: TILE_BY_NAME[c] for sid, c in complete_colours(subject_ids, stored).items()}
 
 
 # --- contrast (WCAG 2) ------------------------------------------------------------------

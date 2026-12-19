@@ -35,6 +35,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.export.tiles import TileName
 from solver.models import Day
 from solver.result import SolveMode, SolveReason, SolveStatus
 
@@ -232,6 +233,22 @@ class Subject(BusinessEntity, Base):
 
     name: Mapped[str] = _name()
     room_kind: Mapped[str] = mapped_column(String(ID_LENGTH))
+
+
+class SubjectColour(Base):
+    """Tile colour of a subject (UI side: never part of the solver ``Instance``).
+
+    Given when the subject is created (first free colour of the establishment), then
+    changed only by the user. No foreign key to ``subject``: the colour outlives the
+    subject, so a past run that still shows it keeps its colour, and an import that
+    replaces the data keeps the colours of the subjects it brings back.
+    """
+
+    __tablename__ = "subject_colour"
+
+    establishment_id: Mapped[uuid.UUID] = _establishment_fk()
+    subject_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    colour: Mapped[TileName] = mapped_column(_str_enum(TileName, "tile_name"))
 
 
 def _reference_fk(column: str, table: str) -> ForeignKeyConstraint:

@@ -7,6 +7,7 @@ from typing import Any
 
 from app.export.labels import Locale, ViewKind
 from app.export.model import ExportFormat, ExportInput, ExportRequest
+from app.export.tiles import TileName
 from solver.cpsat import solve
 from solver.models import Instance
 from solver.result import Assignment
@@ -43,6 +44,7 @@ def export_input(
     ids: list[str] | None = None,
     sample: str = "mini.json",
     arabic: bool = False,
+    colours: dict[str, TileName] | None = None,
 ) -> ExportInput:
     instance, assignments = solved(sample, arabic)
     return ExportInput(
@@ -53,4 +55,5 @@ def export_input(
         score=40,
         optimal=True,
         generated_at=GENERATED_AT,
+        colours=colours or {},
     )

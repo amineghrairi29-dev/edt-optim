@@ -1,120 +1,278 @@
 {
-  "description": "Shared vectors of the subject tile colours: backend/app/export/tiles.py and frontend/src/lib/tiles.ts must both give these results (tests on both sides).",
-  "hash": {
-    "MATH": 2585714703,
-    "FR": 1993561969,
-    "INFO": 218589765,
-    "é": 1812687940,
-    "labo_info-2": 672912733
-  },
-  "assignments": [
+  "description": "Shared vectors of the subject tile colours. 'complete': the rule that gives a colour to a subject without a stored one (backend/app/export/tiles.py and frontend/src/lib/tiles.ts, tests on both sides). 'legacy': the former assignment, computed on the fly before colours were stored; frozen in the migration that stored them (backend/alembic/versions/*_subject_colour.py).",
+  "complete": [
     {
-      "name": "mini.json",
+      "name": "no stored colour: palette order, in the given order",
       "subjects": [
         "MATH",
         "FR",
         "INFO"
       ],
-      "tiles": {
-        "FR": "cobalt",
-        "INFO": "terracotta",
-        "MATH": "sky"
+      "stored": {},
+      "colours": {
+        "MATH": "cobalt",
+        "FR": "terracotta",
+        "INFO": "sky"
       }
     },
     {
-      "name": "order and duplicates do not matter",
+      "name": "the given order decides, not the ids",
       "subjects": [
-        "INFO",
+        "Z",
+        "A"
+      ],
+      "stored": {},
+      "colours": {
+        "Z": "cobalt",
+        "A": "terracotta"
+      }
+    },
+    {
+      "name": "stored colours are kept, a new subject takes the first free one",
+      "subjects": [
         "MATH",
         "FR",
-        "MATH"
+        "INFO",
+        "ARABE"
       ],
-      "tiles": {
-        "FR": "cobalt",
-        "INFO": "terracotta",
-        "MATH": "sky"
+      "stored": {
+        "MATH": "cobalt",
+        "FR": "terracotta",
+        "INFO": "sky"
+      },
+      "colours": {
+        "MATH": "cobalt",
+        "FR": "terracotta",
+        "INFO": "sky",
+        "ARABE": "saffron"
       }
     },
     {
-      "name": "ten subjects, ten colours",
+      "name": "a deleted subject frees its colour",
       "subjects": [
-        "S9",
-        "S8",
-        "S7",
-        "S6",
-        "S5",
-        "S4",
-        "S3",
-        "S2",
-        "S1",
-        "S0"
+        "MATH",
+        "INFO",
+        "ARABE"
       ],
-      "tiles": {
-        "S0": "cobalt",
-        "S1": "terracotta",
-        "S2": "sky",
-        "S3": "saffron",
-        "S4": "turquoise",
-        "S5": "mauve",
-        "S6": "rose",
-        "S7": "olive",
-        "S8": "sand",
-        "S9": "slate"
+      "stored": {
+        "MATH": "cobalt",
+        "INFO": "sky",
+        "FR": "terracotta"
+      },
+      "colours": {
+        "MATH": "cobalt",
+        "INFO": "sky",
+        "ARABE": "terracotta"
       }
     },
     {
-      "name": "UTF-16 code unit order",
+      "name": "a manual choice can share a colour",
       "subjects": [
-        "S10",
-        "S2",
-        "S1",
-        "b",
+        "A",
         "B",
-        "_x",
-        "-y",
-        "9"
+        "C"
       ],
-      "tiles": {
-        "-y": "cobalt",
-        "9": "terracotta",
+      "stored": {
+        "A": "sky",
+        "B": "sky"
+      },
+      "colours": {
+        "A": "sky",
         "B": "sky",
-        "S1": "saffron",
-        "S10": "turquoise",
-        "S2": "mauve",
-        "_x": "rose",
-        "b": "olive"
+        "C": "cobalt"
       }
     },
     {
-      "name": "beyond ten, the hash",
+      "name": "beyond ten, the least used colour",
       "subjects": [
-        "M00",
-        "M01",
-        "M02",
-        "M03",
-        "M04",
-        "M05",
-        "M06",
-        "M07",
-        "M08",
-        "M09",
-        "M10",
-        "M11"
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12"
       ],
-      "tiles": {
-        "M00": "cobalt",
-        "M01": "terracotta",
-        "M02": "sky",
-        "M03": "saffron",
-        "M04": "turquoise",
-        "M05": "mauve",
-        "M06": "rose",
-        "M07": "olive",
-        "M08": "sand",
-        "M09": "slate",
-        "M10": "olive",
-        "M11": "sand"
+      "stored": {},
+      "colours": {
+        "S01": "cobalt",
+        "S02": "terracotta",
+        "S03": "sky",
+        "S04": "saffron",
+        "S05": "turquoise",
+        "S06": "mauve",
+        "S07": "rose",
+        "S08": "olive",
+        "S09": "sand",
+        "S10": "slate",
+        "S11": "cobalt",
+        "S12": "terracotta"
+      }
+    },
+    {
+      "name": "ten subjects, one colour chosen twice: the free one first",
+      "subjects": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11"
+      ],
+      "stored": {
+        "S01": "cobalt",
+        "S02": "terracotta",
+        "S03": "cobalt",
+        "S04": "saffron",
+        "S05": "turquoise",
+        "S06": "mauve",
+        "S07": "rose",
+        "S08": "olive",
+        "S09": "sand",
+        "S10": "slate"
+      },
+      "colours": {
+        "S01": "cobalt",
+        "S02": "terracotta",
+        "S03": "cobalt",
+        "S04": "saffron",
+        "S05": "turquoise",
+        "S06": "mauve",
+        "S07": "rose",
+        "S08": "olive",
+        "S09": "sand",
+        "S10": "slate",
+        "S11": "sky"
       }
     }
-  ]
+  ],
+  "legacy": {
+    "hash": {
+      "MATH": 2585714703,
+      "FR": 1993561969,
+      "INFO": 218589765,
+      "é": 1812687940,
+      "labo_info-2": 672912733
+    },
+    "assignments": [
+      {
+        "name": "mini.json",
+        "subjects": [
+          "MATH",
+          "FR",
+          "INFO"
+        ],
+        "tiles": {
+          "FR": "cobalt",
+          "INFO": "terracotta",
+          "MATH": "sky"
+        }
+      },
+      {
+        "name": "order and duplicates do not matter",
+        "subjects": [
+          "INFO",
+          "MATH",
+          "FR",
+          "MATH"
+        ],
+        "tiles": {
+          "FR": "cobalt",
+          "INFO": "terracotta",
+          "MATH": "sky"
+        }
+      },
+      {
+        "name": "ten subjects, ten colours",
+        "subjects": [
+          "S9",
+          "S8",
+          "S7",
+          "S6",
+          "S5",
+          "S4",
+          "S3",
+          "S2",
+          "S1",
+          "S0"
+        ],
+        "tiles": {
+          "S0": "cobalt",
+          "S1": "terracotta",
+          "S2": "sky",
+          "S3": "saffron",
+          "S4": "turquoise",
+          "S5": "mauve",
+          "S6": "rose",
+          "S7": "olive",
+          "S8": "sand",
+          "S9": "slate"
+        }
+      },
+      {
+        "name": "UTF-16 code unit order",
+        "subjects": [
+          "S10",
+          "S2",
+          "S1",
+          "b",
+          "B",
+          "_x",
+          "-y",
+          "9"
+        ],
+        "tiles": {
+          "-y": "cobalt",
+          "9": "terracotta",
+          "B": "sky",
+          "S1": "saffron",
+          "S10": "turquoise",
+          "S2": "mauve",
+          "_x": "rose",
+          "b": "olive"
+        }
+      },
+      {
+        "name": "beyond ten, the hash",
+        "subjects": [
+          "M00",
+          "M01",
+          "M02",
+          "M03",
+          "M04",
+          "M05",
+          "M06",
+          "M07",
+          "M08",
+          "M09",
+          "M10",
+          "M11"
+        ],
+        "tiles": {
+          "M00": "cobalt",
+          "M01": "terracotta",
+          "M02": "sky",
+          "M03": "saffron",
+          "M04": "turquoise",
+          "M05": "mauve",
+          "M06": "rose",
+          "M07": "olive",
+          "M08": "sand",
+          "M09": "slate",
+          "M10": "olive",
+          "M11": "sand"
+        }
+      }
+    ]
+  }
 }

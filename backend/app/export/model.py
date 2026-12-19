@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.export.labels import LABELS, Labels, Locale, ViewKind
-from app.export.tiles import Tile, assign_tiles
+from app.export.tiles import Tile, TileName, tiles_of
 from solver.models import Day, Group, Instance, Lesson, Room, Teacher
 from solver.result import Assignment
 
@@ -48,6 +48,11 @@ class ExportInput(BaseModel):
     score: int | None = None
     optimal: bool = False
     generated_at: AwareDatetime
+    colours: dict[str, TileName] = Field(
+        default_factory=dict,
+        description="Stored colour of each subject (the same as the screen); a subject "
+        "without one gets the next free colour (tiles.complete_colours)",
+    )
 
 
 # --- pages -------------------------------------------------------------------------------
@@ -125,6 +130,7 @@ def build_document(data: ExportInput) -> Document:
     instance = data.instance
     labels = LABELS[request.locale]
     names = {item.id: item.name or item.id for item in _entities(instance, request.view)}
+    tiles = tiles_of((s.id for s in instance.subjects), data.colours)  # the same on every page
     ids = list(dict.fromkeys(request.ids)) if request.ids else list(names)
     unknown = [i for i in ids if i not in names]
     if unknown:
@@ -139,7 +145,7 @@ def build_document(data: ExportInput) -> Document:
         score=data.score,
         optimal=data.optimal,
         pages=tuple(
-            _page(instance, data.assignments, request.view, i, names[i], labels) for i in ids
+            _page(instance, data.assignments, request.view, i, names[i], tiles) for i in ids
         ),
     )
 
@@ -156,7 +162,7 @@ def _page(
     kind: ViewKind,
     entity_id: str,
     name: str,
-    labels: Labels,
+    tiles: dict[str, Tile],
 ) -> Page:
     lessons = {lesson.id: lesson for lesson in instance.lessons}
     subjects = {s.id: s.name for s in instance.subjects}
@@ -165,7 +171,6 @@ def _page(
     rooms = {r.id: r.name for r in instance.rooms}
     grid = instance.grid
     periods = grid.periods
-    tiles = assign_tiles(s.id for s in instance.subjects)  # same colours on every page
 
     def shown(a: Assignment, lesson: Lesson) -> bool:
         if kind == "group":
