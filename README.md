@@ -24,6 +24,20 @@ Génération automatique d'emplois du temps sans conflit pour les centres de for
 
 ## Démarrer
 
+Une fois l'installation faite (ci-dessous), tout se lance d'une commande, depuis la racine :
+
+```
+.\dev.ps1          # Docker, puis l'API, le worker de calcul et l'interface, chacun dans sa fenêtre
+.\dev-stop.ps1     # ferme ces fenêtres et arrête les conteneurs (-KeepDocker pour les garder)
+```
+
+`dev.ps1` vérifie d'abord que Docker Desktop tourne, que `.env`, `backend\.venv` et
+`frontend\node_modules` existent et que les ports 8000 et 3000 sont libres ; il applique les
+migrations avant de lancer l'API. Si Windows refuse les scripts :
+`powershell -ExecutionPolicy Bypass -File .\dev.ps1`.
+
+Installation (une fois) :
+
 ```
 copy .env.example .env
 docker compose up -d --wait --build    # PostgreSQL, Redis et le worker d'export (PDF, Excel)
@@ -40,7 +54,8 @@ Dans un autre terminal, le worker qui calcule les EDT :
 `celery -A worker.celery_app worker --pool=solo --loglevel=info`
 (ou, en conteneur : `docker compose --profile worker up -d --build`).
 
-La documentation de l'API est servie sur http://localhost:8000/docs.
+La documentation de l'API est servie sur http://localhost:8000/docs (`API_DOCS=false` la
+retire, en production). `GET /health` donne l'état de la base, de Redis et des deux workers.
 
 L'interface (Node 24 ou plus), l'API étant lancée sur le port 8000 :
 

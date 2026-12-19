@@ -63,6 +63,9 @@ V3 — Plateforme : multi-établissements, app mobile, tableau de bord, abonneme
 
 ## Commandes
 ```
+.\dev.ps1                            # tout lancer (Docker + API + worker + frontend, une fenêtre chacun)
+.\dev-stop.ps1                       # tout arrêter (-KeepDocker : garder les conteneurs)
+
 copy .env.example .env               # une fois (racine du dépôt)
 docker compose up -d --wait --build  # PostgreSQL (5434) + Redis (6379) + worker d'export (PDF, Excel)
 
@@ -74,7 +77,7 @@ alembic upgrade head                 # schéma de la base
 python -m app.cli create-user --email admin@centre.tn --name "Admin" --superadmin   # premier compte
 python -m app.cli create-establishment --name "Centre" --admin admin@centre.tn      # (ou depuis l'UI)
 python -m app.cli reset-password --email admin@centre.tn   # set-superadmin, add-member, purge-sessions
-uvicorn app.main:app --reload        # API : http://localhost:8000/docs
+uvicorn app.main:app --reload        # API : http://localhost:8000/docs (API_DOCS=false en prod) ; /health
 celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
 pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés ; PDF ignorés sous Windows

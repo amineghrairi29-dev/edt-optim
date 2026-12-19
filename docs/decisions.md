@@ -912,3 +912,73 @@ Côté frontend, aucune : `proxy.ts` (Next.js 16), `openapi-fetch` (middleware) 
 - Un run qui reste « en file d'attente » sans erreur veut dire qu'aucun worker n'écoute la
   queue `celery` : le conteneur `exporter` n'écoute que `export`. Un test vérifie le routage
   des deux tâches et les `QUEUES` du compose.
+
+## 2026-12-19 — Avant le déploiement : moteur absent, santé, scripts de dev, mot de passe, /docs
+
+Aucune dépendance ajoutée.
+
+### « Aucun moteur de calcul actif »
+- **Battement de cœur des workers dans Redis**, plutôt que `celery inspect ping` :
+  - chaque worker écrit `worker:{queue}:{hostname}`, avec un TTL de 30 s, toutes les 10 s,
+    depuis un thread (signaux Celery `worker_ready` et `worker_shutdown`), et inscrit son nom
+    dans `workers:{queue}` ;
+  - un worker tué sans prévenir disparaît quand sa clé expire. C'est l'horloge de Redis qui
+    décide, pas celle de la machine (l'horloge de Docker Desktop peut dériver de celle de
+    Windows) ;
+  - `inspect ping` aurait répondu faux pendant un calcul : avec le pool solo (Windows), le
+    worker ne lit plus ses messages de contrôle tant qu'il calcule. Chaque ping est en plus
+    une diffusion qui attend les réponses (de l'ordre d'une seconde) ;
+  - le thread bat aussi pendant un calcul : CP-SAT libère le GIL (mesuré : 22 battements
+    pendant un calcul de 11 s, intervalle prévu 0,5 s, écart maximum 0,6 s).
+- L'API lit la présence avec un **cache de 5 s par queue** (`PresenceCache`) : au plus une
+  lecture Redis toutes les 5 s, quel que soit le nombre de flux ouverts.
+- Flux SSE : l'événement `state` porte `solve_worker`. Tant que le run est en file, chaque
+  keepalive (15 s) refait le contrôle et envoie un événement `worker` quand la réponse change.
+  L'interface affiche « Aucun moteur de calcul actif » au lieu de « En attente d'un poste de
+  calcul libre… », puis revient à l'attente dès qu'un worker apparaît. Un événement `status`
+  (le run démarre) vaut présence.
+- **`GET /health`** (public) : `database`, `redis`, `solve_worker`, `export_worker`.
+  - `ok` : tout répond.
+  - `degraded` (200) : un worker manque. L'API sert, mais calculs ou exports attendent. Un
+    200 évite qu'un superviseur redémarre l'API pour un worker absent.
+  - `down` (503) : la base ou Redis ne répond pas.
+  - Le superviseur de production doit alerter sur `status != "ok"`, et pas seulement sur le
+    code HTTP.
+
+### Scripts de développement (Windows)
+- `dev.ps1` vérifie, avec un message clair pour chaque cas :
+  - que Docker Desktop tourne ;
+  - que `.env`, le venv et `node_modules` existent ;
+  - que les ports 8000 et 3000 sont libres ;
+  - que `dev.ps1` n'est pas déjà lancé.
+- Il lance ensuite `docker compose up -d --wait`, puis ouvre trois fenêtres PowerShell
+  titrées :
+  - l'API (migrations, puis uvicorn) ;
+  - le worker de calcul (pool solo, sans `-Q`) ;
+  - le frontend.
+- Python est appelé directement depuis le venv (`.venv\Scripts\python.exe`), sans
+  `Activate.ps1` : la politique d'exécution de Windows bloque souvent ce dernier.
+- Les PID des fenêtres vont dans `.dev\pids.json` (ignoré par git). `dev-stop.ps1` ne ferme
+  que ces fenêtres, avec leurs processus enfants (`taskkill /T` : le reloader d'uvicorn et
+  Node en ont), puis lance `docker compose stop` (les données restent). Un uvicorn lancé à la
+  main n'est pas touché.
+- Les scripts sont en UTF-8 avec BOM : sans BOM, Windows PowerShell 5.1 lit le fichier dans
+  la page de code ANSI et casse les accents.
+- Testés par pytest avec `powershell` ou `pwsh` (présent sur les runners Linux de GitHub) :
+  analyse syntaxique, plan `-DryRun`, message quand Docker ne répond pas, et, sous Windows
+  seulement, fermeture réelle d'un arbre de processus.
+
+### Changer mon mot de passe
+- L'écran `/account/password` s'ouvre depuis le menu utilisateur. Il demande le mot de passe
+  actuel, puis le nouveau deux fois (la comparaison se fait côté navigateur).
+- Il utilise l'API `POST /auth/password` existante : la session courante reste ouverte, les
+  autres sont fermées.
+- Testé : Vitest (erreurs sous le bon champ, formulaire vidé) et Playwright (deux
+  navigateurs ; l'autre session est renvoyée vers la connexion ; l'ancien mot de passe est
+  refusé et le nouveau accepté).
+
+### Documentation de l'API en production
+- `API_DOCS=false` retire `/docs`, `/redoc`, `/openapi.json` et la redirection de `/`.
+- Elle reste active par défaut, donc en développement.
+- `npm run api:schema` n'est pas touché : il appelle `app.openapi()` directement, sans passer
+  par la route.
