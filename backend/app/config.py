@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # A run still "running" after time_limit + this margin is marked failed (reaper); the
     # Celery hard time limit is time_limit + this margin too (prefork pool only).
     stale_margin_s: int = 120
+    # Interactive API documentation (/docs, /redoc, /openapi.json). Off in production: the
+    # schema maps every route for whoever looks.
+    api_docs: bool = True
 
     # --- authentication (step 9) ---
     # Secure cookies need HTTPS; browsers also accept them on http://localhost and

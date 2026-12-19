@@ -6,6 +6,7 @@ uvicorn app.main:app --reload        (from backend/, PostgreSQL running)
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
+from app.config import Settings, get_settings
 from app.errors import install_error_handlers
 from app.routers import (
     auth,
@@ -88,20 +89,27 @@ TAGS = [
 ]
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """``API_DOCS=false`` (production) serves neither /docs, /redoc nor /openapi.json."""
+    docs = (settings or get_settings()).api_docs
     app = FastAPI(
         title="EDT-Optim API",
         version="0.1.0",
         description=DESCRIPTION,
         openapi_tags=TAGS,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
     )
     install_error_handlers(app)
     for router in ROUTERS:
         app.include_router(router)
 
-    @app.get("/", include_in_schema=False)
-    def root() -> RedirectResponse:
-        return RedirectResponse("/docs")
+    if docs:
+
+        @app.get("/", include_in_schema=False)
+        def root() -> RedirectResponse:
+            return RedirectResponse("/docs")
 
     return app
 
