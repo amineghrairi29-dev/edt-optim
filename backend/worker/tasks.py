@@ -15,7 +15,6 @@ from worker.runner import RunOptions, run_solve
 
 SOLVE_TASK = "edt_optim.solve"
 EXPORT_TASK = "edt_optim.export"
-EXPORT_QUEUE = "export"
 
 
 @app.task(name=SOLVE_TASK)

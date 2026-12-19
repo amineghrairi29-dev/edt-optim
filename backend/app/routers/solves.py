@@ -48,6 +48,7 @@ from app.mapping import instance_data
 from app.routers.deps import CurrentUserDep, EstablishmentDep, SessionDep, membership_of
 from app.schemas import SolveRequest, SolveRunRead, SolveRunSummary
 from app.solves import TERMINAL, final_data, reap_stale_runs
+from app.worker_presence import SOLVE_QUEUE, presence_cache
 from solver.models import Instance
 from solver.render import gap_pct
 from solver.result import Assignment
@@ -105,6 +106,15 @@ def get_session_factory() -> SessionFactory:
 
 DispatcherDep = Annotated[Dispatcher, Depends(get_dispatcher)]
 RedisDep = Annotated[redis.Redis, Depends(get_redis)]
+Presence = Callable[[], bool]
+
+
+def get_solve_presence(client: RedisDep) -> Presence:
+    """Whether a worker reads the solve queue (heartbeats, cached a few seconds)."""
+    return lambda: presence_cache.has_consumer(client, SOLVE_QUEUE)
+
+
+PresenceDep = Annotated[Presence, Depends(get_solve_presence)]
 SessionFactoryDep = Annotated[SessionFactory, Depends(get_session_factory)]
 
 
@@ -370,6 +380,7 @@ async def follow_solve(
     token: Annotated[str | None, Depends(stream_access)],
     sessions: SessionFactoryDep,
     redis_url: Annotated[str, Depends(get_redis_url)],
+    presence: PresenceDep,
     last_event_id: Annotated[str | None, Header()] = None,
     last_event_id_query: Annotated[
         str | None,
@@ -392,6 +403,7 @@ async def follow_solve(
             cursor = last[0][0] if last else "0-0"
         last_progress = cast(str | None, await client.get(progress_key(run_id)))
         state = await run_in_threadpool(_load_state, sessions, establishment_id, run_id)
+        state["solve_worker"] = await run_in_threadpool(presence)
     except BaseException:
         await client.aclose()
         raise
@@ -402,6 +414,7 @@ async def follow_solve(
             client,
             sessions,
             _Target(establishment_id, run_id, token),
+            presence,
             cursor,
             state,
             last_progress,
@@ -452,15 +465,21 @@ async def _stream(
     client: aioredis.Redis,
     sessions: SessionFactory,
     target: _Target,
+    presence: Presence,
     cursor: str,
     state: dict[str, Any],
     last_progress: str | None,
 ) -> AsyncIterator[str]:
+    """``state``, then the run's events. While the run waits in the queue, a ``worker`` event
+    says when a solve worker appears or disappears (checked at each keepalive)."""
     establishment_id, run_id = target.establishment_id, target.run_id
+    solve_worker: bool = state["solve_worker"]
     try:
         yield "retry: 2000\n\n"
         progress = json.loads(last_progress) if last_progress else None
-        yield _sse("state", {"run": state["run"], "progress": progress})
+        yield _sse(
+            "state", {"run": state["run"], "progress": progress, "solve_worker": solve_worker}
+        )
         if state["final"] is not None:
             yield _sse("final", state["final"])
             return
@@ -484,6 +503,11 @@ async def _stream(
                 if state["final"] is not None:
                     yield _sse("final", state["final"])
                     return
+                if state["run"]["job_status"] == db.JobStatus.QUEUED.value:
+                    alive = await run_in_threadpool(presence)
+                    if alive != solve_worker:
+                        solve_worker = alive
+                        yield _sse("worker", {"solve_worker": alive})
                 yield ": keepalive\n\n"
                 continue
             for _key, items in entries:

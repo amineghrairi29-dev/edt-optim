@@ -7,7 +7,17 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
 from app.errors import install_error_handlers
-from app.routers import auth, entities, establishments, excel, exports, instance, members, solves
+from app.routers import (
+    auth,
+    entities,
+    establishments,
+    excel,
+    exports,
+    instance,
+    members,
+    solves,
+    system,
+)
 
 DESCRIPTION = """
 Saisie des données d'un établissement (enseignants, salles, groupes, matières, cours,
@@ -33,6 +43,7 @@ ROUTERS = (
     excel.router,
     solves.router,
     exports.router,
+    system.router,
 )
 
 # Routes open without a session (a test checks that every other route needs one).
@@ -91,10 +102,6 @@ def create_app() -> FastAPI:
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
         return RedirectResponse("/docs")
-
-    @app.get("/health", tags=["system"], summary="Liveness check")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
 
     return app
 

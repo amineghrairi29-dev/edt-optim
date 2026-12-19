@@ -34,6 +34,7 @@ from app.db import models as db
 from app.db.session import get_session
 from app.main import create_app
 from app.routers import auth, exports, solves
+from app.worker_presence import presence_cache
 from tests.conftest import SAMPLES_DIR
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -125,6 +126,7 @@ def app(
     exports_sent: list[tuple[uuid.UUID, dict[str, Any]]],
     redis_url: str,
 ) -> FastAPI:
+    presence_cache.clear()  # worker heartbeats seen by an earlier test
     app = create_app()
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[solves.get_session_factory] = lambda: lambda: nullcontext(session)

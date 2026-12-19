@@ -875,7 +875,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness check */
+        /**
+         * Health of the API, its database, Redis and the workers
+         * @description `ok`: everything answers. `degraded` (200): the API works but a worker is missing, so solves or exports wait. `down` (503): the database or Redis does not answer. Workers are seen through their heartbeats in Redis (up to 30 s late, cached 5 s).
+         */
         get: operations["health_health_get"];
         put?: never;
         post?: never;
@@ -1173,6 +1176,38 @@ export interface components {
             size?: number | null;
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
+        };
+        /** Health */
+        Health: {
+            checks: components["schemas"]["HealthChecks"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded" | "down";
+        };
+        /** HealthChecks */
+        HealthChecks: {
+            /**
+             * Database
+             * @enum {string}
+             */
+            database: "ok" | "down" | "unknown";
+            /**
+             * Export Worker
+             * @enum {string}
+             */
+            export_worker: "ok" | "down" | "unknown";
+            /**
+             * Redis
+             * @enum {string}
+             */
+            redis: "ok" | "down" | "unknown";
+            /**
+             * Solve Worker
+             * @enum {string}
+             */
+            solve_worker: "ok" | "down" | "unknown";
         };
         /** ImportSummary */
         ImportSummary: {
@@ -6598,9 +6633,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description Database or Redis unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
                 };
             };
         };

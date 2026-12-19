@@ -608,6 +608,76 @@
         "title": "GroupUpdate",
         "type": "object"
       },
+      "Health": {
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/HealthChecks"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "HealthChecks": {
+        "properties": {
+          "database": {
+            "enum": [
+              "ok",
+              "down",
+              "unknown"
+            ],
+            "title": "Database",
+            "type": "string"
+          },
+          "export_worker": {
+            "enum": [
+              "ok",
+              "down",
+              "unknown"
+            ],
+            "title": "Export Worker",
+            "type": "string"
+          },
+          "redis": {
+            "enum": [
+              "ok",
+              "down",
+              "unknown"
+            ],
+            "title": "Redis",
+            "type": "string"
+          },
+          "solve_worker": {
+            "enum": [
+              "ok",
+              "down",
+              "unknown"
+            ],
+            "title": "Solve Worker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "database",
+          "redis",
+          "solve_worker",
+          "export_worker"
+        ],
+        "title": "HealthChecks",
+        "type": "object"
+      },
       "ImportSummary": {
         "properties": {
           "groups": {
@@ -8755,24 +8825,31 @@
     },
     "/health": {
       "get": {
+        "description": "`ok`: everything answers. `degraded` (200): the API works but a worker is missing, so solves or exports wait. `down` (503): the database or Redis does not answer. Workers are seen through their heartbeats in Redis (up to 30 s late, cached 5 s).",
         "operationId": "health_health_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Health Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Health"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Database or Redis unreachable"
           }
         },
-        "summary": "Liveness check",
+        "summary": "Health of the API, its database, Redis and the workers",
         "tags": [
           "system"
         ]

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db import models as db
 from app.events import EventType, RedisEvents, stream_key
 from app.routers import solves
+from app.worker_presence import SOLVE_QUEUE, announce, presence_cache
 from solver.result import SolveStatus
 from tests.api.conftest import assert_problem, imported, sse_events, stream_entries
 
@@ -238,6 +239,80 @@ def test_a_quiet_stream_survives_a_keepalive_longer_than_the_default_read_timeou
         rest = list(lines)
 
     assert "event: final" in rest
+
+
+@pytest.fixture
+def queued(client: TestClient) -> tuple[str, uuid.UUID]:
+    """A solve waiting in the queue (establishment id, run id)."""
+    eid = imported(client)
+    response = client.post(f"/establishments/{eid}/solves", json={})
+    return eid, uuid.UUID(response.json()["id"])
+
+
+def _state(received: list[Any]) -> dict[str, Any]:
+    name, data, _ = received[0]
+    assert name == "state"
+    state: dict[str, Any] = data
+    return state
+
+
+def test_the_state_says_no_solve_worker_is_running(
+    client: TestClient,
+    queued: tuple[str, uuid.UUID],
+    redis_client: redis.Redis,
+    on_state_sent: list[Any],
+) -> None:
+    eid, run_id = queued
+    on_state_sent.append(lambda: RedisEvents(redis_client, run_id).publish(EventType.FINAL, FINAL))
+
+    received = _follow(client, eid, run_id)
+
+    assert _state(received)["solve_worker"] is False
+
+
+def test_the_state_says_a_solve_worker_is_running(
+    client: TestClient,
+    queued: tuple[str, uuid.UUID],
+    redis_client: redis.Redis,
+    on_state_sent: list[Any],
+) -> None:
+    eid, run_id = queued
+    announce(redis_client, [SOLVE_QUEUE], "solver", ttl_s=30)
+    on_state_sent.append(lambda: RedisEvents(redis_client, run_id).publish(EventType.FINAL, FINAL))
+
+    received = _follow(client, eid, run_id)
+
+    assert _state(received)["solve_worker"] is True
+
+
+def test_a_worker_event_when_a_solve_worker_starts_while_the_run_waits(
+    client: TestClient,
+    queued: tuple[str, uuid.UUID],
+    redis_client: redis.Redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    eid, run_id = queued
+    monkeypatch.setattr(solves, "KEEPALIVE_S", 0.2)
+    monkeypatch.setattr(presence_cache, "ttl_s", 0)
+    url = f"/establishments/{eid}/solves/{run_id}/events"
+
+    with client.stream("GET", url) as response:
+        lines = response.iter_lines()
+        for line in lines:
+            if line == ": keepalive":  # a quiet period without a worker: no worker event
+                break
+        announce(redis_client, [SOLVE_QUEUE], "solver", ttl_s=30)
+        seen: list[str] = []
+        for line in lines:
+            seen.append(line)
+            if line.startswith("data: ") and "solve_worker" in line:
+                break
+        RedisEvents(redis_client, run_id).publish(EventType.FINAL, FINAL)
+        seen.extend(lines)
+
+    assert "event: worker" in seen
+    assert 'data: {"solve_worker":true}' in seen
+    assert seen.count("event: worker") == 1  # only when it changes
 
 
 def test_unknown_run_is_not_found(client: TestClient, running: tuple[str, uuid.UUID]) -> None:
