@@ -41,6 +41,50 @@ test.describe("signed out", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/login$/);
   });
+
+  test("changing the password keeps this session and ends the others", async ({
+    page,
+    browser,
+  }) => {
+    const account: Account = {
+      email: "password@e2e.tn",
+      name: "Password",
+      password: "first e2e password",
+    };
+    const changed = { ...account, password: "second e2e password" };
+    ensureAccount(account);
+    const elsewhere = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const other = await elsewhere.newPage();
+    await other.goto("/login");
+    await signIn(other, account);
+    await expect(other).toHaveURL(/\/$/);
+
+    await page.goto("/login");
+    await signIn(page, account);
+    await page.getByRole("button", { name: /Compte : Password/ }).click();
+    await page.getByRole("menuitem", { name: "Changer mon mot de passe" }).click();
+    await expect(page.getByRole("heading", { name: "Changer mon mot de passe" })).toBeVisible();
+    await page.getByLabel("Mot de passe actuel").fill(account.password);
+    await page.getByLabel("Nouveau mot de passe").fill(changed.password);
+    await page.getByLabel("Confirmer le mot de passe").fill(changed.password);
+    await page.getByRole("button", { name: "Changer le mot de passe" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/Mot de passe changé/);
+
+    // This session goes on; the other browser's is closed.
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /tablissements/ })).toBeVisible();
+    await other.reload();
+    await expect(other).toHaveURL(/\/login/);
+
+    // The old password no longer opens a session, the new one does.
+    await signIn(other, account);
+    await expect(other.getByRole("main").getByRole("alert")).toHaveText(
+      "E-mail ou mot de passe incorrect.",
+    );
+    await signIn(other, changed);
+    await expect(other).toHaveURL(/\/$/);
+    await elsewhere.close();
+  });
 });
 
 async function establishmentWithMini(page: Page): Promise<string> {

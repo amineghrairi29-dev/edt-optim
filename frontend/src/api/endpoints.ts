@@ -204,6 +204,7 @@ export const auth = {
   login: (body: Schemas["LoginRequest"]) => unwrap(api.POST("/auth/login", { body })),
   logout: () => unwrap(api.POST("/auth/logout")),
   me: () => unwrap(api.GET("/auth/me")),
+  changePassword: (body: Schemas["PasswordChange"]) => unwrap(api.POST("/auth/password", { body })),
   inspectLink: (token: string) => unwrap(api.POST("/auth/links/inspect", { body: { token } })),
   acceptLink: (body: Schemas["LinkAccept"]) => unwrap(api.POST("/auth/links/accept", { body })),
 };

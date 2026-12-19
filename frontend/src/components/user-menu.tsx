@@ -1,12 +1,17 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { LogOut, UserRound } from "lucide-react";
+import { KeyRound, LogOut, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { DropdownMenu } from "radix-ui";
 
 import { auth } from "@/api/endpoints";
 import { useMe, useRole } from "@/api/queries";
+import { routes } from "@/lib/routes";
+
+const ITEM =
+  "flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 outline-none data-highlighted:bg-surface-2";
 
 /** Who is signed in (and their role here), and signing out. */
 export function UserMenu({ establishmentId }: { establishmentId?: string }) {
@@ -54,10 +59,16 @@ export function UserMenu({ establishmentId }: { establishmentId?: string }) {
             )}
           </div>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item asChild className={ITEM}>
+            <Link href={routes.password()}>
+              <KeyRound className="size-4" aria-hidden />
+              {t("password")}
+            </Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={() => logout.mutate()}
             disabled={logout.isPending}
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 outline-none data-highlighted:bg-surface-2"
+            className={ITEM}
           >
             <LogOut className="size-4 rtl:rotate-180" aria-hidden />
             {t("logout")}

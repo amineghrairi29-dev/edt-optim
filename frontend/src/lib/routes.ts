@@ -23,6 +23,7 @@ export const routes = {
   settings: (e: string) => `/e/${e}/settings`,
   members: (e: string) => `/e/${e}/members`,
   login: () => "/login",
+  password: () => "/account/password",
 };
 
 /**

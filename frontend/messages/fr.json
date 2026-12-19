@@ -450,7 +450,8 @@
     "label": "Compte : {name}",
     "role": "Rôle : {role}",
     "superadmin": "Peut créer des établissements",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "password": "Changer mon mot de passe"
   },
   "auth": {
     "loginTitle": "Connexion",
@@ -508,5 +509,15 @@
     "expires": "Expire le",
     "revoke": "Révoquer l'invitation de {email}",
     "revoked": "Invitation révoquée."
+  },
+  "account": {
+    "title": "Changer mon mot de passe",
+    "intro": "Vos autres sessions (autres navigateurs, autres appareils) seront déconnectées ; celle-ci reste ouverte.",
+    "current": "Mot de passe actuel",
+    "new": "Nouveau mot de passe",
+    "submit": "Changer le mot de passe",
+    "pending": "Enregistrement…",
+    "done": "Mot de passe changé. Vos autres sessions ont été déconnectées.",
+    "back": "Accueil"
   }
 }
