@@ -9,7 +9,13 @@ import { toast } from "sonner";
 
 import { ApiProblem, type ErrorItem } from "@/api/client";
 import { entityEndpoints, type EntityKind, type EntityRow } from "@/api/endpoints";
-import { useEntities, useGrid, useInvalidateEstablishment, useValidation } from "@/api/queries";
+import {
+  useCanEdit,
+  useEntities,
+  useGrid,
+  useInvalidateEstablishment,
+  useValidation,
+} from "@/api/queries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import {
   AlertDialog,
@@ -63,6 +69,7 @@ export function EntityScreen<K extends EntityKind>({
   const rows = useEntities(e, kind);
   const grid = useGrid(e);
   const validation = useValidation(e);
+  const canEdit = useCanEdit(e);
   const invalidate = useInvalidateEstablishment(e);
   const endpoints = entityEndpoints[kind];
 
@@ -155,10 +162,12 @@ export function EntityScreen<K extends EntityKind>({
             </p>
           )}
         </div>
-        <Button onClick={() => open({ mode: "create" })}>
-          <Plus aria-hidden="true" />
-          {t("new")}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => open({ mode: "create" })}>
+            <Plus aria-hidden="true" />
+            {t("new")}
+          </Button>
+        )}
       </header>
 
       {rows.isPending ? (
@@ -177,9 +186,11 @@ export function EntityScreen<K extends EntityKind>({
                     {tf(column.header)}
                   </TableHead>
                 ))}
-                <TableHead className="text-end">
-                  <span className="sr-only">{tc("actions")}</span>
-                </TableHead>
+                {canEdit && (
+                  <TableHead className="text-end">
+                    <span className="sr-only">{tc("actions")}</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -223,27 +234,29 @@ export function EntityScreen<K extends EntityKind>({
                         )}
                       </TableCell>
                     ))}
-                    <TableCell className="text-end">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`${tc("edit")} ${row.id}`}
-                          onClick={() => open({ mode: "edit", id: row.id })}
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-danger hover:text-danger"
-                          aria-label={`${tc("delete")} ${row.id}`}
-                          onClick={() => setDeleting(row.id)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="text-end">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`${tc("edit")} ${row.id}`}
+                            onClick={() => open({ mode: "edit", id: row.id })}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-danger hover:text-danger"
+                            aria-label={`${tc("delete")} ${row.id}`}
+                            onClick={() => setDeleting(row.id)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}

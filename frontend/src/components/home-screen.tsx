@@ -9,13 +9,14 @@ import { useId, useState, type FormEvent } from "react";
 
 import type { ApiProblem, Establishment } from "@/api/client";
 import { establishments } from "@/api/endpoints";
-import { keys, useEstablishments } from "@/api/queries";
+import { keys, useEstablishments, useMe } from "@/api/queries";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Logo } from "@/components/logo";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UserMenu } from "@/components/user-menu";
 import { routes } from "@/lib/routes";
 import { useErrorText } from "@/lib/use-error-text";
 
@@ -26,6 +27,8 @@ export function HomeScreen() {
   const router = useRouter();
   const client = useQueryClient();
   const list = useEstablishments();
+  const me = useMe();
+  const superadmin = me.data?.is_superadmin === true;
   const [name, setName] = useState("");
   const nameId = useId();
 
@@ -54,7 +57,10 @@ export function HomeScreen() {
             <p className="text-[13px] text-muted-foreground">{ta("tagline")}</p>
           </div>
         </div>
-        <LocaleSwitcher />
+        <div className="flex items-center gap-3">
+          <LocaleSwitcher />
+          <UserMenu />
+        </div>
       </header>
 
       <section aria-labelledby="home-title" className="flex flex-col gap-4">
@@ -67,13 +73,17 @@ export function HomeScreen() {
         ) : list.isError ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         ) : list.data.length === 0 ? (
-          <EmptyState message={t("empty")} />
+          <EmptyState message={superadmin ? t("empty") : t("emptyMember")} />
         ) : (
           <ul className="flex flex-col gap-2">
             {list.data.map((item) => (
               <li key={item.id}>
                 <Link
-                  href={routes.entities(item.id, "teachers")}
+                  href={
+                    item.role === "admin"
+                      ? routes.entities(item.id, "teachers")
+                      : routes.establishment(item.id)
+                  }
                   className="flex items-center justify-between rounded-xl border border-border bg-surface p-4 hover:bg-surface-2"
                 >
                   <span className="font-heading text-[16px] font-medium">{item.name}</span>
@@ -88,38 +98,40 @@ export function HomeScreen() {
         )}
       </section>
 
-      <section
-        aria-labelledby="create-title"
-        className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6"
-      >
-        <h2 id="create-title" className="text-[20px] font-bold">
-          {t("createTitle")}
-        </h2>
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-64 flex-1 flex-col gap-1.5">
-            <Label htmlFor={nameId}>{t("name")}</Label>
-            <Input
-              id={nameId}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t("namePlaceholder")}
-              required
-              maxLength={200}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? `${nameId}-error` : undefined}
-            />
-            {error && (
-              <p id={`${nameId}-error`} className="text-[13px] text-danger">
-                {text.message(error)}
-              </p>
-            )}
-          </div>
-          <Button type="submit" disabled={create.isPending}>
-            <Plus aria-hidden="true" />
+      {superadmin && (
+        <section
+          aria-labelledby="create-title"
+          className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6"
+        >
+          <h2 id="create-title" className="text-[20px] font-bold">
             {t("createTitle")}
-          </Button>
-        </form>
-      </section>
+          </h2>
+          <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+            <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+              <Label htmlFor={nameId}>{t("name")}</Label>
+              <Input
+                id={nameId}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t("namePlaceholder")}
+                required
+                maxLength={200}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${nameId}-error` : undefined}
+              />
+              {error && (
+                <p id={`${nameId}-error`} className="text-[13px] text-danger">
+                  {text.message(error)}
+                </p>
+              )}
+            </div>
+            <Button type="submit" disabled={create.isPending}>
+              <Plus aria-hidden="true" />
+              {t("createTitle")}
+            </Button>
+          </form>
+        </section>
+      )}
     </main>
   );
 }

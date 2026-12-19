@@ -12,10 +12,11 @@ import {
   keys,
   useEstablishment,
   useGrid,
+  useRole,
   useInvalidateEstablishment,
   useWeights,
 } from "@/api/queries";
-import { ErrorState, LoadingState } from "@/components/states";
+import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,14 @@ function Panel({ children }: { children: ReactNode }) {
 }
 
 export function SettingsScreen({ establishmentId: e }: { establishmentId: string }) {
+  const t = useTranslations("settings");
+  const role = useRole(e);
+  if (role === null) return <LoadingState />;
+  if (role !== "admin") return <EmptyState message={t("adminOnly")} />;
+  return <AdminSettings establishmentId={e} />;
+}
+
+function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
   const t = useTranslations("settings");
   const grid = useGrid(e);
   const weights = useWeights(e);

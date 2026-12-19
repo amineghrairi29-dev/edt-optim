@@ -9,7 +9,7 @@ import { E, LIST, run, storedRunRoutes } from "@/test/timetable-fixtures";
 import { TimetableScreen } from "./timetable-screen";
 
 describe("run history", () => {
-  const latest = run({ id: "latest" });
+  const latest = run({ id: "latest", started_by: "Amel" });
   const older = run({
     id: "older",
     status: "FEASIBLE",
@@ -35,9 +35,10 @@ describe("run history", () => {
     const table = await screen.findByRole("table", { name: "Historique" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/Optimal763,5 sAffiché$/),
-      expect.stringMatching(/Échec——Afficher$/),
-      expect.stringMatching(/Terminé12060 sAfficher$/),
+      expect.stringMatching(/OptimalAmel763,5 sAffiché$/),
+      // Who started it: unknown for the runs made before accounts existed.
+      expect.stringMatching(/Échec———Afficher$/),
+      expect.stringMatching(/Terminé—12060 sAfficher$/),
     ]);
     expect(rows[0]).toHaveAttribute("aria-current", "true");
   });

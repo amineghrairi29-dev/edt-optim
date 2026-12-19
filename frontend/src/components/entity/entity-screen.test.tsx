@@ -19,6 +19,18 @@ const BASE = [
 ];
 
 describe("EntityScreen", () => {
+  it("shows a reader the rows without any way to change them", async () => {
+    mockApi([
+      ...BASE,
+      { path: "/establishments/E1", body: { id: "E1", name: "C", role: "reader" } },
+    ]);
+    renderWithProviders(<EntityScreen establishmentId="E1" kind="teachers" />);
+
+    expect(await screen.findByText("Mme Ben Salah")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nouvel enseignant/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Modifier|Supprimer/ })).not.toBeInTheDocument();
+  });
+
   it("lists the rows with their slot summary", async () => {
     mockApi(BASE);
     renderWithProviders(<EntityScreen establishmentId="E1" kind="teachers" />);

@@ -44,10 +44,23 @@ export function mockApi(routes: Route[]) {
         (r.method ?? "GET") === request.method &&
         (typeof r.path === "string" ? r.path === path : r.path.test(path)),
     );
-    const status = route?.status ?? (route ? 200 : 404);
-    const body = route
-      ? route.body
-      : { type: "/problems/not-found", title: "Not found", status: 404, detail: path, errors: [] };
+    // An establishment read without a route of its own: the signed-in user is its admin.
+    const establishment =
+      !route && request.method === "GET" && /^\/establishments\/[^/]+$/.test(path)
+        ? { id: path.split("/")[2], name: "Centre", role: "admin" }
+        : undefined;
+    const status = route?.status ?? (route || establishment ? 200 : 404);
+    const body = establishment
+      ? establishment
+      : route
+        ? route.body
+        : {
+            type: "/problems/not-found",
+            title: "Not found",
+            status: 404,
+            detail: path,
+            errors: [],
+          };
     return new Response(status === 204 ? null : JSON.stringify(body), {
       status,
       headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json" },

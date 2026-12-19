@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { useSolves } from "@/api/queries";
+import { useCanEdit, useSolves } from "@/api/queries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { isActive, pickRun } from "@/lib/runs";
 
@@ -19,6 +19,8 @@ import { RunPanel } from "./run-panel";
 export function TimetableScreen({ establishmentId: e }: { establishmentId: string }) {
   const t = useTranslations("timetable");
   const runs = useSolves(e);
+  // Readers follow and export the runs; only admins start or cancel one.
+  const canEdit = useCanEdit(e);
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -42,7 +44,7 @@ export function TimetableScreen({ establishmentId: e }: { establishmentId: strin
         <h1 id="page-title" className="text-[28px] font-bold">
           {t("title")}
         </h1>
-        {runs.data && (
+        {runs.data && canEdit && (
           <GenerateControls establishmentId={e} activeRunId={activeRunId} onStarted={show} />
         )}
       </div>

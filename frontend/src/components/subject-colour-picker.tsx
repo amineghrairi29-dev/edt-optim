@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
-import { useSetSubjectColour } from "@/api/queries";
+import { useCanEdit, useSetSubjectColour } from "@/api/queries";
 import {
   Select,
   SelectContent,
@@ -46,6 +46,15 @@ export function SubjectColourPicker({
   const t = useTranslations("colours");
   const text = useErrorText();
   const save = useSetSubjectColour(establishmentId);
+  const canEdit = useCanEdit(establishmentId);
+  if (!canEdit) {
+    return (
+      <span className="flex items-center gap-2">
+        <Dot tile={colour} />
+        {t(colour)}
+      </span>
+    );
+  }
   return (
     <Select
       value={colour}

@@ -11,6 +11,21 @@ import { TimetableScreen } from "./timetable-screen";
 const LIST = `/establishments/${E}/solves`;
 
 describe("TimetableScreen", () => {
+  it("lets a reader view and export a run, never start one", async () => {
+    const ok = run();
+    mockApi([
+      { path: LIST, body: [ok] },
+      ...storedRunRoutes(ok),
+      { path: `/establishments/${E}`, body: { id: E, name: "C", role: "reader" } },
+    ]);
+
+    renderWithProviders(<TimetableScreen establishmentId={E} />);
+
+    expect(await screen.findByRole("group", { name: "Emploi du temps : Groupe 1" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /Exporter/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Générer" })).not.toBeInTheDocument();
+  });
+
   it("shows a Zellige empty state when nothing was generated", async () => {
     mockApi([{ path: LIST, body: [] }]);
 

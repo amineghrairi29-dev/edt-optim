@@ -43,6 +43,7 @@ export function RunHistory({
             <TableRow>
               <TableHead>{t("date")}</TableHead>
               <TableHead>{t("status")}</TableHead>
+              <TableHead>{t("startedBy")}</TableHead>
               <TableHead className="text-end">{t("score")}</TableHead>
               <TableHead className="text-end">{t("duration")}</TableHead>
               <TableHead>
@@ -69,6 +70,7 @@ export function RunHistory({
                   <TableCell>
                     <StatusPill status={displayStatus(run)} />
                   </TableCell>
+                  <TableCell>{run.started_by ?? t("none")}</TableCell>
                   <TableCell className="text-end tabular-nums">
                     {run.objective_value ?? t("none")}
                   </TableCell>
