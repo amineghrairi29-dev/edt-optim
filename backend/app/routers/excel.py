@@ -6,7 +6,7 @@ one write path for JSON and Excel.
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
@@ -16,7 +16,7 @@ from app.excel import reader, writer
 from app.excel.reader import ExcelPreview
 from app.excel.upload import MAX_BYTES, RejectedFileError, check_file, too_large
 from app.mapping import instance_data
-from app.routers.deps import EstablishmentDep, SessionDep
+from app.routers.deps import EstablishmentDep, SessionDep, current_user
 
 router = APIRouter(tags=["excel"], responses=PROBLEM_RESPONSES)
 
@@ -76,6 +76,7 @@ def _rejected(exc: RejectedFileError) -> ApiError:
     "drop-down lists. A value typed by hand is always accepted.",
     response_class=Response,
     responses=_XLSX_RESPONSE,
+    dependencies=[Depends(current_user)],
 )
 def template() -> Response:
     return _xlsx(writer.template(), "modele-edt-optim.xlsx")

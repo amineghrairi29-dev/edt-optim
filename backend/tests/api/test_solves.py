@@ -234,3 +234,21 @@ def test_root_redirects_to_the_docs(client: TestClient) -> None:
 
     assert response.status_code == 307
     assert response.headers["location"] == "/docs"
+
+
+def test_a_run_records_who_started_it(
+    client: TestClient, session: Session, superadmin: db.User
+) -> None:
+    eid = imported(client)
+
+    started = client.post(f"/establishments/{eid}/solves", json={"time_limit_s": 5}).json()
+
+    run = session.get(db.SolveRun, uuid.UUID(started["id"]))
+    assert run is not None and run.created_by == superadmin.id
+    assert started["started_by"] == "Owner"
+    assert client.get(f"/establishments/{eid}/solves").json()[0]["started_by"] == "Owner"
+    # The account deleted, the run stays, its author unknown.
+    session.delete(superadmin)
+    session.commit()
+    session.refresh(run)
+    assert run.created_by is None

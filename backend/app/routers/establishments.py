@@ -6,9 +6,9 @@ from fastapi import APIRouter, Body, status
 from sqlalchemy import select
 
 from app.db import models as db
-from app.errors import PROBLEM_RESPONSES, ApiError
+from app.errors import PROBLEM_RESPONSES, ApiError, forbidden
 from app.mapping import grid_data, write_grid
-from app.routers.deps import EstablishmentDep, SessionDep
+from app.routers.deps import CurrentUserDep, EstablishmentDep, MembershipDep, SessionDep
 from app.schemas import EstablishmentCreate, EstablishmentRead, EstablishmentUpdate
 from solver.models import TimeGrid, Weights
 
@@ -25,33 +25,68 @@ _GRID_EXAMPLE = {
 }
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, tags=["establishments"], summary="Create")
-def create_establishment(body: EstablishmentCreate, session: SessionDep) -> EstablishmentRead:
+def _read(establishment: db.Establishment, role: db.Role) -> EstablishmentRead:
+    return EstablishmentRead(
+        id=establishment.id,
+        name=establishment.name,
+        created_at=establishment.created_at,
+        updated_at=establishment.updated_at,
+        role=role,
+    )
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    tags=["establishments"],
+    summary="Create (superadmins only)",
+    description="An establishment is a client: only a superadmin creates one (403 "
+    "`superadmin_required`). The creator becomes its first admin.",
+)
+def create_establishment(
+    body: EstablishmentCreate, user: CurrentUserDep, session: SessionDep
+) -> EstablishmentRead:
+    if not user.is_superadmin:
+        raise forbidden("superadmin_required", "only a superadmin creates establishments")
     establishment = db.Establishment(name=body.name, weights={})
     session.add(establishment)
+    session.flush()
+    session.add(
+        db.Membership(user_id=user.id, establishment_id=establishment.id, role=db.Role.ADMIN)
+    )
     session.commit()
-    return EstablishmentRead.model_validate(establishment)
+    return _read(establishment, db.Role.ADMIN)
 
 
-@router.get("", tags=["establishments"], summary="List")
-def list_establishments(session: SessionDep) -> list[EstablishmentRead]:
-    rows = session.scalars(select(db.Establishment).order_by(db.Establishment.created_at))
-    return [EstablishmentRead.model_validate(r) for r in rows]
+@router.get("", tags=["establishments"], summary="List mine")
+def list_establishments(user: CurrentUserDep, session: SessionDep) -> list[EstablishmentRead]:
+    rows = session.execute(
+        select(db.Establishment, db.Membership.role)
+        .join(db.Membership, db.Membership.establishment_id == db.Establishment.id)
+        .where(db.Membership.user_id == user.id)
+        .order_by(db.Establishment.created_at)
+    )
+    return [_read(e, role) for e, role in rows]
 
 
 @router.get("/{establishment_id}", tags=["establishments"], summary="Get")
-def get_establishment(establishment: EstablishmentDep) -> EstablishmentRead:
-    return EstablishmentRead.model_validate(establishment)
+def get_establishment(
+    establishment: EstablishmentDep, membership: MembershipDep
+) -> EstablishmentRead:
+    return _read(establishment, membership.role)
 
 
 @router.patch("/{establishment_id}", tags=["establishments"], summary="Update")
 def update_establishment(
-    body: EstablishmentUpdate, establishment: EstablishmentDep, session: SessionDep
+    body: EstablishmentUpdate,
+    establishment: EstablishmentDep,
+    membership: MembershipDep,
+    session: SessionDep,
 ) -> EstablishmentRead:
     if body.name is not None:
         establishment.name = body.name
     session.commit()
-    return EstablishmentRead.model_validate(establishment)
+    return _read(establishment, membership.role)
 
 
 @router.delete(

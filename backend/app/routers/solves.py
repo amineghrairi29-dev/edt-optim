@@ -8,6 +8,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated, Any, cast
 
@@ -21,6 +22,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.sessions import find_session, session_token
 from app.config import get_settings
 from app.db import models as db
 from app.db.session import get_engine
@@ -29,6 +31,7 @@ from app.errors import (
     ApiError,
     ErrorItem,
     conflict,
+    not_authenticated,
     not_found,
     unprocessable,
     validation_items,
@@ -42,7 +45,7 @@ from app.events import (
     stream_key,
 )
 from app.mapping import instance_data
-from app.routers.deps import EstablishmentDep, SessionDep
+from app.routers.deps import CurrentUserDep, EstablishmentDep, SessionDep, membership_of
 from app.schemas import SolveRequest, SolveRunRead, SolveRunSummary
 from app.solves import TERMINAL, final_data, reap_stale_runs
 from solver.models import Instance
@@ -98,6 +101,36 @@ def get_session_factory() -> SessionFactory:
 
 DispatcherDep = Annotated[Dispatcher, Depends(get_dispatcher)]
 RedisDep = Annotated[redis.Redis, Depends(get_redis)]
+SessionFactoryDep = Annotated[SessionFactory, Depends(get_session_factory)]
+
+
+def _check_access(sessions: SessionFactory, token: str | None, establishment_id: uuid.UUID) -> None:
+    """401 without a live session, 404 if not a member (as for the other routes)."""
+    with sessions() as session:
+        row = find_session(session, token)
+        if row is None:
+            raise not_authenticated()
+        membership_of(session, row.user_id, establishment_id)
+
+
+def _still_allowed(
+    sessions: SessionFactory, token: str | None, establishment_id: uuid.UUID
+) -> bool:
+    try:
+        _check_access(sessions, token, establishment_id)
+    except ApiError:
+        return False
+    return True
+
+
+async def stream_access(
+    establishment_id: uuid.UUID, request: Request, sessions: SessionFactoryDep
+) -> str | None:
+    """Access check of the SSE stream. Not ``EstablishmentDep``: that one holds a database
+    session for the whole request, and a stream lasts minutes."""
+    token = session_token(request)
+    await run_in_threadpool(_check_access, sessions, token, establishment_id)
+    return token
 
 
 # --- helpers ---------------------------------------------------------------------------
@@ -109,7 +142,12 @@ def _summary(run: db.SolveRun) -> dict[str, Any]:
         if run.objective_value is not None and run.best_bound is not None
         else None
     )
-    return {**SolveRunSummary.model_validate(run).model_dump(), "gap_pct": gap}
+    started_by = run.creator.name if run.creator else None
+    return {
+        **SolveRunSummary.model_validate(run).model_dump(),
+        "gap_pct": gap,
+        "started_by": started_by,
+    }
 
 
 def _read(run: db.SolveRun) -> SolveRunRead:
@@ -143,6 +181,7 @@ def _reap(session: Session, establishment_id: uuid.UUID) -> None:
 def start_solve(
     body: SolveRequest,
     establishment: EstablishmentDep,
+    user: CurrentUserDep,
     session: SessionDep,
     dispatch: DispatcherDep,
     response: Response,
@@ -175,6 +214,7 @@ def start_solve(
         },
         requested_mode=body.mode,
         instance_snapshot=instance.model_dump(mode="json"),
+        created_by=user.id,
     )
     session.add(run)
     try:
@@ -323,7 +363,8 @@ async def follow_solve(
     establishment_id: uuid.UUID,
     run_id: uuid.UUID,
     request: Request,
-    sessions: Annotated[SessionFactory, Depends(get_session_factory)],
+    token: Annotated[str | None, Depends(stream_access)],
+    sessions: SessionFactoryDep,
     redis_url: Annotated[str, Depends(get_redis_url)],
     last_event_id: Annotated[str | None, Header()] = None,
     last_event_id_query: Annotated[
@@ -352,7 +393,15 @@ async def follow_solve(
         raise
 
     return StreamingResponse(
-        _stream(request, client, sessions, establishment_id, run_id, cursor, state, last_progress),
+        _stream(
+            request,
+            client,
+            sessions,
+            _Target(establishment_id, run_id, token),
+            cursor,
+            state,
+            last_progress,
+        ),
         media_type="text/event-stream",
         # no-transform: a compressing proxy would buffer the whole stream. Next.js
         # (`next start`) gzips responses and only skips those marked no-transform.
@@ -380,16 +429,23 @@ async def _state_sent() -> None:
     """Called once the state event is sent (a test hook to publish at that moment)."""
 
 
+@dataclass(frozen=True)
+class _Target:
+    establishment_id: uuid.UUID
+    run_id: uuid.UUID
+    token: str | None  # the session's, checked again at each keepalive
+
+
 async def _stream(
     request: Request,
     client: aioredis.Redis,
     sessions: SessionFactory,
-    establishment_id: uuid.UUID,
-    run_id: uuid.UUID,
+    target: _Target,
     cursor: str,
     state: dict[str, Any],
     last_progress: str | None,
 ) -> AsyncIterator[str]:
+    establishment_id, run_id = target.establishment_id, target.run_id
     try:
         yield "retry: 2000\n\n"
         progress = json.loads(last_progress) if last_progress else None
@@ -406,6 +462,12 @@ async def _stream(
                 ),
             )
             if not entries:
+                # Signed out, session expired or revoked, or no longer a member: stop. The
+                # browser reconnects and gets the 401 or 404.
+                if not await run_in_threadpool(
+                    _still_allowed, sessions, target.token, establishment_id
+                ):
+                    return
                 # Nothing for a while: the worker may be gone without a final event.
                 state = await run_in_threadpool(_load_state, sessions, establishment_id, run_id)
                 if state["final"] is not None:

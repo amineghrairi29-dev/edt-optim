@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
 from app.errors import install_error_handlers
-from app.routers import entities, establishments, excel, exports, instance, solves
+from app.routers import auth, entities, establishments, excel, exports, instance, members, solves
 
 DESCRIPTION = """
 Saisie des données d'un établissement (enseignants, salles, groupes, matières, cours,
@@ -18,11 +18,42 @@ grille horaire) et échange au format `Instance` du solveur.
 - Aucun calcul d'emploi du temps ne tourne dans une requête : `POST .../solves` crée un
   job exécuté par le worker Celery ; sa progression se suit en SSE (`.../events`).
 - Les exports PDF et Excel sont aussi des jobs (`POST .../solves/{id}/exports`).
-- Pas encore d'authentification (étape 9).
+- Authentification par session : cookie httpOnly posé par `POST /auth/login`. Toute
+  requête qui modifie envoie aussi l'en-tête `X-CSRF-Token` (valeur du cookie CSRF). Un
+  établissement dont on n'est pas membre répond 404 ; le rôle lecteur ne fait que
+  consulter et exporter (403 `forbidden_role`).
 """
 
+ROUTERS = (
+    auth.router,
+    establishments.router,
+    members.router,
+    entities.router,
+    instance.router,
+    excel.router,
+    solves.router,
+    exports.router,
+)
+
+# Routes open without a session (a test checks that every other route needs one).
+PUBLIC_ROUTES = frozenset(
+    {
+        ("GET", "/"),
+        ("GET", "/health"),
+        ("POST", "/auth/login"),
+        ("POST", "/auth/signup"),
+        ("POST", "/auth/links/inspect"),
+        ("POST", "/auth/links/accept"),
+    }
+)
+
 TAGS = [
+    {
+        "name": "auth",
+        "description": "Connexion, session, liens d'invitation et de réinitialisation.",
+    },
     {"name": "establishments", "description": "Établissements (chaque donnée en dépend)."},
+    {"name": "members", "description": "Membres, rôles et invitations (admins)."},
     {"name": "settings", "description": "Grille horaire et poids des critères souples."},
     {"name": "teachers", "description": "Enseignants, indisponibilités et créneaux à éviter."},
     {"name": "rooms", "description": "Salles, type et capacité."},
@@ -54,12 +85,8 @@ def create_app() -> FastAPI:
         openapi_tags=TAGS,
     )
     install_error_handlers(app)
-    app.include_router(establishments.router)
-    app.include_router(entities.router)
-    app.include_router(instance.router)
-    app.include_router(excel.router)
-    app.include_router(solves.router)
-    app.include_router(exports.router)
+    for router in ROUTERS:
+        app.include_router(router)
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:

@@ -29,7 +29,7 @@ from app.export.jobs import (
 from app.export.model import ExportInput, ExportRequest, entity_ids, file_name
 from app.export.pdf import PDF_MEDIA_TYPE
 from app.export.xlsx import XLSX_MEDIA_TYPE
-from app.routers.deps import EstablishmentDep, SessionDep
+from app.routers.deps import EstablishmentDep, MemberEstablishmentDep, SessionDep
 from solver.models import Instance
 from solver.result import Assignment, SolveStatus
 
@@ -85,7 +85,7 @@ ExportDispatcherDep = Annotated[ExportDispatcher, Depends(get_export_dispatcher)
 def start_export(
     run_id: uuid.UUID,
     body: ExportRequest,
-    establishment: EstablishmentDep,
+    establishment: MemberEstablishmentDep,  # exporting is reading: readers may
     session: SessionDep,
     client: ExportRedisDep,
     dispatch: ExportDispatcherDep,
