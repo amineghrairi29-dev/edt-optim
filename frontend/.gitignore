@@ -45,3 +45,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Playwright sessions (e2e/helpers/accounts.ts)
+/e2e/.auth/

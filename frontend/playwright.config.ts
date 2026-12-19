@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { backend, python } from "./e2e/helpers/backend";
+import { ADMIN_STATE } from "./e2e/helpers/accounts";
+import { backend, databaseUrl, python } from "./e2e/helpers/backend";
 import { EXPORTER_CONTAINER, exporterMode, repository } from "./e2e/helpers/exporter";
 
 /**
@@ -14,10 +15,6 @@ import { EXPORTER_CONTAINER, exporterMode, repository } from "./e2e/helpers/expo
  */
 const API_PORT = 8001;
 const WEB_PORT = 3100;
-const databaseUrl =
-  process.env.E2E_DATABASE_URL ??
-  process.env.DATABASE_URL_TEST ??
-  "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim_test";
 const redisUrl = process.env.E2E_REDIS_URL ?? "redis://127.0.0.1:6379/14";
 const backendEnv = { DATABASE_URL: databaseUrl, REDIS_URL: redisUrl, SOLVER_NUM_WORKERS: "4" };
 // Same Redis database, seen from the compose network.
@@ -37,7 +34,15 @@ export default defineConfig({
     locale: "fr-FR",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Creates the e2e superadmin with the command line, signs in, keeps the session.
+    { name: "setup", testMatch: /.*\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], storageState: ADMIN_STATE },
+      dependencies: ["setup"],
+    },
+  ],
   webServer: [
     {
       command: `"${python}" -m alembic upgrade head && "${python}" -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
