@@ -207,7 +207,7 @@ worker. La règle « `solver/` ne dépend ni de FastAPI ni de la base » est vé
 - Starlette signale que `httpx` est déprécié pour son `TestClient` et recommande `httpx2`. À
   trancher avant d'ajouter cette dépendance.
 - Pas de pagination des listes en V1 (quelques centaines de lignes au plus par établissement).
-- Pas d'authentification avant l'étape 9.
+- ~~Pas d'authentification avant l'étape 9~~ : voir l'étape 9.
 
 ## 2026-12-12 — Worker Celery et progression en SSE (V1, étape 6)
 
@@ -755,3 +755,146 @@ du temps déjà imprimés.
   passés qui montraient l'ancienne (même id, nouvelle couleur).
 - Les lignes de matières supprimées restent en base (quelques octets par matière) ; un nettoyage
   des lignes qu'aucun run ne référence pourra venir avec la suppression des anciens runs.
+
+## 2026-12-19 — Authentification et rôles (V1, étape 9)
+
+### Dépendance ajoutée
+| Paquet | Raison |
+|---|---|
+| `argon2-cffi` | Hachage des mots de passe en Argon2id (paramètres RFC 9106, profil mémoire réduite : t=3, m=64 Mio, p=4), avec `check_needs_rehash` pour relever les paramètres plus tard. Wheels Python 3.14 (abi3). |
+
+Côté frontend, aucune : `proxy.ts` (Next.js 16), `openapi-fetch` (middleware) et `DropdownMenu` de
+`radix-ui` (déjà là) suffisent.
+
+### Retenu
+- **Session côté serveur, cookie httpOnly** (pas de jeton en en-tête) : un `EventSource` ne peut pas
+  poser d'en-tête `Authorization`, et le navigateur parle à l'API sur la même origine (rewrite
+  `/api`).
+  - Cookie `__Host-edt_session` : `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, sans `Domain`
+    (le préfixe `__Host-` l'impose ; un sous-domaine voisin ne peut ni le poser ni l'écraser).
+  - Table `user_session` : seul le **sha256** du jeton est stocké (une fuite de la table ne
+    permet pas de rejouer une session). Révocable par suppression de la ligne.
+  - **Expiration glissante** de 7 jours d'inactivité, **plafond absolu** de 30 jours.
+    `last_seen_at` n'est réécrit qu'une fois par minute au plus.
+  - Sessions en PostgreSQL plutôt que dans Redis : durables, jointes à l'utilisateur, révoquées
+    par une simple requête (changement ou réinitialisation de mot de passe). Redis sert à la
+    limitation de connexion.
+  - Les cookies `Secure` passent sur `http://localhost` et `http://127.0.0.1` (Chrome, Firefox) :
+    développement et Playwright tournent en HTTP sans réglage. `COOKIE_SECURE=false` (noms sans
+    `__Host-`) reste possible pour un hôte HTTP qui n'est pas local.
+- **CSRF**, sur toute requête qui modifie (`POST`, `PUT`, `PATCH`, `DELETE`) :
+  1. `Sec-Fetch-Site` doit valoir `same-origin` (ou `none`) ; sans cet en-tête (vieux
+     navigateur), un `Origin` présent doit être dans `TRUSTED_ORIGINS`. Un client qui n'envoie
+     ni l'un ni l'autre (curl, scripts) n'est pas un navigateur : il ne peut pas profiter des
+     cookies d'un autre site.
+  2. *Synchronizer token* : un jeton propre à la session, posé dans le cookie lisible
+     `__Host-edt_csrf`, que l'interface renvoie dans `X-CSRF-Token`
+     (`secrets.compare_digest`). Le jeton d'une autre session est refusé.
+  - La règle 1 s'applique aussi aux routes publiques (`/auth/login`, liens) : pas de *login CSRF*.
+  - Réponse : 403 `csrf_failed`.
+- **Connexion** :
+  - même réponse (401 `invalid_credentials`) que l'email existe ou non ; pour un email inconnu,
+    un hachage factice est quand même vérifié (temps de réponse comparable) ;
+  - **limitation** dans Redis (fenêtres fixes de 15 min) : 5 échecs par (email, IP) et 30 par IP,
+    puis 429 `too_many_attempts` avec `Retry-After`. Un succès remet le compteur (email, IP) à
+    zéro. L'email est haché dans la clé Redis. Un email inconnu est limité de la même façon ;
+  - sans Redis, la connexion répond 503 (*fail closed*) : sans compteur, rien n'arrêterait une
+    attaque par dictionnaire ;
+  - mots de passe : 10 à 128 caractères, différents de l'email, sans règle de composition
+    (NIST SP 800-63B).
+- **Modèle** : `app_user` (email normalisé en minuscules, unique ; `is_superadmin`), `membership`
+  `(user_id, establishment_id, role)` avec `role` ∈ `admin | reader`, `auth_token` (liens),
+  `solve_run.created_by` (`ON DELETE SET NULL`, exposé en `started_by` : le nom).
+- **Accès aux routes** (`app/routers/deps.py`) :
+  - pas de session : 401 `not_authenticated` partout sauf `/health`, `/auth/login`,
+    `/auth/signup`, `/auth/links/*` (liste `PUBLIC_ROUTES`) ;
+  - pas membre de l'établissement : **404 identique** à celui d'un établissement inexistant ;
+  - `EstablishmentDep` décide **par la méthode** : lecture pour tout membre, écriture pour les
+    admins (403 `forbidden_role`). Une nouvelle route est donc réservée aux admins par défaut.
+    Exceptions explicites : démarrer un export (`MemberEstablishmentDep`, le lecteur exporte),
+    membres et invitations (`AdminEstablishmentDep`, même en lecture) ;
+  - le **flux SSE** vérifie session et appartenance à l'ouverture, puis à chaque keepalive
+    (15 s) : un membre retiré ou une session révoquée ferme le flux ; le navigateur se reconnecte
+    et reçoit le 401 ou le 404. Il n'utilise pas `EstablishmentDep`, qui garderait une session de
+    base ouverte pendant tout le flux ;
+  - exports, téléchargements et modèle Excel sont protégés comme le reste ;
+  - `/docs` et `/openapi.json` restent publics (le schéma n'est pas un secret, il est aussi dans
+    le bundle) ; à couper en production si besoin (étape 10).
+- **Superadmin** : un établissement est un client ; seul un utilisateur `is_superadmin` en crée un
+  (403 `superadmin_required` sinon), et en devient le premier admin. Le droit n'est donné ou
+  retiré que par la CLI (`set-superadmin`). Il ne donne aucun accès aux établissements dont on
+  n'est pas membre.
+- **Pas d'inscription publique** (`ALLOW_SIGNUP=false` : `POST /auth/signup` répond 404). Le
+  premier compte se crée par la CLI (`python -m app.cli create-user ... --superadmin`) ; le mot de
+  passe est demandé deux fois sans écho, ou lu sur l'entrée standard (`--password-stdin`), jamais
+  en argument (historique du shell, liste des processus).
+- **Liens à usage unique** (pas de service d'email en V1) : invitation (7 jours, email + rôle) et
+  réinitialisation du mot de passe par un admin (24 h).
+  - Le lien n'est montré qu'une fois à l'admin, qui le transmet lui-même ; seul son sha256 est
+    stocké. Une nouvelle invitation pour le même email révoque la précédente.
+  - Le jeton est dans le **fragment** (`/invite#jeton`) : jamais envoyé à un serveur, donc absent
+    des journaux et du `Referer` ; la page l'efface ensuite de la barre d'adresse, et l'envoie à
+    l'API dans le corps d'un `POST` (`/auth/links/inspect`, `/auth/links/accept`).
+  - Consommation atomique (`UPDATE ... WHERE used_at IS NULL ... RETURNING`) ; lien expiré,
+    utilisé ou révoqué : 410 `link_invalid`. Un refus (mot de passe trop court) ne consomme pas
+    le lien.
+  - Invitation pour un compte existant : il faut être connecté avec ce compte (409
+    `sign_in_required`) ; le compte rejoint l'établissement sans changer de mot de passe.
+  - **Réinitialisation par un admin, restreinte** : seulement si *toutes* les appartenances du
+    membre sont dans des établissements que l'admin administre, et jamais pour un superadmin
+    (403 `reset_not_allowed`). Sans cette règle, l'admin d'un établissement pourrait prendre le
+    compte d'une personne qui a accès à d'autres clients. Vérifié à la création du lien et à
+    nouveau à son utilisation. La réinitialisation déconnecte toutes les sessions du compte.
+- **Au moins un admin par établissement** : rétrograder ou retirer le dernier est refusé (409
+  `last_admin`) ; les lignes des admins sont verrouillées (`FOR UPDATE`), si bien que deux admins
+  qui se rétrogradent l'un l'autre en même temps ne peuvent pas passer tous les deux.
+- **Interface** :
+  - `proxy.ts` (le `middleware` renommé de Next.js 16) envoie vers `/login?next=…` une page
+    demandée sans cookie de session ; il ne vérifie que la présence du cookie, l'API vérifie la
+    session. Une page dont la session expire est renvoyée vers `/login` par son premier 401
+    (middleware `openapi-fetch`) ; le flux SSE, qui ne voit pas le statut, demande `/auth/me`
+    avant de se reconnecter ;
+  - `next` n'accepte qu'un chemin local (`/…`, ni `//`, ni `/\`) : pas de redirection ouverte ;
+  - l'interface suit le rôle (`useCanEdit`) : un lecteur ne voit ni création, ni modification,
+    ni suppression, ni choix de couleur, ni import, ni Générer / Annuler, ni Paramètres, ni
+    Membres ; il consulte et exporte. L'API refuse de toute façon ;
+  - page de connexion Zellige : une semaine déjà posée (carreaux, créneaux libres en pointillés,
+    bandeau de pause), statique : les animations du produit montrent le solveur, elles ne
+    décorent pas.
+- **Tests** :
+  - matrice d'accès construite depuis la table des routes (`tests/api/test_access.py`) : anonyme
+    → 401 partout, non-membre → le 404 exact d'un établissement inexistant, lecteur → 403 sur
+    toute écriture sauf l'export et sur les écrans d'admin, lecteur → lecture partout ailleurs
+    (SSE et exports compris). Un test échoue si une route n'a pas de dépendance d'accès.
+    FastAPI 0.167 range les routeurs inclus dans un objet privé (`app.routes` ne liste plus leurs
+    routes) : la matrice parcourt `app.main.ROUTERS` et vérifie qu'elle voit toutes les routes de
+    l'OpenAPI ;
+  - CSRF, limitation (par compte, par IP, remise à zéro, Redis absent), expiration glissante et
+    absolue, révocation, liens (usage unique, expiré, révoqué, remplacé, compte existant),
+    dernier admin, restriction de réinitialisation, CLI ;
+  - Argon2 allégé dans les tests (`ARGON2_*` : t=1, m=8 Kio, p=1) ;
+  - Playwright : un projet `setup` crée le superadmin par la CLI (comme une vraie installation),
+    se connecte et garde la session pour les autres scénarios ; `auth.spec.ts` : redirection vers
+    la connexion, erreur, retour à la page demandée, déconnexion ; invitation d'un lecteur dans un
+    second navigateur, lecteur sans Générer ni écrans d'admin, API qui répond 403
+    `forbidden_role` (et `csrf_failed` sans en-tête), lien réutilisé refusé.
+
+### Pour l'étape 10 (déploiement)
+- **IP derrière les proxys** : la limitation par IP lit `request.client.host`. Derrière un ou
+  plusieurs proxys, ce n'est la vraie IP que si uvicorn fait confiance à la chaîne de proxys
+  (`--forwarded-allow-ips` = l'adresse du proxy, `X-Forwarded-For` réécrit par lui). Mal
+  configurée, **tous les utilisateurs partagent l'IP du proxy et se bloquent entre eux** (30
+  échecs cumulés suffisent) ; trop permissive, un client choisit son IP en forgeant
+  `X-Forwarded-For` et contourne la limite. À configurer et à **tester au déploiement** (deux
+  clients d'IP différentes ont des compteurs séparés ; un `X-Forwarded-For` forgé est ignoré).
+  En local, le rewrite de Next.js et uvicorn sont sur 127.0.0.1, déjà de confiance par défaut.
+- Ajouter l'origine de production à `TRUSTED_ORIGINS` (navigateurs sans `Sec-Fetch-Site`).
+- HTTPS obligatoire (cookies `Secure`) ; `COOKIE_SECURE` reste `true`.
+- `python -m app.cli purge-sessions` périodique (sessions expirées), ou tâche Celery beat.
+
+### Points ouverts
+- Pas de changement de mot de passe dans l'interface (l'API `POST /auth/password` existe) ni de
+  liste des sessions ouvertes : plus tard.
+- Pas de désactivation d'un compte : retirer ses appartenances suffit en V1.
+- Les commits intermédiaires de l'étape ne sont pas tous verts isolément (modèle, dépendances et
+  fixtures de test partagés) ; l'état final l'est.

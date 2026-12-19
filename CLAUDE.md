@@ -71,6 +71,9 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
 alembic upgrade head                 # schéma de la base
+python -m app.cli create-user --email admin@centre.tn --name "Admin" --superadmin   # premier compte
+python -m app.cli create-establishment --name "Centre" --admin admin@centre.tn      # (ou depuis l'UI)
+python -m app.cli reset-password --email admin@centre.tn   # set-superadmin, add-member, purge-sessions
 uvicorn app.main:app --reload        # API : http://localhost:8000/docs
 celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
@@ -84,7 +87,7 @@ npm ci
 npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000)
 npm run api:schema && npm run api:types   # après un changement de l'API (venv backend actif)
 npm run lint && npm run format:check && npm run typecheck && npm test
-npm run test:e2e                     # Playwright : API (8001, base de test), workers Celery (Redis base 14 ; export dans Docker sous Windows), build (3100)
+npm run test:e2e                     # Playwright : API (8001, base de test), workers Celery (Redis base 14 ; export dans Docker sous Windows), build (3100) ; superadmin e2e créé par la CLI
 ```
 
 ## Façon de travailler
