@@ -212,7 +212,7 @@ def clear_instance(session: Session, establishment_id: uuid.UUID) -> None:
         session.execute(delete(table).where(table.establishment_id == establishment_id))
     # Bulk deletes bypass the identity map: drop the deleted objects from it, so new rows
     # with the same keys can be added in this session.
-    deleted = (*_INSTANCE_TABLES, *_CASCADED)
+    deleted: tuple[type[Any], ...] = (*_INSTANCE_TABLES, *_CASCADED)
     for obj in list(session.identity_map.values()):
         if isinstance(obj, deleted) and obj.establishment_id == establishment_id:
             session.expunge(obj)
