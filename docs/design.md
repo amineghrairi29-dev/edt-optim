@@ -29,13 +29,20 @@ Fond `#FFF8EC`, texte `#0A2A66`, texte secondaire `#5B4A2E`, bordure `#E2CFA6`, 
 (texte blanc uniquement sur `#C2410C`). Référence : artboard « 1 · Mosaïque tunisienne ».
 
 ### Carreaux (couleur par matière)
-Attribuée automatiquement au niveau de l'établissement, sans collision pour les dix premières
-matières : les matières sont triées par identifiant (unités UTF-16, l'ordre du tri par défaut de
-JavaScript), la n-ième des dix premières reçoit la n-ième couleur du tableau ci-dessous. Au-delà de
-dix, les couleurs se répètent : une matière prend celle du hachage de son identifiant (FNV-1a).
-Une seule règle pour l'écran, le PDF et l'Excel (`frontend/src/lib/tiles.ts`,
-`backend/app/export/tiles.py`), vérifiée des deux côtés sur les mêmes vecteurs
-(`data/tile-vectors.json`). Choix manuel par l'utilisateur : plus tard.
+**Stable** : la couleur d'une matière est enregistrée (côté interface, jamais dans l'`Instance` du
+solveur). Elle est donnée une fois, à la création de la matière ou à son import (JSON ou Excel),
+puis ne change plus jamais toute seule : ajouter, supprimer ou renommer une autre matière ne la
+touche pas. Seul l'utilisateur la change.
+- **Couleur donnée** : la première couleur du tableau ci-dessous qu'aucune matière actuelle de
+  l'établissement n'utilise ; au-delà de dix matières, la moins utilisée (la première du tableau
+  à égalité). Une matière supprimée libère sa couleur.
+- **Choix manuel** : écran Matières, colonne « Couleur » : les dix couleurs, chacune avec les
+  matières qui l'utilisent déjà (« déjà utilisée : Français ») ou « libre ». Partager une couleur
+  est permis.
+- **Partout la même** : écran Emploi du temps, écrans de saisie, PDF et Excel lisent la couleur
+  enregistrée. Une seule règle de complétion (`frontend/src/lib/tiles.ts`,
+  `backend/app/export/tiles.py`), vérifiée des deux côtés sur les mêmes vecteurs
+  (`data/tile-vectors.json`).
 Le nom de la matière est toujours écrit sur le carreau : la couleur aide, elle ne suffit jamais.
 Chaque couleur a son encre ; contraste texte ≥ 4.5:1 vérifié par un test (`frontend/src/lib/tiles.test.ts`).
 

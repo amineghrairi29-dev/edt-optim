@@ -699,4 +699,59 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   couleurs) ; dans les écrans de saisie, les matières actuelles de l'établissement. Ajouter
   ou renommer une matière peut décaler les couleurs des suivantes dans l'ordre : c'est le prix
   de l'absence de collision sans couleur stockée. Le choix manuel (couleur enregistrée)
-  viendra plus tard.
+  viendra plus tard. → Remplacé le 2026-12-19 par des couleurs enregistrées (ci-dessous).
+
+## 2026-12-19 — Couleurs des matières enregistrées et stables (V1, après l'étape 8)
+
+### Problème
+L'attribution du 2026-12-12 était recalculée à chaque affichage (tri des ids) : ajouter une
+matière pouvait changer la couleur d'autres matières, et l'écran ne correspondait plus aux emplois
+du temps déjà imprimés.
+
+### Retenu
+- **Table `subject_colour`** `(establishment_id, subject_id, colour)`, côté interface : la
+  couleur n'entre jamais dans l'`Instance` (le solveur ne la voit pas, `GET .../instance` et
+  l'export JSON non plus). `colour` : un des dix noms de la palette (CHECK, comme les autres
+  énumérations).
+- **Pas de clé étrangère vers `subject`** (seulement vers l'établissement, en cascade) : la
+  couleur survit à la matière. Un run passé qui montre une matière supprimée garde sa couleur,
+  et un import `replace=true` (qui vide puis réécrit les matières) retrouve celles des matières
+  qu'il ramène. Même choix que `assignment`, qui ne pointe pas non plus vers les données vivantes.
+- **Règle** (`complete_colours` / `completeColours`, une couleur pour chaque matière sans couleur
+  enregistrée, dans l'ordre donné) : la première couleur de la palette qu'aucune des matières
+  données n'utilise ; quand les dix sont prises, la moins utilisée (la première à égalité). Les
+  couleurs enregistrées de matières absentes de la liste (supprimées) ne comptent pas.
+- **Quand une couleur est donnée** (`app/colours.py`, `give_colours`) :
+  - création d'une matière (`POST .../subjects`) ;
+  - import JSON ou Excel (`POST .../import`, le même chemin pour les deux) : les matières déjà
+    présentes avant l'import gardent la leur, les nouvelles prennent les couleurs libres dans
+    l'ordre du document ;
+  - un id supprimé puis recréé est une nouvelle matière : nouvelle couleur.
+  Rien d'autre ne réécrit une couleur : ni la modification d'une matière, ni celle d'une autre.
+- **Choix manuel** : `PUT .../subjects/{id}/colour` (`{"colour": "saffron"}`), n'importe laquelle
+  des dix, même déjà utilisée (l'écran l'indique). `GET .../subject-colours` renvoie toutes les
+  couleurs enregistrées, matières supprimées comprises (pour les runs passés).
+- **Lecture** : l'écran Emploi du temps et les écrans de saisie lisent `subject-colours` ;
+  l'API joint les couleurs à la tâche d'export (`ExportInput.colours`), le worker ne lit toujours
+  pas la base. Une matière sans couleur enregistrée (cas qui ne se produit plus par l'API) est
+  complétée par la même règle, à l'écran comme dans le PDF.
+- **Migration** (`c3e91f04b2d7`) : chaque matière existante reçoit la couleur qu'elle avait avec
+  l'ancienne attribution (tri par id, hachage FNV-1a au-delà de dix). L'algorithme est copié et
+  figé dans la migration, vérifié sur les anciens vecteurs (section `legacy` de
+  `data/tile-vectors.json`, `backend/tests/test_colour_migration.py`) : rien de ce qui a été
+  imprimé avant ne change de couleur.
+
+### Écarté
+- **Couleur dans `Subject` / l'`Instance`** : c'est une donnée d'affichage ; le solveur et les
+  fichiers d'échange n'ont pas à la porter.
+- **Instantané des couleurs dans chaque run** : un choix manuel ne s'appliquerait pas aux runs
+  déjà calculés, alors que l'utilisateur s'attend à voir sa couleur partout. Les couleurs ne
+  changent plus que par l'utilisateur, l'instantané n'apporte donc rien.
+- **Couleurs dans le classeur d'import Excel** : l'import ne touche pas aux couleurs ; elles se
+  choisissent dans l'écran Matières.
+
+### Points ouverts
+- Un id de matière réutilisé après suppression change la couleur de cette matière dans les runs
+  passés qui montraient l'ancienne (même id, nouvelle couleur).
+- Les lignes de matières supprimées restent en base (quelques octets par matière) ; un nettoyage
+  des lignes qu'aucun run ne référence pourra venir avec la suppression des anciens runs.
