@@ -155,3 +155,28 @@ Replis sur le modèle direct : 0 / 3 runs auto.
   conflit.
 - **Limite** : le gap reste autour de 26 % (9 à 15 % en taille L) et l'objectif baisse encore
   nettement entre 30 s et 120 s : la recherche n'a pas convergé. Une mesure plus longue suit.
+
+### Run long : U, seed 1, mode auto, limite 600 s
+
+_Mesuré le 2026-12-23 - 8 workers, même machine. Objectif et borne au dernier événement de
+solution avant chaque instant (la borne n'est publiée qu'avec une solution)._
+
+| Instant | Objectif | Borne | Gap |
+|---|---|---|---|
+| 30 s | 3094 | 1160 | 62.5 % |
+| 120 s | 2654 | 1904 | 28.3 % |
+| 300 s | 2458 | 1904 | 22.5 % |
+| 600 s | 2324 | 1904 | 18.1 % |
+
+Statut final FEASIBLE, 312 solutions améliorantes (la dernière à 586 s), aucun repli,
+vérificateur OK.
+
+- L'objectif progresse encore jusqu'à la fin : −7 % entre 120 s et 300 s, −5 % entre 300 s et
+  600 s. Le gain de 120 s à 600 s est de 12 %.
+- La borne plafonne à 1904 avant 120 s : tout le gain restant vient de meilleures solutions,
+  pas d'une meilleure preuve. Le gap réel est donc probablement plus faible que 18 %.
+- À 120 s, ce run donne 2654 contre 2558 dans le tableau ci-dessus (même seed) : avec
+  8 workers, CP-SAT n'est pas déterministe, l'écart entre runs est de l'ordre de 4 %.
+
+Reproduire : script ponctuel, non versionné (`solve(..., time_limit_s=600, mode=AUTO)` sur
+`generate(Size.U, 1)`).
