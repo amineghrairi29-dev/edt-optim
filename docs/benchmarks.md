@@ -113,3 +113,45 @@ grandeur ci-dessus sont stables ; les chiffres exacts ne le sont pas.
 **Conclusion.** Le mode `auto` (deux phases) devient le défaut. Le mode direct reste
 disponible : il sert de référence dans les tests et de repli. Les tailles M et L sont
 maintenant traitées confortablement dans la limite de 2 minutes.
+
+## Taille U : publics emboîtés (étape A1)
+
+Instance générée par `bench/university.py`, d'après l'analyse d'un emploi du temps publié par une
+école de gestion publique (ordres de grandeur seulement ; tous les noms sont génériques) :
+
+- grille du lundi au samedi, 6 créneaux de 1h30 en deux blocs de trois ; samedi après-midi
+  fermé ;
+- 85 groupes : 61 groupes de licence dans 23 sections (C de section en amphi, TD par groupe,
+  TP par sous-groupe A / B en informatique, quelques CI, anglais des affaires en labo de
+  langues) et 24 masters à un groupe (blocs de 3 h) ;
+- 10 amphis, 21 salles, 8 salles TP, 1 labo de langues ; environ 150 enseignants.
+
+Reproduire : `cd backend && python -m bench.run --sizes U --block u` (environ 12 min).
+
+<!-- bench-u:start -->
+_Mesuré le 2026-12-23 - limite 120 s, 8 workers, seeds 1, 2, 3, modes auto, direct._
+
+Machine : Intel64 Family 6 Model 186 Stepping 2, GenuineIntel, 16 cœurs logiques, Windows 11, Python 3.14.11, OR-Tools 9.15.6755.
+
+| Taille | Seed | Mode | Repli | Séances | Variables | Contraintes | Construction (s) | 1re sol. (s) | Obj @10 s | Obj @30 s | Obj @120 s | Statut final | Borne | Gap | Score planté | verify |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| U | 1 | auto | non | 770 | 34088 | 38036 | 0.9 | 2.3 | 3866 | 3064 | 2558 | FEASIBLE | 1904 | 25.6 % | 11106 | OK |
+| U | 1 | direct | non | 770 | 309381 | 39227 | 6.9 | 36.6 | - | - | 4394 | FEASIBLE | 148 | 96.6 % | 11106 | OK |
+| U | 2 | auto | non | 766 | 34193 | 38139 | 0.9 | 2.4 | 3818 | 3058 | 2578 | FEASIBLE | 1880 | 27.1 % | 11280 | OK |
+| U | 2 | direct | non | 766 | 311312 | 39293 | 4.8 | 39.7 | - | - | 4598 | FEASIBLE | 166 | 96.4 % | 11280 | OK |
+| U | 3 | auto | non | 766 | 33697 | 37768 | 1.3 | 4.9 | 4176 | 3060 | 2598 | FEASIBLE | 1904 | 26.7 % | 11248 | OK |
+| U | 3 | direct | non | 766 | 305562 | 38911 | 4.9 | 34.1 | - | - | 3908 | FEASIBLE | 440 | 88.7 % | 11248 | OK |
+
+Replis sur le modèle direct : 0 / 3 runs auto.
+<!-- bench-u:end -->
+
+**Lecture.**
+
+- **Temps** : en mode `auto`, la première solution arrive en 2 à 5 s, contre 34 à 40 s pour le
+  modèle direct (9 fois plus de variables).
+- **Qualité** : à 120 s, l'objectif vaut 2558 à 2598, environ 4 fois moins que le planning
+  planté (≈ 11 200). Le modèle direct reste 35 à 45 % moins bon.
+- **Replis** : aucun, malgré les blocs de 3 h des masters ; le vérificateur ne relève aucun
+  conflit.
+- **Limite** : le gap reste autour de 26 % (9 à 15 % en taille L) et l'objectif baisse encore
+  nettement entre 30 s et 120 s : la recherche n'a pas convergé. Une mesure plus longue suit.

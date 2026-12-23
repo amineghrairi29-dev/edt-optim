@@ -982,3 +982,71 @@ Aucune dépendance ajoutée.
 - Elle reste active par défaut, donc en développement.
 - `npm run api:schema` n'est pas touché : il appelle `app.openapi()` directement, sans passer
   par la route.
+
+## 2026-12-23 — Publics emboîtés et types de séance (étape A1a : solveur)
+
+Adaptation à une école publique (sections, groupes de TD, sous-groupes de TP). A1a couvre le
+solveur, la validation, le score, le vérificateur, le générateur et le benchmark ; la base,
+l'API, les imports, l'interface et les exports suivent en A1b.
+
+### Retenu
+- **Entités à plat**, chacune dans son propre espace d'identifiants : `Section`
+  (`id`, `name`, `unavailable`), `Group` (+ `section_id`), `Subgroup` (`group_id`, `size`).
+  - `Group.size` : obligatoire sans sous-groupes, interdit avec (l'effectif est alors la somme
+    des sous-groupes). Codes `group_size_missing` / `group_size_with_subgroups`.
+- **Atome** = un sous-groupe, ou un groupe sans sous-groupes (sous-groupe implicite, qui porte
+  l'identité du groupe). C'est l'unité de conflit et de score.
+- **Cours** : exactement un public parmi `section_id`, `group_id`, `subgroup_id` (erreur de champ
+  `lesson_audience`), et un type `kind` ∈ `C`, `TD`, `TP`, `CI`. Pas de lien imposé entre type
+  et niveau : un C peut viser un groupe (masters à un groupe, sections d'une seule classe).
+- **Public d'un cours** = ses atomes ; effectif = somme de leurs effectifs ; indisponibilités
+  = celles de ses sous-groupes, de ses groupes et de sa section (héritage descendant : un
+  créneau fermé pour la section l'est pour tous ses atomes).
+- **Type de salle**, toujours **un seul type résolu**, dans cet ordre :
+  1. `Lesson.room_kind` (surcharge du cours) ;
+  2. `Subject.room_kinds[kind]` (matière, pour ce type de séance, ex. TD d'anglais en labo de
+     langues) ;
+  3. `Subject.room_kind` (matière, tous types) ;
+  4. `Instance.session_room_kinds[kind]` (établissement : C → `amphi`, TD → `standard`,
+     TP → `lab_info`, CI → `standard` par défaut).
+- **Conflit** : `AddAtMostOne` par (atome, jour, créneau). Une séance de section entre dans la
+  liste de tous ses atomes : deux séances qui partagent un atome ne se chevauchent jamais ; les
+  TP des sous-groupes A et B peuvent être en parallèle.
+- **Condition de Hall toujours exacte** par créneau : pour une séance, les salles compatibles
+  sont celles de son type résolu et de capacité ≥ l'effectif de tout son public. Un seul type
+  par cours ⇒ ensembles emboîtés par capacité ⇒ une inégalité par seuil d'effectif, comme
+  avant. Vérifié par un test (instances emboîtées aléatoires, séances d'une période : la phase
+  des salles réussit toujours) et par l'égalité des optimums deux phases / direct.
+  - Limite inchangée : les séances de plusieurs créneaux (blocs de 3 h des masters) relient
+    deux créneaux, la phase 1 n'est alors qu'une relaxation (repli possible).
+  - Accepter plusieurs types pour un cours (« amphi ou grande salle ») casserait
+    l'emboîtement : non retenu.
+- **Score** : `GROUP_GAP` (nom et poids inchangés) est compté **par atome** : les trous que vit
+  un étudiant avec ses C, TD et TP. `Penalty.subgroup_id` (optionnel, `group_id` reste rempli) :
+  les scores déjà enregistrés se relisent sans migration.
+- **Indépendance** : `verify` et `score` refont l'expansion des publics et la résolution du type
+  de salle à partir des données brutes (`verify.reach`, `verify.room_kind`), sans
+  `solver.domain` ni `Audiences` de `solver.models`. Le vérificateur contrôle aussi la
+  disponibilité de chaque section, groupe et sous-groupe concerné, par son nom.
+- **Côté solveur**, chaque cours est résolu une fois (`domain.Need` : atomes, effectif, type de
+  salle, créneaux bloqués).
+
+### Compatibilité pendant A1a
+- Les données actuelles restent valides **sans conversion** : `section_id` optionnel (un groupe
+  sans section est seul dans sa section implicite), `kind` vaut `TD` par défaut, pas de
+  sous-groupes. `Subject.room_kind` devient optionnel ; sans valeur, le défaut TD de
+  l'établissement (`standard`) donne exactement les salles d'avant.
+- **Garde-fou** : la base ne sait pas encore stocker sections, sous-groupes, types ≠ TD et
+  surcharges de type de salle. L'API refuse ces valeurs à la création et à l'import (422,
+  code `not_supported_yet`) plutôt que de les perdre en silence ; les schémas partiels de
+  modification les refusent comme champs inconnus. Retiré en A1b.
+- Migration `9d2f61a0c4e8` : `subject.room_kind` nullable (une matière sans type suit le défaut
+  de l'établissement) ; sans elle, l'aller-retour import → export changeait `null` en
+  `"standard"`.
+- A1b rendra `section_id` et `kind` obligatoires, avec une conversion explicite des anciennes
+  données (chaque groupe devient une section à un groupe, chaque cours un TD), y compris
+  `data/samples`, la base de dev et les instantanés des runs passés.
+
+### Porte ouverte pour A2
+Les volumes semestriels et les séances par quinzaine (Q) ne touchent pas aux publics : la clé
+de conflit (atome, créneau) deviendra (atome, parité de semaine, créneau).
