@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"{args.instance}: {len(instance.teachers)} teachers, {len(instance.rooms)} rooms, "
         f"{len(instance.groups)} groups, {len(instance.lessons)} lessons, "
-        f"{sum(ls.sessions_per_week for ls in instance.lessons)} sessions",
+        f"{_sessions(instance)}",
         file=sys.stderr,
     )
 
@@ -105,3 +105,11 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _sessions(instance: Instance) -> str:
+    weekly = sum(ls.sessions_per_week for ls in instance.lessons)
+    fortnightly = sum(ls.fortnightly_sessions for ls in instance.lessons)
+    if not fortnightly:
+        return f"{weekly} sessions"
+    return f"{weekly} weekly sessions, {fortnightly} fortnightly"

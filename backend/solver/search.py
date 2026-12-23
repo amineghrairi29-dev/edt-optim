@@ -151,6 +151,19 @@ def run_search(
     return _STATUS[raw_status], solver
 
 
+def add_at_most_one_each(model: cp_model.CpModel, groups: Iterable[list[cp_model.IntVar]]) -> None:
+    """At most one variable of each group. Identical groups are added once: weekly
+    sessions put the same variables in the groups of both weeks."""
+    seen: set[tuple[int, ...]] = set()
+    for group in groups:
+        if len(group) < 2:
+            continue
+        key = tuple(sorted(v.index for v in group))
+        if key not in seen:
+            seen.add(key)
+            model.add_at_most_one(group)
+
+
 def _watch(stop: threading.Event, done: threading.Event, solver: cp_model.CpSolver) -> None:
     while not done.is_set():
         if stop.wait(_STOP_POLL_S):
@@ -162,12 +175,21 @@ def _watch(stop: threading.Event, done: threading.Event, solver: cp_model.CpSolv
 
 
 def _numbered[R](placements: Iterable[tuple[Candidate, R]]) -> Iterator[tuple[int, Candidate, R]]:
-    """Each placement with its session index: chronological order within its lesson."""
+    """Each placement with its session index within its lesson: weekly sessions first, in
+    chronological order, then fortnightly ones by week, day and start."""
     by_lesson: defaultdict[str, list[tuple[Candidate, R]]] = defaultdict(list)
     for candidate, room in placements:
         by_lesson[candidate.lesson_id].append((candidate, room))
     for lesson_id in sorted(by_lesson):
-        ordered = sorted(by_lesson[lesson_id], key=lambda p: (_DAY_ORDER[p[0].day], p[0].start))
+        ordered = sorted(
+            by_lesson[lesson_id],
+            key=lambda p: (
+                p[0].week is not None,
+                p[0].week or "",
+                _DAY_ORDER[p[0].day],
+                p[0].start,
+            ),
+        )
         for i, (candidate, room) in enumerate(ordered):
             yield i, candidate, room
 
@@ -181,6 +203,7 @@ def to_assignments(placements: Iterable[tuple[Candidate, str]]) -> list[Assignme
             day=c.day,
             start_period=c.start,
             room_id=room_id,
+            week=c.week,
         )
         for i, c, room_id in _numbered(placements)
     ]
@@ -195,6 +218,7 @@ def to_drafts(chosen: Iterable[Candidate]) -> list[DraftAssignment]:
             day=c.day,
             start_period=c.start,
             room_id=room_id,
+            week=c.week,
         )
         for i, c, room_id in _numbered((c, c.room_id) for c in chosen)
     ]

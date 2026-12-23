@@ -26,6 +26,8 @@ from pydantic import (
     PositiveInt,
     StringConstraints,
     ValidationError,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
@@ -139,6 +141,14 @@ class Teacher(FrozenModel):
     avoid: frozenset[TimeSlot] = frozenset()
 
 
+class Week(StrEnum):
+    """Week of the two-week cycle. A weekly session is held in both; a fortnightly one
+    ("Q", "par quinzaine") in only one of them, chosen by the solver."""
+
+    A = "A"
+    B = "B"
+
+
 class SessionKind(StrEnum):
     """Kind of a teaching session."""
 
@@ -230,11 +240,15 @@ LESSON_AUDIENCE_ERROR = "lesson_audience"
 
 
 class Lesson(FrozenModel):
-    """Weekly teaching need: an audience studies a subject with a teacher.
+    """Teaching need: an audience studies a subject with a teacher.
 
     The audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.
     ``duration`` is the number of consecutive periods of each session. ``room_kind``,
     when set, overrides the subject's and the establishment's room kind.
+
+    ``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more
+    ("Q") are held once per two-week cycle, in week A or B. At least one session:
+    ``sessions_per_week`` may be 0 only with fortnightly sessions.
     """
 
     id: Id
@@ -245,8 +259,19 @@ class Lesson(FrozenModel):
     teacher_id: Id
     kind: SessionKind = SessionKind.TD
     room_kind: RoomKind | None = None
-    sessions_per_week: PositiveInt
+    fortnightly_sessions: NonNegativeInt = 0  # declared first: sessions_per_week reads it
+    sessions_per_week: NonNegativeInt
     duration: PositiveInt = 1
+
+    @field_validator("sessions_per_week")
+    @classmethod
+    def _some_session(cls, value: int, info: ValidationInfo) -> int:
+        if value == 0 and not info.data.get("fortnightly_sessions"):
+            # Same error as before fortnightly sessions existed (PositiveInt).
+            raise PydanticCustomError(
+                "greater_than", "Input should be greater than {gt}", {"gt": 0}
+            )
+        return value
 
     @model_validator(mode="after")
     def _one_audience(self) -> Self:
@@ -263,6 +288,11 @@ class Lesson(FrozenModel):
                 {"given": ", ".join(given) or "none"},
             )
         return self
+
+    @property
+    def session_count(self) -> int:
+        """Sessions of the two-week cycle's numbering: weekly ones, then fortnightly ones."""
+        return self.sessions_per_week + self.fortnightly_sessions
 
     @property
     def audience(self) -> AudienceRef:
@@ -317,6 +347,14 @@ class Instance(FrozenModel):
     lessons: tuple[Lesson, ...]
     weights: Weights = Weights()
     session_room_kinds: SessionRoomKinds = SessionRoomKinds()
+
+    @property
+    def cycle(self) -> tuple[Week, ...]:
+        """Weeks of the cycle: A and B once a lesson has fortnightly sessions, else only A
+        (every week is the same, nothing changes for data without them)."""
+        if any(lesson.fortnightly_sessions for lesson in self.lessons):
+            return (Week.A, Week.B)
+        return (Week.A,)
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:

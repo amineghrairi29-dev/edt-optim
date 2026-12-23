@@ -36,7 +36,8 @@ def _solved_run(client: TestClient, session: Session, eid: str, with_timetable: 
         run.score = {"total": 40, "criteria": [], "penalties": []}
         _, assignments = solved()
         session.add_all(
-            db.Assignment(solve_run_id=run.id, **a.model_dump(mode="json")) for a in assignments
+            db.Assignment(solve_run_id=run.id, **a.model_dump(mode="json", exclude={"week"}))
+            for a in assignments
         )
     session.commit()
     return str(run.id)

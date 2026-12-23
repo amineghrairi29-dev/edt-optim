@@ -40,11 +40,23 @@ def render_summary(result: SolveResult) -> str:
 
 
 def render_score(report: ScoreReport, max_penalties: int = 10) -> str:
+    """With a two-week cycle: counts of week A and B, and the total per week (average)."""
+    two = report.weeks == 2
+    header = ["criterion", "weight", *(["A", "B"] if two else []), "count", "penalty"]
     rows = [
-        [c.criterion.value, str(c.weight), str(c.count), str(c.penalty)] for c in report.criteria
+        [
+            c.criterion.value,
+            str(c.weight),
+            *([str(c.count_a), str(c.count_b)] if two else []),
+            str(c.count),
+            str(c.penalty),
+        ]
+        for c in report.criteria
     ]
-    rows.append(["TOTAL", "", "", str(report.total)])
-    lines = [_table(["criterion", "weight", "count", "penalty"], rows, separators={len(rows) - 2})]
+    rows.append(["TOTAL", *[""] * (len(header) - 2), str(report.total)])
+    if two:
+        rows.append(["PER WEEK", *[""] * (len(header) - 2), f"{report.per_week:g}"])
+    lines = [_table(header, rows, separators={len(report.criteria) - 1})]
     shown = report.penalties[:max_penalties]
     lines += [f"  - {p.message}" for p in shown]
     if len(report.penalties) > len(shown):
@@ -75,10 +87,11 @@ def render_timetable(instance: Instance, assignments: Sequence[Assignment], view
                 (r.id, f"{r.name}, {r.kind}, capacity {r.capacity}") for r in instance.rooms
             ]
 
-    cells: dict[str, dict[tuple[Day, int], str]] = {entity_id: {} for entity_id, _ in entities}
-    for a in assignments:
+    # A slot may hold a fortnightly session of week A and another of week B.
+    cells: dict[str, dict[tuple[Day, int], list[str]]] = {e: {} for e, _ in entities}
+    for a in sorted(assignments, key=lambda a: a.week or ""):
         lesson = lessons[a.lesson_id]
-        subject = f"{lesson.subject_id} {lesson.kind}"
+        subject = f"{lesson.subject_id} {lesson.kind}" + (f" Q-{a.week}" if a.week else "")
         audience = lesson.audience.id
         match view:
             case View.GROUP:
@@ -91,7 +104,9 @@ def render_timetable(instance: Instance, assignments: Sequence[Assignment], view
                 owners, text = [a.room_id], f"{subject} {audience} {lesson.teacher_id}"
         for owner in owners:
             for offset in range(lesson.duration):
-                cells[owner][(a.day, a.start_period + offset)] = text if offset == 0 else _DITTO
+                cells[owner].setdefault((a.day, a.start_period + offset), []).append(
+                    text if offset == 0 else _DITTO
+                )
 
     days = list(instance.grid.days)
     block_ends = {block[-1] for block in instance.grid.blocks[:-1]}
@@ -99,7 +114,7 @@ def render_timetable(instance: Instance, assignments: Sequence[Assignment], view
     for entity_id, label in entities:
         rows = [
             [f"{period.start:%H:%M}-{period.end:%H:%M}"]
-            + [cells[entity_id].get((day, p), "") for day in days]
+            + [" / ".join(cells[entity_id].get((day, p), [])) for day in days]
             for p, period in enumerate(instance.grid.periods)
         ]
         table = _table(["period", *[d.value for d in days]], rows, separators=block_ends)

@@ -4,6 +4,10 @@ Rechecks every hard rule from the raw instance data. It deliberately shares no c
 the solver side (no OR-Tools, no ``solver.domain``, not even the audience resolution of
 ``solver.models``): a bug in candidate filtering, in the audience expansion or in the
 CP-SAT model cannot hide itself here. ``score`` reuses the expansion written here.
+
+Weeks: once a lesson has fortnightly sessions, the cycle has two weeks, A and B. A weekly
+session (``week`` None) is held in both, a fortnightly one only in its week: conflicts and
+repeats on a day are checked in each week of the cycle.
 """
 
 from collections import defaultdict
@@ -11,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from solver.models import Day, FrozenModel, Instance, Lesson, SessionKind, TimeSlot
+from solver.models import Day, FrozenModel, Instance, Lesson, SessionKind, TimeSlot, Week
 from solver.result import Assignment
 
 
@@ -28,6 +32,7 @@ class ViolationKind(StrEnum):
     GROUP_CONFLICT = "GROUP_CONFLICT"
     ROOM_CONFLICT = "ROOM_CONFLICT"
     SAME_DAY_REPEAT = "SAME_DAY_REPEAT"
+    BAD_WEEK = "BAD_WEEK"
 
 
 class Violation(FrozenModel):
@@ -131,6 +136,18 @@ def room_kind(instance: Instance, lesson: Lesson) -> str:
     return default
 
 
+def cycle_of(instance: Instance) -> tuple[Week, ...]:
+    """Weeks of the cycle, recomputed from the raw data: A and B once a lesson has
+    fortnightly sessions, else only A."""
+    if any(lesson.fortnightly_sessions > 0 for lesson in instance.lessons):
+        return (Week.A, Week.B)
+    return (Week.A,)
+
+
+def label_of(a: Assignment) -> str:
+    return f"{a.lesson_id}#{a.session_index}" + (f" (week {a.week})" if a.week else "")
+
+
 def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violation]:
     """Return every hard-constraint violation; an empty list means a valid timetable."""
     lessons = {lesson.id: lesson for lesson in instance.lessons}
@@ -139,6 +156,7 @@ def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violat
     reaches = reach(instance)
     kinds = {lesson.id: room_kind(instance, lesson) for lesson in instance.lessons}
     n_periods = len(instance.grid.periods)
+    cycle = cycle_of(instance)
 
     violations: list[Violation] = []
 
@@ -146,11 +164,11 @@ def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violat
         violations.append(Violation(kind=kind, message=message))
 
     sessions: defaultdict[tuple[str, int], int] = defaultdict(int)
-    days_used: defaultdict[tuple[str, Day], list[str]] = defaultdict(list)
-    occupancy: defaultdict[tuple[str, str, Day, int], list[str]] = defaultdict(list)
+    days_used: defaultdict[tuple[str, Week, Day], list[str]] = defaultdict(list)
+    occupancy: defaultdict[tuple[str, str, Week, Day, int], list[str]] = defaultdict(list)
 
     for a in assignments:
-        label = f"{a.lesson_id}#{a.session_index}"
+        label = label_of(a)
         lesson = lessons.get(a.lesson_id)
         room = rooms.get(a.room_id)
         if lesson is None:
@@ -161,12 +179,22 @@ def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violat
             continue
 
         sessions[(a.lesson_id, a.session_index)] += 1
-        days_used[(a.lesson_id, a.day)].append(label)
-        if a.session_index >= lesson.sessions_per_week:
-            report(
-                ViolationKind.BAD_SESSION_INDEX,
-                f"{label}: lesson has only {lesson.sessions_per_week} sessions per week",
+        total = lesson.sessions_per_week + lesson.fortnightly_sessions
+        if a.session_index >= total:
+            detail = (
+                f"{total} sessions ({lesson.sessions_per_week} weekly, "
+                f"{lesson.fortnightly_sessions} fortnightly)"
+                if lesson.fortnightly_sessions
+                else f"{total} sessions per week"
             )
+            report(ViolationKind.BAD_SESSION_INDEX, f"{label}: lesson has only {detail}")
+        elif a.session_index < lesson.sessions_per_week and a.week is not None:
+            report(ViolationKind.BAD_WEEK, f"{label}: a weekly session is held in every week")
+        elif a.session_index >= lesson.sessions_per_week and a.week is None:
+            report(ViolationKind.BAD_WEEK, f"{label}: a fortnightly session needs its week")
+        weeks = cycle if a.week is None else (a.week,)
+        for week in weeks:
+            days_used[(a.lesson_id, week, a.day)].append(label)
 
         teacher = teachers[lesson.teacher_id]
         audience = reaches[lesson.id]
@@ -214,7 +242,8 @@ def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violat
                         f"{label}: {level} '{res_id}' is unavailable on {a.day} period {p}",
                     )
             for level, res_id in (("teacher", teacher.id), ("room", room.id), *audience.atoms):
-                occupancy[(level, res_id, a.day, p)].append(label)
+                for week in weeks:
+                    occupancy[(level, res_id, week, a.day, p)].append(label)
 
     for (lesson_id, index), count in sessions.items():
         if count > 1:
@@ -223,22 +252,26 @@ def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violat
                 f"{lesson_id}#{index}: placed {count} times",
             )
     for lesson in instance.lessons:
-        for index in range(lesson.sessions_per_week):
+        for index in range(lesson.sessions_per_week + lesson.fortnightly_sessions):
             if (lesson.id, index) not in sessions:
                 report(ViolationKind.MISSING_SESSION, f"{lesson.id}#{index}: not placed")
 
-    for (lesson_id, day), labels in days_used.items():
+    def in_week(week: Week) -> str:
+        return f" in week {week}" if len(cycle) > 1 else ""
+
+    for (lesson_id, week, day), labels in days_used.items():
         if len(labels) > 1:
             report(
                 ViolationKind.SAME_DAY_REPEAT,
-                f"lesson '{lesson_id}' has {len(labels)} sessions on {day}: {', '.join(labels)}",
+                f"lesson '{lesson_id}' has {len(labels)} sessions on {day}{in_week(week)}: "
+                f"{', '.join(labels)}",
             )
 
-    for (kind, res_id, day, p), labels in occupancy.items():
+    for (kind, res_id, week, day, p), labels in occupancy.items():
         if len(labels) > 1:
             report(
                 _CONFLICT_KIND[kind],
-                f"{kind} '{res_id}' has {', '.join(labels)} on {day} period {p}",
+                f"{kind} '{res_id}' has {', '.join(labels)} on {day} period {p}{in_week(week)}",
             )
 
     return violations

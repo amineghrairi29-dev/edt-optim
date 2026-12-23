@@ -5,24 +5,29 @@ minimises a positive combination of them, at an optimum each one takes its true 
 in any other solution the objective can only overestimate the real penalty. Hence
 ``objective == score().total`` at OPTIMAL and ``objective >= score().total`` otherwise.
 
-``o[r, d, p]`` (occupancy of resource r on day d, period p) is the sum of the placement
-variables covering that slot. Hard constraints keep it 0/1, so it needs no variable.
+``o[r, w, d, p]`` (occupancy of resource r in week w, on day d, period p) is the sum of the
+placement variables covering that slot. Hard constraints keep it 0/1, so it needs no
+variable.
+
+Weeks: every criterion is counted in each week of the cycle and summed (week A + week B
+once there are fortnightly sessions). Where both weeks are the same for a resource and a
+day (no fortnightly session can land there), the terms are built once and weighted twice.
 
 A criterion whose weight is 0 is not built at all: no variable, no constraint.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 
 from ortools.sat.python import cp_model
 
 from solver.domain import Candidate
-from solver.models import Audiences, Day, Instance, TimeSlot
+from solver.models import Audiences, Day, Instance, TimeSlot, Week
 
-# (kind, resource id, day, period); kind is "teacher", "room", or the level of an atom:
-# "group" (a group without subgroups) or "subgroup".
-type OccupancyKey = tuple[str, str, Day, int]
+# (kind, resource id, week, day, period); kind is "teacher", "room", or the level of an
+# atom: "group" (a group without subgroups) or "subgroup".
+type OccupancyKey = tuple[str, str, Week, Day, int]
 
 _WEEK = list(Day)
 
@@ -31,9 +36,27 @@ _WEEK = list(Day)
 class ModelIndex:
     """Placement variables built by the hard model, indexed for the soft criteria."""
 
+    cycle: tuple[Week, ...] = (Week.A,)
     choices: list[tuple[Candidate, cp_model.IntVar]] = field(default_factory=list)
     occupancy: dict[OccupancyKey, list[cp_model.IntVar]] = field(default_factory=dict)
-    lesson_day: dict[tuple[str, Day], list[cp_model.IntVar]] = field(default_factory=dict)
+    lesson_day: dict[tuple[str, Week, Day], list[cp_model.IntVar]] = field(default_factory=dict)
+
+
+def weekly_terms[K](
+    table: Mapping[K, list[cp_model.IntVar]], keys: Mapping[Week, Sequence[K]]
+) -> list[tuple[Week, int]]:
+    """Weeks to build a term for, each with the number of weeks it stands for.
+
+    ``keys[week]`` lists the ``table`` keys the term reads in that week of the cycle. When
+    every week reads the same variables, one term for the first week stands for all."""
+    cycle = list(keys)
+
+    def variables(week: Week) -> tuple[tuple[int, ...], ...]:
+        return tuple(tuple(v.index for v in table.get(k, [])) for k in keys[week])
+
+    if len(cycle) == 1 or len({variables(w) for w in cycle}) == 1:
+        return [(cycle[0], len(cycle))]
+    return [(w, 1) for w in cycle]
 
 
 @dataclass
@@ -78,39 +101,45 @@ def _add_gaps(
     res_id: str,
     weight: int,
 ) -> None:
-    """gap[p] >= before[p-1] + after[p+1] - 1 - o[p], over the whole day.
+    """gap[p] >= before[p-1] + after[p+1] - 1 - o[p], over the whole day, in each week.
 
     before[p]: occupied at p or earlier; after[p]: occupied at p or later.
     Only periods strictly between the first and last possibly occupied ones can be gaps.
     """
     n = len(instance.grid.periods)
     for day in instance.grid.days:
-        possible = [p for p in range(n) if index.occupancy.get((kind, res_id, day, p))]
-        if not possible or possible[-1] - possible[0] < 2:
-            continue
-        first, last = possible[0], possible[-1]
-        name = f"{kind}[{res_id},{day}]"
+        terms = weekly_terms(
+            index.occupancy,
+            {w: [(kind, res_id, w, day, p) for p in range(n)] for w in index.cycle},
+        )
+        for week, times in terms:
+            keys = [(kind, res_id, week, day, p) for p in range(n)]
+            possible = [p for p in range(n) if index.occupancy.get(keys[p])]
+            if not possible or possible[-1] - possible[0] < 2:
+                continue
+            first, last = possible[0], possible[-1]
+            name = f"{kind}[{res_id},{week if len(terms) > 1 else ''},{day}]"
 
-        before: dict[int, cp_model.IntVar] = {}
-        for p in range(first, last - 1):
-            b = model.new_bool_var(f"before_{name}_{p}")
-            model.add(b >= _occ(index, (kind, res_id, day, p)))
-            if p - 1 in before:
-                model.add(b >= before[p - 1])
-            before[p] = b
+            before: dict[int, cp_model.IntVar] = {}
+            for p in range(first, last - 1):
+                b = model.new_bool_var(f"before_{name}_{p}")
+                model.add(b >= _occ(index, keys[p]))
+                if p - 1 in before:
+                    model.add(b >= before[p - 1])
+                before[p] = b
 
-        after: dict[int, cp_model.IntVar] = {}
-        for p in range(last, first + 1, -1):
-            a = model.new_bool_var(f"after_{name}_{p}")
-            model.add(a >= _occ(index, (kind, res_id, day, p)))
-            if p + 1 in after:
-                model.add(a >= after[p + 1])
-            after[p] = a
+            after: dict[int, cp_model.IntVar] = {}
+            for p in range(last, first + 1, -1):
+                a = model.new_bool_var(f"after_{name}_{p}")
+                model.add(a >= _occ(index, keys[p]))
+                if p + 1 in after:
+                    model.add(a >= after[p + 1])
+                after[p] = a
 
-        for p in range(first + 1, last):
-            gap = model.new_bool_var(f"gap_{name}_{p}")
-            model.add(gap >= before[p - 1] + after[p + 1] - 1 - _occ(index, (kind, res_id, day, p)))
-            objective.add(gap, weight)
+            for p in range(first + 1, last):
+                gap = model.new_bool_var(f"gap_{name}_{p}")
+                model.add(gap >= before[p - 1] + after[p + 1] - 1 - _occ(index, keys[p]))
+                objective.add(gap, weight * times)
 
 
 def _add_teacher_days(
@@ -120,29 +149,36 @@ def _add_teacher_days(
     objective: Objective,
     weight: int,
 ) -> None:
-    """present[t, d] >= o[t, d, p] for every period p."""
+    """present[t, w, d] >= o[t, w, d, p] for every period p."""
     n = len(instance.grid.periods)
     for teacher in instance.teachers:
         for day in instance.grid.days:
-            keys = [("teacher", teacher.id, day, p) for p in range(n)]
-            keys = [k for k in keys if index.occupancy.get(k)]
-            if not keys:
-                continue
-            present = model.new_bool_var(f"present[{teacher.id},{day}]")
-            for key in keys:
-                model.add(present >= _occ(index, key))
-            objective.add(present, weight)
+            terms = weekly_terms(
+                index.occupancy,
+                {w: [("teacher", teacher.id, w, day, p) for p in range(n)] for w in index.cycle},
+            )
+            for week, times in terms:
+                keys = [("teacher", teacher.id, week, day, p) for p in range(n)]
+                keys = [k for k in keys if index.occupancy.get(k)]
+                if not keys:
+                    continue
+                suffix = f",{week}" if len(terms) > 1 else ""
+                present = model.new_bool_var(f"present[{teacher.id},{day}{suffix}]")
+                for key in keys:
+                    model.add(present >= _occ(index, key))
+                objective.add(present, weight * times)
 
 
 def _add_avoid(instance: Instance, index: ModelIndex, objective: Objective, weight: int) -> None:
-    """No new variable: each placement costs weight x (number of its periods avoided)."""
+    """No new variable: each placement costs weight x (number of its periods avoided) x
+    (number of weeks of the cycle it is held in)."""
     lessons = {lesson.id: lesson for lesson in instance.lessons}
     avoid = {t.id: t.avoid for t in instance.teachers}
     for candidate, var in index.choices:
         slots = avoid[lessons[candidate.lesson_id].teacher_id]
         hits = sum(TimeSlot(day=candidate.day, period=p) in slots for p in candidate.periods)
         if hits:
-            objective.add(var, weight * hits)
+            objective.add(var, weight * hits * len(candidate.weeks(index.cycle)))
 
 
 def _add_spread(
@@ -152,18 +188,30 @@ def _add_spread(
     objective: Objective,
     weight: int,
 ) -> None:
-    """spread[l, d] >= u[l, d] + u[l, d+1] - 1 for consecutive days of the week."""
+    """spread[l, w, d] >= u[l, w, d] + u[l, w, d+1] - 1 for consecutive days of the week."""
     for lesson in instance.lessons:
-        if lesson.sessions_per_week < 2:
+        if lesson.session_count < 2:
             continue
         for first, second in pairwise(_WEEK):
-            first_vars: Sequence[cp_model.IntVar] = index.lesson_day.get((lesson.id, first), [])
-            second_vars: Sequence[cp_model.IntVar] = index.lesson_day.get((lesson.id, second), [])
-            if not first_vars or not second_vars:
-                continue
-            spread = model.new_bool_var(f"spread[{lesson.id},{first}]")
-            model.add(
-                spread
-                >= cp_model.LinearExpr.sum(first_vars) + cp_model.LinearExpr.sum(second_vars) - 1
+            terms = weekly_terms(
+                index.lesson_day,
+                {w: [(lesson.id, w, first), (lesson.id, w, second)] for w in index.cycle},
             )
-            objective.add(spread, weight)
+            for week, times in terms:
+                first_vars: Sequence[cp_model.IntVar] = index.lesson_day.get(
+                    (lesson.id, week, first), []
+                )
+                second_vars: Sequence[cp_model.IntVar] = index.lesson_day.get(
+                    (lesson.id, week, second), []
+                )
+                if not first_vars or not second_vars:
+                    continue
+                suffix = f",{week}" if len(terms) > 1 else ""
+                spread = model.new_bool_var(f"spread[{lesson.id},{first}{suffix}]")
+                model.add(
+                    spread
+                    >= cp_model.LinearExpr.sum(first_vars)
+                    + cp_model.LinearExpr.sum(second_vars)
+                    - 1
+                )
+                objective.add(spread, weight * times)

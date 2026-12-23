@@ -53,7 +53,7 @@ describe("score report", () => {
 
   it("says when there is nothing to improve", async () => {
     const report = await showRun(
-      run({ score: { total: 0, criteria: [], penalties: [] }, objective_value: 0 }),
+      run({ score: { total: 0, weeks: 1, criteria: [], penalties: [] }, objective_value: 0 }),
     );
 
     expect(within(report).getByText("Aucune pénalité.")).toBeInTheDocument();

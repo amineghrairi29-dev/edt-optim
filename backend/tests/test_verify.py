@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from solver.models import Day, Instance
+from solver.models import Day, Instance, Week
 from solver.result import Assignment
 from solver.verify import ViolationKind, verify
 
@@ -148,6 +148,12 @@ BROKEN: list[tuple[str, Callable[[Solution], Solution], ViolationKind, str]] = [
         _move("L1", 1, day=Day.MON, start_period=3),
         ViolationKind.SAME_DAY_REPEAT,
         "lesson 'L1' has 2 sessions on MON: L1#0, L1#1",
+    ),
+    (
+        "weekly_session_with_a_week",
+        _move("L1", 0, week=Week.A),
+        ViolationKind.BAD_WEEK,
+        "L1#0 (week A): a weekly session is held in every week",
     ),
 ]
 

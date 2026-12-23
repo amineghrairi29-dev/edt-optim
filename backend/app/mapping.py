@@ -12,6 +12,7 @@ from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.db import models as db
+from app.errors import ErrorItem, unprocessable
 from solver import models as sm
 
 WEEK = list(sm.Day)
@@ -175,7 +176,18 @@ def write_subject(_: Session, row: db.Subject, subject: sm.Subject) -> None:
         setattr(row, column, getattr(subject.room_kinds, kind.value))
 
 
+NOT_SUPPORTED_YET = "not_supported_yet"
+
+
 def write_lesson(_: Session, row: db.Lesson, lesson: sm.Lesson) -> None:
+    if lesson.fortnightly_sessions:
+        # The solver handles them (step A2); the database stores them in a later commit.
+        # Refuse clearly rather than drop them.
+        message = f"lesson '{lesson.id}': fortnightly sessions cannot be saved yet"
+        raise unprocessable(
+            message,
+            [ErrorItem(code=NOT_SUPPORTED_YET, message=message, entity="lesson", id=lesson.id)],
+        )
     row.section_id, row.group_id, row.subgroup_id = (
         lesson.section_id,
         lesson.group_id,

@@ -135,7 +135,14 @@ def test_list_get_and_assignments(client: TestClient, session: Session) -> None:
     assert [r["id"] for r in listed] == [second["id"], first["id"]]
     assert (detail["status"], detail["objective_value"], detail["gap_pct"]) == ("OPTIMAL", 40, 0.0)
     assert assignments == [
-        {"lesson_id": "L1", "session_index": 0, "day": "MON", "start_period": 0, "room_id": "R1"}
+        {
+            "lesson_id": "L1",
+            "session_index": 0,
+            "day": "MON",
+            "start_period": 0,
+            "room_id": "R1",
+            "week": None,
+        }
     ]
 
 

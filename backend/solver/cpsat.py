@@ -19,17 +19,28 @@ Two ways to use it (``SolveMode``):
 - AUTO (default): TWO_PHASE; if no room assignment exists (only possible with
   multi-period sessions), DIRECT with the phase 1 slots as hints, in the time left.
 
+Weeks
+-----
+Fortnightly sessions ("Q") are held once per two-week cycle: their candidates carry a week,
+A or B, chosen by the solver. A weekly candidate is held in every week of the cycle, so it
+enters the constraints of both weeks; every key below has a week. Without fortnightly
+sessions the cycle has one week and the model is exactly the one-week model.
+
 Hard constraints
 ----------------
-- each lesson:            sum of its y == sessions_per_week
-- each lesson and day:    at most one y
-- each teacher and each (day, period): at most one y covering it
-- each atom (subgroup, or group without subgroups) and each (day, period): at most one
-  y covering it. A session covers every atom of its audience (a section's lecture covers
-  all its subgroups), so two sessions whose audiences share an atom never overlap.
-- rooms, DIRECT:          each room and each (day, period): at most one y covering it
-- rooms, TWO_PHASE:       room capacity per (room kind, day, period, audience size
+- each lesson:            sum of its weekly y == sessions_per_week, and sum of its
+  fortnightly y == fortnightly_sessions
+- each lesson, week and day: at most one y
+- each teacher and each (week, day, period): at most one y covering it
+- each atom (subgroup, or group without subgroups) and each (week, day, period): at most
+  one y covering it. A session covers every atom of its audience (a section's lecture
+  covers all its subgroups), so two sessions whose audiences share an atom never overlap;
+  two fortnightly sessions may share a slot when one is in week A and the other in B.
+- rooms, DIRECT:          each room and each (week, day, period): at most one y covering it
+- rooms, TWO_PHASE:       room capacity per (room kind, week, day, period, audience size
   threshold)
+- symmetry: swapping A and B everywhere keeps a solution valid and its score, so the first
+  lesson with fortnightly sessions has at least one of them in week A.
 
 Objective
 ---------
@@ -45,7 +56,7 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 
 from solver.domain import Candidate, Need, build_domains, resolve_needs
-from solver.models import Day, Instance
+from solver.models import Day, Instance, Week
 from solver.result import (
     ModelStats,
     Progress,
@@ -56,8 +67,14 @@ from solver.result import (
 )
 from solver.rooms import add_room_capacity, assign_rooms
 from solver.score import score
-from solver.search import ProgressCallback, ProgressReporter, run_search, to_assignments
-from solver.soft import ModelIndex, build_objective
+from solver.search import (
+    ProgressCallback,
+    ProgressReporter,
+    add_at_most_one_each,
+    run_search,
+    to_assignments,
+)
+from solver.soft import ModelIndex, OccupancyKey, build_objective
 
 MAX_RESERVE_S = 10.0  # time kept after phase 1 for the rooms and a possible fallback
 RESERVE_FRACTION = 0.1
@@ -243,9 +260,9 @@ def _solve_two_phase(run: _Run, time_limit_s: float, *, fallback: bool) -> Solve
         )
 
     direct_model = _build(instance, run.needs, with_rooms=True)
-    chosen_slots = {(c.lesson_id, c.day, c.start) for c in slots.chosen}
+    chosen_slots = {(c.lesson_id, c.week, c.day, c.start) for c in slots.chosen}
     for c, var in direct_model.index.choices:
-        if (c.lesson_id, c.day, c.start) not in chosen_slots:
+        if (c.lesson_id, c.week, c.day, c.start) not in chosen_slots:
             direct_model.model.add_hint(var, False)
     direct = _search(
         direct_model,
@@ -319,35 +336,46 @@ def _room(candidate: Candidate) -> str:
 def _add_hard_constraints(
     model: cp_model.CpModel, instance: Instance, needs: dict[str, Need], *, with_rooms: bool
 ) -> ModelIndex:
-    index = ModelIndex()
-    occupancy = defaultdict[tuple[str, str, Day, int], list[cp_model.IntVar]](list)
-    lesson_day = defaultdict[tuple[str, Day], list[cp_model.IntVar]](list)
+    cycle = instance.cycle
+    index = ModelIndex(cycle=cycle)
+    occupancy = defaultdict[OccupancyKey, list[cp_model.IntVar]](list)
+    lesson_day = defaultdict[tuple[str, Week, Day], list[cp_model.IntVar]](list)
+    first_fortnightly = True
 
     for lesson_id, candidates in build_domains(instance, needs, with_rooms=with_rooms).items():
         need = needs[lesson_id]
         lesson = need.lesson
-        lesson_vars: list[cp_model.IntVar] = []
+        weekly: list[cp_model.IntVar] = []
+        fortnightly: list[cp_model.IntVar] = []
+        week_a: list[cp_model.IntVar] = []
         for c in candidates:
-            name = f"{lesson_id},{c.day},{c.start}" + (f",{c.room_id}" if c.room_id else "")
+            name = f"{lesson_id},{c.week or ''},{c.day},{c.start}" + (
+                f",{c.room_id}" if c.room_id else ""
+            )
             var = model.new_bool_var(f"y[{name}]")
             index.choices.append((c, var))
-            lesson_vars.append(var)
-            lesson_day[(lesson_id, c.day)].append(var)
-            for p in c.periods:
-                occupancy[("teacher", lesson.teacher_id, c.day, p)].append(var)
-                for atom in need.atoms:  # ("group" | "subgroup", id)
-                    occupancy[(atom.level, atom.id, c.day, p)].append(var)
-                if c.room_id is not None:
-                    occupancy[("room", c.room_id, c.day, p)].append(var)
+            (weekly if c.week is None else fortnightly).append(var)
+            if c.week is Week.A:
+                week_a.append(var)
+            for week in c.weeks(cycle):
+                lesson_day[(lesson_id, week, c.day)].append(var)
+                for p in c.periods:
+                    occupancy[("teacher", lesson.teacher_id, week, c.day, p)].append(var)
+                    for atom in need.atoms:  # ("group" | "subgroup", id)
+                        occupancy[(atom.level, atom.id, week, c.day, p)].append(var)
+                    if c.room_id is not None:
+                        occupancy[("room", c.room_id, week, c.day, p)].append(var)
 
-        model.add(cp_model.LinearExpr.sum(lesson_vars) == lesson.sessions_per_week)
+        if lesson.sessions_per_week:
+            model.add(cp_model.LinearExpr.sum(weekly) == lesson.sessions_per_week)
+        if lesson.fortnightly_sessions:
+            model.add(cp_model.LinearExpr.sum(fortnightly) == lesson.fortnightly_sessions)
+        if lesson.fortnightly_sessions and first_fortnightly:
+            model.add(cp_model.LinearExpr.sum(week_a) >= 1)
+            first_fortnightly = False
 
-    for day_vars in lesson_day.values():
-        if len(day_vars) > 1:
-            model.add_at_most_one(day_vars)
-    for slot_vars in occupancy.values():
-        if len(slot_vars) > 1:
-            model.add_at_most_one(slot_vars)
+    add_at_most_one_each(model, lesson_day.values())
+    add_at_most_one_each(model, occupancy.values())
 
     index.occupancy = dict(occupancy)
     index.lesson_day = dict(lesson_day)

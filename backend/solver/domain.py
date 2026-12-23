@@ -3,7 +3,8 @@
 Each lesson is first resolved (``Need``): the atoms its audience covers, their total
 size, its one room kind, and the slots where its teacher or one of its atoms is off.
 
-A candidate is a (day, start period, room) where one session of the lesson can go:
+A candidate is a (day, start period, room) where one session of the lesson can go
+(and, for a fortnightly session, a week of the cycle):
 the session fits inside one block, the room has the lesson's room kind and holds its
 whole audience, and no covered slot is off for the teacher, an atom or the room.
 
@@ -23,6 +24,7 @@ from solver.models import (
     Room,
     RoomKind,
     TimeSlot,
+    Week,
     lesson_room_kind,
 )
 
@@ -34,10 +36,15 @@ class Candidate:
     start: int
     room_id: str | None  # None in the slot phase
     periods: tuple[int, ...]  # periods covered, start .. start + duration - 1
+    week: Week | None = None  # None: a weekly session; A or B: a fortnightly one
 
     @property
     def slots(self) -> tuple[TimeSlot, ...]:
         return tuple(TimeSlot(day=self.day, period=p) for p in self.periods)
+
+    def weeks(self, cycle: tuple[Week, ...]) -> tuple[Week, ...]:
+        """Weeks of the cycle this session is held in."""
+        return cycle if self.week is None else (self.week,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,20 +90,30 @@ def compatible_rooms(instance: Instance, need: Need) -> list[Room]:
 def lesson_candidates(
     instance: Instance, need: Need, *, with_rooms: bool = True
 ) -> list[Candidate]:
+    """Weekly candidates if the lesson has weekly sessions, then candidates in each week
+    of the cycle if it has fortnightly ones."""
     lesson = need.lesson
+    weeks: list[Week | None] = []
+    if lesson.sessions_per_week:
+        weeks.append(None)
+    if lesson.fortnightly_sessions:
+        weeks.extend((Week.A, Week.B))
     rooms = compatible_rooms(instance, need)
     result: list[Candidate] = []
-    for day in instance.grid.days:
-        for start in start_periods(instance, lesson.duration):
-            periods = tuple(range(start, start + lesson.duration))
-            slots = [TimeSlot(day=day, period=p) for p in periods]
-            if any(s in need.blocked for s in slots):
-                continue
-            free = [r for r in rooms if not any(s in r.unavailable for s in slots)]
-            if with_rooms:
-                result.extend(Candidate(lesson.id, day, start, r.id, periods) for r in free)
-            elif free:
-                result.append(Candidate(lesson.id, day, start, None, periods))
+    for week in weeks:
+        for day in instance.grid.days:
+            for start in start_periods(instance, lesson.duration):
+                periods = tuple(range(start, start + lesson.duration))
+                slots = [TimeSlot(day=day, period=p) for p in periods]
+                if any(s in need.blocked for s in slots):
+                    continue
+                free = [r for r in rooms if not any(s in r.unavailable for s in slots)]
+                if with_rooms:
+                    result.extend(
+                        Candidate(lesson.id, day, start, r.id, periods, week) for r in free
+                    )
+                elif free:
+                    result.append(Candidate(lesson.id, day, start, None, periods, week))
     return result
 
 

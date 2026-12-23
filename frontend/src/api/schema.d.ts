@@ -1012,7 +1012,10 @@ export interface components {
     schemas: {
         /**
          * Assignment
-         * @description One placed session: lesson ``lesson_id``, its ``session_index``-th session of the week.
+         * @description One placed session: lesson ``lesson_id``, its ``session_index``-th session.
+         *
+         *     Weekly sessions come first (``week`` None: held in every week), then the fortnightly
+         *     ones (``week`` A or B: held in that week of the two-week cycle only).
          */
         Assignment: {
             day: components["schemas"]["Day"];
@@ -1024,16 +1027,25 @@ export interface components {
             session_index: number;
             /** Start Period */
             start_period: number;
+            week?: components["schemas"]["Week"] | null;
         };
         /**
          * Criterion
          * @enum {string}
          */
         Criterion: "GROUP_GAP" | "TEACHER_GAP" | "TEACHER_DAY" | "TEACHER_AVOID" | "LESSON_SPREAD";
-        /** CriterionScore */
+        /**
+         * CriterionScore
+         * @description ``count`` and ``penalty`` cover the whole cycle; ``count_a`` / ``count_b`` split
+         *     them by week when the cycle has two weeks (else None).
+         */
         CriterionScore: {
             /** Count */
             count: number;
+            /** Count A */
+            count_a?: number | null;
+            /** Count B */
+            count_b?: number | null;
             criterion: components["schemas"]["Criterion"];
             /** Penalty */
             penalty: number;
@@ -1458,11 +1470,15 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         /**
          * Lesson
-         * @description Weekly teaching need: an audience studies a subject with a teacher.
+         * @description Teaching need: an audience studies a subject with a teacher.
          *
          *     The audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.
          *     ``duration`` is the number of consecutive periods of each session. ``room_kind``,
          *     when set, overrides the subject's and the establishment's room kind.
+         *
+         *     ``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more
+         *     ("Q") are held once per two-week cycle, in week A or B. At least one session:
+         *     ``sessions_per_week`` may be 0 only with fortnightly sessions.
          */
         Lesson: {
             /**
@@ -1470,6 +1486,11 @@ export interface components {
              * @default 1
              */
             duration: number;
+            /**
+             * Fortnightly Sessions
+             * @default 0
+             */
+            fortnightly_sessions: number;
             /** Group Id */
             group_id?: string | null;
             /** Id */
@@ -1687,6 +1708,7 @@ export interface components {
             subgroup_id?: string | null;
             /** Teacher Id */
             teacher_id?: string | null;
+            week?: components["schemas"]["Week"] | null;
         };
         /**
          * Period
@@ -1775,7 +1797,12 @@ export interface components {
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
         };
-        /** ScoreReport */
+        /**
+         * ScoreReport
+         * @description ``total`` covers the whole cycle (week A + week B once there are fortnightly
+         *     sessions) and equals the solver's objective at an optimum. Show ``per_week``: the
+         *     average over the ``weeks`` of the cycle, comparable with one-week timetables.
+         */
         ScoreReport: {
             /** Criteria */
             criteria: components["schemas"]["CriterionScore"][];
@@ -1783,6 +1810,11 @@ export interface components {
             penalties: components["schemas"]["Penalty"][];
             /** Total */
             total: number;
+            /**
+             * Weeks
+             * @default 1
+             */
+            weeks: number;
         };
         /**
          * Section
@@ -2252,6 +2284,13 @@ export interface components {
             /** Valid */
             valid: boolean;
         };
+        /**
+         * Week
+         * @description Week of the two-week cycle. A weekly session is held in both; a fortnightly one
+         *     ("Q", "par quinzaine") in only one of them, chosen by the solver.
+         * @enum {string}
+         */
+        Week: "A" | "B";
         /**
          * Weights
          * @description Weight of each soft criterion in the objective. 0 disables the criterion.

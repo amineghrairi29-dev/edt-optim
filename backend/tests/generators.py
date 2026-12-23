@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import time
 from typing import Any
 
-from solver.models import Day, Instance
+from solver.models import Day, Instance, Week
 from solver.result import Assignment
 
 _WEEK = list(Day)
@@ -27,6 +27,7 @@ class _Session:
     day: Day
     start: int
     room_id: str
+    week: Week | None = None  # None: weekly (held in both weeks); A or B: fortnightly
 
 
 def _minutes_to_time(minutes: int) -> str:
@@ -167,15 +168,40 @@ def planted_case(seed: int) -> PlantedCase:
     return PlantedCase(instance=instance, solution=solution)
 
 
+def _place(
+    busy: set[tuple[str, Week, Day, int]],
+    used: set[tuple[Week, Day]],
+    sessions: list[_Session],
+    owners: tuple[str, ...],
+    duration: int,
+    week: Week | None,
+    day: Day,
+    start: int,
+    room_id: str,
+) -> None:
+    """Add the session if its owners are free in its weeks and the lesson has none that
+    day in those weeks."""
+    weeks = tuple(Week) if week is None else (week,)
+    keys = [(o, w, day, p) for o in owners for w in weeks for p in range(start, start + duration)]
+    if any((w, day) in used for w in weeks) or any(k in busy for k in keys):
+        return
+    busy.update(keys)
+    used.update((w, day) for w in weeks)
+    sessions.append(_Session(day, start, room_id, week))
+
+
 # --- nested audiences ---------------------------------------------------------------------
 
 _LEVEL_OF_KIND = {"C": "section", "TD": "group", "CI": "group", "TP": "subgroup"}
 _ROOM_OF_KIND = {"C": "amphi", "TD": "standard", "CI": "standard", "TP": "lab_info"}
 
 
-def nested_case(seed: int, *, max_duration: int = 2) -> PlantedCase:
+def nested_case(seed: int, *, max_duration: int = 2, fortnightly: bool = False) -> PlantedCase:
     """Planted instance with sections, groups split or not into subgroups, and lessons of
-    every session kind at every level (some with their own room kind)."""
+    every session kind at every level (some with their own room kind).
+
+    With ``fortnightly``, lessons also get fortnightly sessions (some only those), placed
+    in week A or B. Without it, the random draws, hence the instances, are unchanged."""
     rng = random.Random(seed)
     grid, blocks = _make_grid(rng)
     days = [Day(d) for d in grid["days"]]
@@ -239,7 +265,8 @@ def nested_case(seed: int, *, max_duration: int = 2) -> PlantedCase:
         "subgroup": [s["id"] for s in subgroups] + [g["id"] for g in groups if "size" in g],
     }
 
-    busy: set[tuple[str, Day, int]] = set()  # (teacher, room or atom id, day, period)
+    # (teacher, room or atom id, week, day, period); a weekly session fills both weeks
+    busy: set[tuple[str, Week, Day, int]] = set()
     lessons: list[dict[str, Any]] = []
     placed: dict[str, list[_Session]] = {}
     for _ in range(rng.randint(6, 12)):
@@ -261,19 +288,34 @@ def nested_case(seed: int, *, max_duration: int = 2) -> PlantedCase:
         starts = [b[i] for b in blocks for i in range(len(b) - duration + 1)]
         options = [(d, s, r) for d in days for s in starts for r in compatible]
         rng.shuffle(options)
+        wanted_q = 0
+        if fortnightly:
+            wanted_q = rng.choice([0, 0, 1])
+            if not any(ls.get("fortnightly_sessions") for ls in lessons):
+                wanted_q = 1  # at least one fortnightly lesson
+            if wanted_q and rng.random() < 0.4:
+                wanted = 0  # fortnightly sessions only
 
+        owners = (teacher["id"], *atoms_of[target])
         sessions: list[_Session] = []
-        used_days: set[Day] = set()
+        used: set[tuple[Week, Day]] = set()
+
         for day, start, room_id in options:
             if len(sessions) == wanted:
                 break
-            covered = range(start, start + duration)
-            owners = (teacher["id"], room_id, *atoms_of[target])
-            if day in used_days or any((o, day, p) in busy for o in owners for p in covered):
-                continue
-            busy.update((o, day, p) for o in owners for p in covered)
-            used_days.add(day)
-            sessions.append(_Session(day, start, room_id))
+            _place(busy, used, sessions, (*owners, room_id), duration, None, day, start, room_id)
+        weekly = len(sessions)
+        if wanted_q:
+            options_q = [
+                (w, d, s, r) for w in Week for d in days for s in starts for r in compatible
+            ]
+            rng.shuffle(options_q)
+            for week, day, start, room_id in options_q:
+                if len(sessions) - weekly == wanted_q:
+                    break
+                _place(
+                    busy, used, sessions, (*owners, room_id), duration, week, day, start, room_id
+                )
         if not sessions:
             continue
         lesson_id = f"L{len(lessons)}"
@@ -290,25 +332,29 @@ def nested_case(seed: int, *, max_duration: int = 2) -> PlantedCase:
                 "subject_id": rng.choice(subjects)["id"],
                 "teacher_id": teacher["id"],
                 "kind": kind,
-                "sessions_per_week": len(sessions),
+                "sessions_per_week": weekly,
+                **({"fortnightly_sessions": len(sessions) - weekly} if fortnightly else {}),
                 "duration": duration,
                 **({"room_kind": own_kind} if own_kind else {}),
             }
         )
         placed[lesson_id] = sessions
 
+    def free(owner: str, d: Day, p: int) -> bool:
+        return all((owner, w, d, p) not in busy for w in Week)
+
     # Unavailabilities only where every atom below the node is free.
     for node in (*sections, *groups, *subgroups):
         node["unavailable"] = [
             {"day": d.value, "period": p}
             for d, p in all_slots
-            if not any((a, d, p) in busy for a in atoms_of[node["id"]]) and rng.random() < 0.15
+            if all(free(a, d, p) for a in atoms_of[node["id"]]) and rng.random() < 0.15
         ]
     for resource in (*teachers, *rooms):
         resource["unavailable"] = [
             {"day": d.value, "period": p}
             for d, p in all_slots
-            if (resource["id"], d, p) not in busy and rng.random() < 0.2
+            if free(resource["id"], d, p) and rng.random() < 0.2
         ]
     for teacher in teachers:
         off = {(s["day"], s["period"]) for s in teacher["unavailable"]}
@@ -337,8 +383,14 @@ def nested_case(seed: int, *, max_duration: int = 2) -> PlantedCase:
             day=s.day,
             start_period=s.start,
             room_id=s.room_id,
+            week=s.week,
         )
         for lesson_id, sessions in placed.items()
-        for i, s in enumerate(sorted(sessions, key=lambda s: (_WEEK.index(s.day), s.start)))
+        for i, s in enumerate(
+            sorted(
+                sessions,
+                key=lambda s: (s.week is not None, s.week or "", _WEEK.index(s.day), s.start),
+            )
+        )
     )
     return PlantedCase(instance=instance, solution=solution)

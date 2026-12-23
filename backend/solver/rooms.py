@@ -19,6 +19,15 @@ When these hold, every slot on its own has a room assignment. Slots are only lin
 multi-period sessions that must keep the same room, so phase 1 is an exact relaxation
 when every session lasts one period, and a relaxation otherwise.
 
+Weeks: the inequality is written for each week of the cycle, a weekly session counting in
+both weeks and a fortnightly one in its own. A weekly session keeps one room in both weeks
+(it is one entry of the timetable); a fortnightly session of week A and one of week B may
+share a room. Per-week Hall stays exact: give each weekly session the smallest free room
+that holds it, largest sessions first. With nested room sets this uses, for every
+threshold at once, as few rooms of at least that capacity as possible, so what is left
+satisfies Hall's condition in each week for the fortnightly sessions (checked by a
+brute-force test and by random instances, see the tests).
+
 Phase 2 (``assign_rooms``) fixes the slots and chooses the rooms with a small CP-SAT
 model. It can fail only because of multi-period sessions; the caller then falls back.
 """
@@ -29,8 +38,8 @@ from dataclasses import dataclass
 from ortools.sat.python import cp_model
 
 from solver.domain import Candidate, Need, compatible_rooms
-from solver.models import Day, Instance, RoomKind, TimeSlot
-from solver.search import run_search
+from solver.models import Day, Instance, RoomKind, TimeSlot, Week
+from solver.search import add_at_most_one_each, run_search
 
 
 def add_room_capacity(
@@ -39,15 +48,19 @@ def add_room_capacity(
     needs: dict[str, Need],
     choices: list[tuple[Candidate, cp_model.IntVar]],
 ) -> None:
-    covering: defaultdict[tuple[RoomKind, Day, int], list[tuple[int, cp_model.IntVar]]] = (
+    cycle = instance.cycle
+    covering: defaultdict[tuple[RoomKind, Week, Day, int], list[tuple[int, cp_model.IntVar]]] = (
         defaultdict(list)
     )
     for candidate, var in choices:
         need = needs[candidate.lesson_id]
-        for p in candidate.periods:
-            covering[(need.room_kind, candidate.day, p)].append((need.size, var))
+        for week in candidate.weeks(cycle):
+            for p in candidate.periods:
+                covering[(need.room_kind, week, candidate.day, p)].append((need.size, var))
 
-    for (kind, day, period), items in covering.items():
+    for (kind, week, day, period), items in covering.items():
+        if week is not cycle[0] and _same(items, covering.get((kind, cycle[0], day, period), [])):
+            continue  # same sessions as in the first week: same inequalities
         capacities = [
             room.capacity
             for room in instance.rooms
@@ -62,6 +75,12 @@ def add_room_capacity(
             sessions = [var for size, var in items if size >= threshold]
             if len(sessions) > available:
                 model.add(cp_model.LinearExpr.sum(sessions) <= available)
+
+
+def _same(
+    items: list[tuple[int, cp_model.IntVar]], others: list[tuple[int, cp_model.IntVar]]
+) -> bool:
+    return [(size, var.index) for size, var in items] == [(size, var.index) for size, var in others]
 
 
 @dataclass(frozen=True)
@@ -81,11 +100,13 @@ def assign_rooms(
 ) -> RoomAssignment:
     """Give each placed session a compatible room free on all its slots, without overlap.
 
-    One variable per (session, room): a multi-period session keeps one room throughout.
+    One variable per (session, room): a multi-period session keeps one room throughout,
+    and a weekly session the same room in both weeks of the cycle.
     """
+    cycle = instance.cycle
     model = cp_model.CpModel()
     options: list[list[tuple[str, cp_model.IntVar]]] = []
-    occupancy: defaultdict[tuple[str, Day, int], list[cp_model.IntVar]] = defaultdict(list)
+    occupancy: defaultdict[tuple[str, Week, Day, int], list[cp_model.IntVar]] = defaultdict(list)
 
     for i, placement in enumerate(placements):
         slots = placement.slots
@@ -95,14 +116,13 @@ def assign_rooms(
                 continue
             var = model.new_bool_var(f"x[{i},{room.id}]")
             session_options.append((room.id, var))
-            for p in placement.periods:
-                occupancy[(room.id, placement.day, p)].append(var)
+            for week in placement.weeks(cycle):
+                for p in placement.periods:
+                    occupancy[(room.id, week, placement.day, p)].append(var)
         model.add_exactly_one(var for _, var in session_options)
         options.append(session_options)
 
-    for slot_vars in occupancy.values():
-        if len(slot_vars) > 1:
-            model.add_at_most_one(slot_vars)
+    add_at_most_one_each(model, occupancy.values())
 
     status, solver = run_search(
         model, time_limit_s=time_limit_s, seed=seed, num_workers=num_workers

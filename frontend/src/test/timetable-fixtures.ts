@@ -52,6 +52,7 @@ export function run(overrides: Partial<SolveRunDetail> = {}): SolveRunDetail {
     stats: null,
     score: {
       total: 76,
+      weeks: 1,
       criteria: [
         { criterion: "TEACHER_GAP", weight: 6, count: 4, penalty: 24 },
         { criterion: "TEACHER_DAY", weight: 8, count: 5, penalty: 40 },

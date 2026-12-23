@@ -3,7 +3,7 @@
     "schemas": {
       "Assignment": {
         "additionalProperties": false,
-        "description": "One placed session: lesson ``lesson_id``, its ``session_index``-th session of the week.",
+        "description": "One placed session: lesson ``lesson_id``, its ``session_index``-th session.\n\nWeekly sessions come first (``week`` None: held in every week), then the fortnightly\nones (``week`` A or B: held in that week of the two-week cycle only).",
         "properties": {
           "day": {
             "$ref": "#/components/schemas/Day"
@@ -31,6 +31,16 @@
             "minimum": 0.0,
             "title": "Start Period",
             "type": "integer"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Week"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -56,11 +66,36 @@
       },
       "CriterionScore": {
         "additionalProperties": false,
+        "description": "``count`` and ``penalty`` cover the whole cycle; ``count_a`` / ``count_b`` split\nthem by week when the cycle has two weeks (else None).",
         "properties": {
           "count": {
             "minimum": 0.0,
             "title": "Count",
             "type": "integer"
+          },
+          "count_a": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count A"
+          },
+          "count_b": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count B"
           },
           "criterion": {
             "$ref": "#/components/schemas/Criterion"
@@ -936,12 +971,18 @@
       },
       "Lesson": {
         "additionalProperties": false,
-        "description": "Weekly teaching need: an audience studies a subject with a teacher.\n\nThe audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.\n``duration`` is the number of consecutive periods of each session. ``room_kind``,\nwhen set, overrides the subject's and the establishment's room kind.",
+        "description": "Teaching need: an audience studies a subject with a teacher.\n\nThe audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.\n``duration`` is the number of consecutive periods of each session. ``room_kind``,\nwhen set, overrides the subject's and the establishment's room kind.\n\n``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more\n(\"Q\") are held once per two-week cycle, in week A or B. At least one session:\n``sessions_per_week`` may be 0 only with fortnightly sessions.",
         "properties": {
           "duration": {
             "default": 1,
             "exclusiveMinimum": 0.0,
             "title": "Duration",
+            "type": "integer"
+          },
+          "fortnightly_sessions": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Fortnightly Sessions",
             "type": "integer"
           },
           "group_id": {
@@ -998,7 +1039,7 @@
             "title": "Section Id"
           },
           "sessions_per_week": {
-            "exclusiveMinimum": 0.0,
+            "minimum": 0.0,
             "title": "Sessions Per Week",
             "type": "integer"
           },
@@ -1593,6 +1634,16 @@
               }
             ],
             "title": "Teacher Id"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Week"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1800,6 +1851,7 @@
       },
       "ScoreReport": {
         "additionalProperties": false,
+        "description": "``total`` covers the whole cycle (week A + week B once there are fortnightly\nsessions) and equals the solver's objective at an optimum. Show ``per_week``: the\naverage over the ``weeks`` of the cycle, comparable with one-week timetables.",
         "properties": {
           "criteria": {
             "items": {
@@ -1818,6 +1870,13 @@
           "total": {
             "minimum": 0.0,
             "title": "Total",
+            "type": "integer"
+          },
+          "weeks": {
+            "default": 1,
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Weeks",
             "type": "integer"
           }
         },
@@ -3094,6 +3153,15 @@
         ],
         "title": "ValidationReport",
         "type": "object"
+      },
+      "Week": {
+        "description": "Week of the two-week cycle. A weekly session is held in both; a fortnightly one\n(\"Q\", \"par quinzaine\") in only one of them, chosen by the solver.",
+        "enum": [
+          "A",
+          "B"
+        ],
+        "title": "Week",
+        "type": "string"
       },
       "Weights": {
         "additionalProperties": false,

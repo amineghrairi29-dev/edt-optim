@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from pydantic import Field, NonNegativeFloat, NonNegativeInt
 
-from solver.models import Day, FrozenModel, Id
+from solver.models import Day, FrozenModel, Id, Week
 
 
 class SolveStatus(StrEnum):
@@ -35,13 +35,18 @@ class SolveReason(StrEnum):
 
 
 class Assignment(FrozenModel):
-    """One placed session: lesson ``lesson_id``, its ``session_index``-th session of the week."""
+    """One placed session: lesson ``lesson_id``, its ``session_index``-th session.
+
+    Weekly sessions come first (``week`` None: held in every week), then the fortnightly
+    ones (``week`` A or B: held in that week of the two-week cycle only).
+    """
 
     lesson_id: Id
     session_index: NonNegativeInt
     day: Day
     start_period: NonNegativeInt
     room_id: Id
+    week: Week | None = None
 
 
 class Criterion(StrEnum):
@@ -80,19 +85,36 @@ class Penalty(FrozenModel):
     day: Day | None = None
     period: NonNegativeInt | None = None
     sessions: tuple[SessionRef, ...] = ()
+    # Two-week cycle only: the week it happens in, or None when it happens in both (it
+    # then counts twice).
+    week: Week | None = None
 
 
 class CriterionScore(FrozenModel):
+    """``count`` and ``penalty`` cover the whole cycle; ``count_a`` / ``count_b`` split
+    them by week when the cycle has two weeks (else None)."""
+
     criterion: Criterion
     weight: NonNegativeInt
     count: NonNegativeInt
     penalty: NonNegativeInt  # weight * count
+    count_a: NonNegativeInt | None = None
+    count_b: NonNegativeInt | None = None
 
 
 class ScoreReport(FrozenModel):
+    """``total`` covers the whole cycle (week A + week B once there are fortnightly
+    sessions) and equals the solver's objective at an optimum. Show ``per_week``: the
+    average over the ``weeks`` of the cycle, comparable with one-week timetables."""
+
     total: NonNegativeInt
     criteria: tuple[CriterionScore, ...]  # only criteria with a weight > 0
     penalties: tuple[Penalty, ...]
+    weeks: int = Field(default=1, ge=1, le=2)
+
+    @property
+    def per_week(self) -> float:
+        return self.total / self.weeks
 
 
 class DraftAssignment(FrozenModel):
@@ -103,6 +125,7 @@ class DraftAssignment(FrozenModel):
     day: Day
     start_period: NonNegativeInt
     room_id: Id | None
+    week: Week | None = None
 
 
 class Progress(FrozenModel):
