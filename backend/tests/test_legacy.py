@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from solver.cpsat import solve
 from solver.legacy import legacy_groups, upgrade
 from solver.models import Instance
+from solver.verify import verify
 
 SAMPLES = Path(__file__).resolve().parents[2] / "data" / "samples"
 
@@ -69,3 +70,15 @@ def test_converted_instance_solves_like_before() -> None:
     result = solve(Instance.model_validate(new), time_limit_s=10, seed=1, num_workers=1)
 
     assert result.status.has_solution
+
+
+def test_nested_sample_solves_without_conversion() -> None:
+    """mini-nested.json (used by the end-to-end tests): a section lecture, a split group."""
+    stored = json.loads((SAMPLES / "mini-nested.json").read_text(encoding="utf-8"))
+    assert upgrade(stored) == (stored, [])
+
+    instance = Instance.model_validate(stored)
+    result = solve(instance, time_limit_s=10, seed=1, num_workers=1)
+
+    assert result.status.has_solution
+    assert verify(instance, result.assignments) == []

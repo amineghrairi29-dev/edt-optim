@@ -25,9 +25,14 @@ rows = {
         ("S1", "Salle 1", "trente" if with_error else 30, "standard"),
         ("LAB", "Labo info", 24, "Labo Info"),
     ],
-    "Groupes": [("G1", "1re année A", 24)],
+    "Sections": [("L1", "1re année")],
+    "Groupes": [("G1", "1re année A", "L1", 24)],
     "Matières": [("MATH", "Mathématiques", None), ("INFO", "Informatique", "labo_info")],
-    "Cours": [("C1", "G1", "MATH", "t1", 2, 1), ("C2", "G1", "INFO", "T2", 1, 2)],
+    # id, section, group, subgroup, subject, teacher, sessions, duration
+    "Cours": [
+        ("C1", None, "G1", None, "MATH", "t1", 2, 1),
+        ("C2", None, "G1", None, "INFO", "T2", 1, 2),
+    ],
     "Indisponibilités et vœux": [
         ("Enseignant", "T1", "Mercredi", None, "Indisponible"),
         ("Enseignant", "T2", "lun", "8h30", "À éviter"),

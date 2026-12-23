@@ -52,7 +52,9 @@ test("download the template, fill it, fix an error, import and see the data", as
   await expect(page.getByText("« t1 » corrigé en « T1 ».")).toBeVisible();
   await expect(page.getByText("Type de salle « Labo Info » lu comme « labo_info ».")).toBeVisible();
   await page.getByRole("button", { name: "Importer" }).click();
-  await expect(page.getByText(/Import terminé : 2 enseignants/)).toBeVisible();
+  await expect(
+    page.getByText(/Import terminé : 2 enseignants, 2 salles, 1 sections, 1 groupes/),
+  ).toBeVisible();
 
   // The data is there.
   await page.getByRole("navigation").getByRole("link", { name: "Enseignants" }).click();
