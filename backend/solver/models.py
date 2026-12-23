@@ -3,12 +3,20 @@
 Every piece of data reaching the solver goes through these models. Field-level rules
 live on each model; rules that link entities together (references, grid bounds, room
 compatibility) are checked once on ``Instance``.
+
+Students are nested: a ``Section`` (e.g. "L1 Gestion") holds ``Group``s, and a group may
+be split into ``Subgroup``s (A / B for practicals). A group without subgroups acts as one
+implicit subgroup. These smallest units are the *atoms*: a lesson targets a section, a
+group or a subgroup, and covers the atoms below it. Two sessions clash when their
+audiences share an atom.
 """
 
+from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import time
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, NamedTuple, Self
 
 from pydantic import (
     BaseModel,
@@ -131,6 +139,41 @@ class Teacher(FrozenModel):
     avoid: frozenset[TimeSlot] = frozenset()
 
 
+class SessionKind(StrEnum):
+    """Kind of a teaching session."""
+
+    C = "C"  # lecture ("cours"), usually a whole section in a lecture hall
+    TD = "TD"  # tutorial ("travaux dirigés"), usually a group
+    TP = "TP"  # practical ("travaux pratiques"), usually a subgroup in a lab
+    CI = "CI"  # integrated course ("cours intégré")
+
+
+class SessionRoomKinds(FrozenModel):
+    """Default room kind of each session kind, for the whole establishment."""
+
+    C: RoomKind = "amphi"
+    TD: RoomKind = "standard"
+    TP: RoomKind = "lab_info"
+    CI: RoomKind = "standard"
+
+    def of(self, kind: SessionKind) -> RoomKind:
+        value: RoomKind = getattr(self, kind.value)
+        return value
+
+
+class SubjectRoomKinds(FrozenModel):
+    """Room kind of a subject for some session kinds (e.g. TD in a language lab)."""
+
+    C: RoomKind | None = None
+    TD: RoomKind | None = None
+    TP: RoomKind | None = None
+    CI: RoomKind | None = None
+
+    def of(self, kind: SessionKind) -> RoomKind | None:
+        value: RoomKind | None = getattr(self, kind.value)
+        return value
+
+
 class Room(FrozenModel):
     id: Id
     name: Name
@@ -139,31 +182,113 @@ class Room(FrozenModel):
     unavailable: frozenset[TimeSlot] = frozenset()
 
 
-class Group(FrozenModel):
+class Section(FrozenModel):
+    """A cohort sharing its lectures, e.g. "L1 Gestion" (a track and a year)."""
+
     id: Id
     name: Name
+    unavailable: frozenset[TimeSlot] = frozenset()
+
+
+class Group(FrozenModel):
+    """A tutorial group of a section.
+
+    ``size`` is required for a group without subgroups, and forbidden for a group with
+    subgroups (its size is then the sum of theirs); checked on ``Instance``.
+    ``section_id`` is optional until the database stores sections: a group without a
+    section is alone in its own implicit section.
+    """
+
+    id: Id
+    name: Name
+    section_id: Id | None = None
+    size: PositiveInt | None = None
+    unavailable: frozenset[TimeSlot] = frozenset()
+
+
+class Subgroup(FrozenModel):
+    """Part of a group for practicals (e.g. "A" and "B")."""
+
+    id: Id
+    name: Name
+    group_id: Id
     size: PositiveInt
     unavailable: frozenset[TimeSlot] = frozenset()
 
 
 class Subject(FrozenModel):
+    """``room_kind`` applies to every session kind of the subject; ``room_kinds`` to the
+    session kinds it names, first. Without either, the establishment's default applies."""
+
     id: Id
     name: Name
-    room_kind: RoomKind = "standard"
+    room_kind: RoomKind | None = None
+    room_kinds: SubjectRoomKinds = SubjectRoomKinds()
+
+
+LESSON_AUDIENCE_ERROR = "lesson_audience"
 
 
 class Lesson(FrozenModel):
-    """Weekly teaching need: a group studies a subject with a teacher.
+    """Weekly teaching need: an audience studies a subject with a teacher.
 
-    ``duration`` is the number of consecutive periods of each session.
+    The audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.
+    ``duration`` is the number of consecutive periods of each session. ``room_kind``,
+    when set, overrides the subject's and the establishment's room kind.
     """
 
     id: Id
-    group_id: Id
+    section_id: Id | None = None
+    group_id: Id | None = None
+    subgroup_id: Id | None = None
     subject_id: Id
     teacher_id: Id
+    kind: SessionKind = SessionKind.TD
+    room_kind: RoomKind | None = None
     sessions_per_week: PositiveInt
     duration: PositiveInt = 1
+
+    @model_validator(mode="after")
+    def _one_audience(self) -> Self:
+        given = [
+            name
+            for name in ("section_id", "group_id", "subgroup_id")
+            if getattr(self, name) is not None
+        ]
+        if len(given) != 1:
+            raise PydanticCustomError(
+                LESSON_AUDIENCE_ERROR,
+                "a lesson targets exactly one of section_id, group_id and subgroup_id "
+                "(given: {given})",
+                {"given": ", ".join(given) or "none"},
+            )
+        return self
+
+    @property
+    def audience(self) -> AudienceRef:
+        if self.section_id is not None:
+            return AudienceRef("section", self.section_id)
+        if self.group_id is not None:
+            return AudienceRef("group", self.group_id)
+        assert self.subgroup_id is not None
+        return AudienceRef("subgroup", self.subgroup_id)
+
+
+type Level = Literal["section", "group", "subgroup"]
+
+
+class AudienceRef(NamedTuple):
+    """What a lesson targets: a section, a group or a subgroup, by id."""
+
+    level: Level
+    id: str
+
+
+class Atom(NamedTuple):
+    """Smallest student unit: a subgroup, or a group without subgroups."""
+
+    level: Literal["group", "subgroup"]
+    id: str
 
 
 class Weights(FrozenModel):
@@ -185,10 +310,13 @@ class Instance(FrozenModel):
     grid: TimeGrid
     teachers: tuple[Teacher, ...]
     rooms: tuple[Room, ...] = Field(min_length=1)
+    sections: tuple[Section, ...] = ()
     groups: tuple[Group, ...]
+    subgroups: tuple[Subgroup, ...] = ()
     subjects: tuple[Subject, ...]
     lessons: tuple[Lesson, ...]
     weights: Weights = Weights()
+    session_room_kinds: SessionRoomKinds = SessionRoomKinds()
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
@@ -212,7 +340,12 @@ class IssueCode(StrEnum):
     DUPLICATE_ID = "duplicate_id"
     SLOT_OUTSIDE_GRID = "slot_outside_grid"
     AVOID_UNAVAILABLE_OVERLAP = "avoid_unavailable_overlap"
+    UNKNOWN_SECTION = "unknown_section"
     UNKNOWN_GROUP = "unknown_group"
+    UNKNOWN_SUBGROUP = "unknown_subgroup"
+    GROUP_SIZE_MISSING = "group_size_missing"
+    GROUP_SIZE_WITH_SUBGROUPS = "group_size_with_subgroups"
+    EMPTY_AUDIENCE = "empty_audience"
     UNKNOWN_SUBJECT = "unknown_subject"
     UNKNOWN_TEACHER = "unknown_teacher"
     DURATION_EXCEEDS_BLOCK = "duration_exceeds_block"
@@ -224,7 +357,7 @@ class Issue(FrozenModel):
 
     code: IssueCode
     message: str
-    entity: str  # teacher, room, group, subject or lesson
+    entity: str  # teacher, room, section, group, subgroup, subject or lesson
     id: str
 
 
@@ -247,7 +380,9 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
     for label, items in (
         ("teacher", instance.teachers),
         ("room", instance.rooms),
+        ("section", instance.sections),
         ("group", instance.groups),
+        ("subgroup", instance.subgroups),
         ("subject", instance.subjects),
         ("lesson", instance.lessons),
     ):
@@ -255,12 +390,15 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
             add(IssueCode.DUPLICATE_ID, label, dup, f"duplicate {label} id '{dup}'")
 
     grid = instance.grid
-    for label, resources in (
+    resources: tuple[tuple[str, Iterable[Teacher | Room | Section | Group | Subgroup]], ...] = (
         ("teacher", instance.teachers),
         ("room", instance.rooms),
+        ("section", instance.sections),
         ("group", instance.groups),
-    ):
-        for res in resources:
+        ("subgroup", instance.subgroups),
+    )
+    for label, owners in resources:
+        for res in owners:
             for slot in _sorted_slots(res.unavailable):
                 if not grid.contains(slot):
                     add(
@@ -291,21 +429,69 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
                 f"teacher '{teacher.id}': slots both avoided and unavailable: {listed}",
             )
 
+    sections = {s.id for s in instance.sections}
+    group_ids = {g.id for g in instance.groups}
+    split = {sub.group_id for sub in instance.subgroups}
+    for group in instance.groups:
+        where = f"group '{group.id}'"
+        if group.section_id is not None and group.section_id not in sections:
+            add(
+                IssueCode.UNKNOWN_SECTION,
+                "group",
+                group.id,
+                f"{where}: unknown section '{group.section_id}'",
+            )
+        if group.id in split and group.size is not None:
+            add(
+                IssueCode.GROUP_SIZE_WITH_SUBGROUPS,
+                "group",
+                group.id,
+                f"{where}: has subgroups, so its size is theirs; remove its own size",
+            )
+        if group.id not in split and group.size is None:
+            add(
+                IssueCode.GROUP_SIZE_MISSING,
+                "group",
+                group.id,
+                f"{where}: a group without subgroups needs a size",
+            )
+    for sub in instance.subgroups:
+        if sub.group_id not in group_ids:
+            add(
+                IssueCode.UNKNOWN_GROUP,
+                "subgroup",
+                sub.id,
+                f"subgroup '{sub.id}': unknown group '{sub.group_id}'",
+            )
+
     teachers = {t.id for t in instance.teachers}
-    groups = {g.id: g for g in instance.groups}
     subjects = {s.id: s for s in instance.subjects}
+    audiences = Audiences(instance)
     max_block = grid.max_block_size
+    unknown_audience = {
+        "section": IssueCode.UNKNOWN_SECTION,
+        "group": IssueCode.UNKNOWN_GROUP,
+        "subgroup": IssueCode.UNKNOWN_SUBGROUP,
+    }
 
     for lesson in instance.lessons:
         where = f"lesson '{lesson.id}'"
-        group = groups.get(lesson.group_id)
+        ref = lesson.audience
+        audience = audiences.resolve(ref)
         subject = subjects.get(lesson.subject_id)
-        if group is None:
+        if audience is None:
             add(
-                IssueCode.UNKNOWN_GROUP,
+                unknown_audience[ref.level],
                 "lesson",
                 lesson.id,
-                f"{where}: unknown group '{lesson.group_id}'",
+                f"{where}: unknown {ref.level} '{ref.id}'",
+            )
+        elif not audience.atoms:
+            add(
+                IssueCode.EMPTY_AUDIENCE,
+                "lesson",
+                lesson.id,
+                f"{where}: {ref.level} '{ref.id}' has no group",
             )
         if subject is None:
             add(
@@ -329,21 +515,99 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
                 f"{where}: duration {lesson.duration} exceeds the largest block "
                 f"({max_block} periods); a session cannot span a break",
             )
-        if (
-            group is not None
-            and subject is not None
-            and not any(
-                room.kind == subject.room_kind and room.capacity >= group.size
-                for room in instance.rooms
-            )
-        ):
-            add(
-                IssueCode.NO_COMPATIBLE_ROOM,
-                "lesson",
-                lesson.id,
-                f"{where}: no room of kind '{subject.room_kind}' with capacity >= {group.size}",
-            )
+        if audience is not None and audience.atoms and subject is not None:
+            kind = lesson_room_kind(instance, lesson, subject)
+            if not any(
+                room.kind == kind and room.capacity >= audience.size for room in instance.rooms
+            ):
+                add(
+                    IssueCode.NO_COMPATIBLE_ROOM,
+                    "lesson",
+                    lesson.id,
+                    f"{where}: no room of kind '{kind}' with capacity >= {audience.size}",
+                )
     return issues
+
+
+def lesson_room_kind(instance: Instance, lesson: Lesson, subject: Subject) -> RoomKind:
+    """The one room kind of a lesson's sessions: the lesson's own, else the subject's for
+    this session kind, else the subject's for every kind, else the establishment's."""
+    return (
+        lesson.room_kind
+        or subject.room_kinds.of(lesson.kind)
+        or subject.room_kind
+        or instance.session_room_kinds.of(lesson.kind)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Audience:
+    """The atoms a lesson covers, their total size and every slot one of them is off."""
+
+    atoms: tuple[Atom, ...]
+    size: int
+    unavailable: frozenset[TimeSlot]
+
+
+class Audiences:
+    """Sections, groups and subgroups of an instance, indexed to resolve lesson audiences.
+
+    An atom is unavailable when its subgroup, its group or its section is. Broken
+    references are tolerated (validation runs on this): ``resolve`` returns None for an
+    unknown audience.
+    """
+
+    def __init__(self, instance: Instance) -> None:
+        self._sections = {s.id: s for s in instance.sections}
+        self._groups = {g.id: g for g in instance.groups}
+        self._subgroups = {s.id: s for s in instance.subgroups}
+        self._group_subgroups: defaultdict[str, list[Subgroup]] = defaultdict(list)
+        for sub in instance.subgroups:
+            self._group_subgroups[sub.group_id].append(sub)
+        self._section_groups: defaultdict[str, list[Group]] = defaultdict(list)
+        for group in instance.groups:
+            if group.section_id is not None:
+                self._section_groups[group.section_id].append(group)
+        self._order = instance.groups
+
+    def _group_atoms(self, group: Group) -> list[tuple[Atom, int, frozenset[TimeSlot]]]:
+        section = self._sections.get(group.section_id) if group.section_id else None
+        inherited = group.unavailable | (section.unavailable if section else frozenset())
+        subs = self._group_subgroups.get(group.id)
+        if not subs:
+            return [(Atom("group", group.id), group.size or 0, inherited)]
+        return [(Atom("subgroup", s.id), s.size, s.unavailable | inherited) for s in subs]
+
+    def resolve(self, ref: AudienceRef) -> Audience | None:
+        items: list[tuple[Atom, int, frozenset[TimeSlot]]]
+        match ref.level:
+            case "section":
+                if ref.id not in self._sections:
+                    return None
+                items = [a for g in self._section_groups[ref.id] for a in self._group_atoms(g)]
+            case "group":
+                group = self._groups.get(ref.id)
+                if group is None:
+                    return None
+                items = self._group_atoms(group)
+            case "subgroup":
+                sub = self._subgroups.get(ref.id)
+                if sub is None:
+                    return None
+                parent = self._groups.get(sub.group_id)
+                if parent is None:
+                    items = [(Atom("subgroup", sub.id), sub.size, sub.unavailable)]
+                else:
+                    items = [a for a in self._group_atoms(parent) if a[0].id == sub.id]
+        return Audience(
+            atoms=tuple(atom for atom, _, _ in items),
+            size=sum(size for _, size, _ in items),
+            unavailable=frozenset().union(*(off for _, _, off in items)),
+        )
+
+    def atoms(self) -> list[Atom]:
+        """Every atom, in group order."""
+        return [atom for group in self._order for atom, _, _ in self._group_atoms(group)]
 
 
 def _sorted_slots(slots: Iterable[TimeSlot]) -> list[TimeSlot]:
