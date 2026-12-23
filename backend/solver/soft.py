@@ -18,9 +18,11 @@ from itertools import pairwise
 from ortools.sat.python import cp_model
 
 from solver.domain import Candidate
-from solver.models import Day, Instance, TimeSlot
+from solver.models import Audiences, Day, Instance, TimeSlot
 
-type OccupancyKey = tuple[str, str, Day, int]  # (kind, resource id, day, period)
+# (kind, resource id, day, period); kind is "teacher", "room", or the level of an atom:
+# "group" (a group without subgroups) or "subgroup".
+type OccupancyKey = tuple[str, str, Day, int]
 
 _WEEK = list(Day)
 
@@ -48,8 +50,9 @@ def build_objective(model: cp_model.CpModel, instance: Instance, index: ModelInd
     w = instance.weights
     objective = Objective()
     if w.group_gap:
-        for group in instance.groups:
-            _add_gaps(model, instance, index, objective, "group", group.id, w.group_gap)
+        # Per atom: the gaps one student lives (lectures, tutorials, practicals together).
+        for atom in Audiences(instance).atoms():
+            _add_gaps(model, instance, index, objective, atom.level, atom.id, w.group_gap)
     if w.teacher_gap:
         for teacher in instance.teachers:
             _add_gaps(model, instance, index, objective, "teacher", teacher.id, w.teacher_gap)

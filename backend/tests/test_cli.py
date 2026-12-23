@@ -51,7 +51,7 @@ def test_double_session_is_shown_on_both_periods(
     assert main([str(_write(tmp_path, mini_data)), "--time-limit", "10"]) == EXIT_OK
 
     out = capsys.readouterr().out
-    assert out.count("INFO T3 @LAB") == 1
+    assert out.count("INFO TD T3 @LAB") == 1
     assert '| "' in out
 
 

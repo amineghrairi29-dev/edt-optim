@@ -23,9 +23,13 @@ Hard constraints
 ----------------
 - each lesson:            sum of its y == sessions_per_week
 - each lesson and day:    at most one y
-- each teacher / group and each (day, period): at most one y covering it
+- each teacher and each (day, period): at most one y covering it
+- each atom (subgroup, or group without subgroups) and each (day, period): at most one
+  y covering it. A session covers every atom of its audience (a section's lecture covers
+  all its subgroups), so two sessions whose audiences share an atom never overlap.
 - rooms, DIRECT:          each room and each (day, period): at most one y covering it
-- rooms, TWO_PHASE:       room capacity per (kind, day, period, group size threshold)
+- rooms, TWO_PHASE:       room capacity per (room kind, day, period, audience size
+  threshold)
 
 Objective
 ---------
@@ -40,7 +44,7 @@ from dataclasses import dataclass, field
 
 from ortools.sat.python import cp_model
 
-from solver.domain import Candidate, build_domains
+from solver.domain import Candidate, Need, build_domains, resolve_needs
 from solver.models import Day, Instance
 from solver.result import (
     ModelStats,
@@ -88,7 +92,7 @@ def solve(
     tests inject a fake clock).
     """
     reporter = ProgressReporter(on_solution, solution_interval_s, clock) if on_solution else None
-    run = _Run(instance, seed, num_workers, reporter, stop)
+    run = _Run(instance, resolve_needs(instance), seed, num_workers, reporter, stop)
     if mode is SolveMode.DIRECT:
         return _solve_direct(run, time_limit_s)
     return _solve_two_phase(run, time_limit_s, fallback=mode is SolveMode.AUTO)
@@ -97,6 +101,7 @@ def solve(
 @dataclass(frozen=True)
 class _Run:
     instance: Instance
+    needs: dict[str, Need]
     seed: int
     num_workers: int
     reporter: ProgressReporter | None
@@ -124,11 +129,11 @@ class _Search:
     chosen: list[Candidate] = field(default_factory=list)
 
 
-def _build(instance: Instance, *, with_rooms: bool) -> _Model:
+def _build(instance: Instance, needs: dict[str, Need], *, with_rooms: bool) -> _Model:
     model = cp_model.CpModel()
-    index = _add_hard_constraints(model, instance, with_rooms=with_rooms)
+    index = _add_hard_constraints(model, instance, needs, with_rooms=with_rooms)
     if not with_rooms:
-        add_room_capacity(model, instance, index.choices)
+        add_room_capacity(model, instance, needs, index.choices)
     objective = build_objective(model, instance, index)
     if objective.variables:
         model.minimize(
@@ -173,7 +178,7 @@ def _search(
 
 
 def _solve_direct(run: _Run, time_limit_s: float) -> SolveResult:
-    built = _build(run.instance, with_rooms=True)
+    built = _build(run.instance, run.needs, with_rooms=True)
     found = _search(built, run, time_limit_s=time_limit_s, mode=SolveMode.DIRECT, offset_s=0.0)
     return _result(
         run,
@@ -188,7 +193,7 @@ def _solve_direct(run: _Run, time_limit_s: float) -> SolveResult:
 def _solve_two_phase(run: _Run, time_limit_s: float, *, fallback: bool) -> SolveResult:
     instance = run.instance
     reserve = min(MAX_RESERVE_S, RESERVE_FRACTION * time_limit_s)
-    slots_model = _build(instance, with_rooms=False)
+    slots_model = _build(instance, run.needs, with_rooms=False)
     slots = _search(
         slots_model,
         run,
@@ -210,6 +215,7 @@ def _solve_two_phase(run: _Run, time_limit_s: float, *, fallback: bool) -> Solve
     # Not stoppable: assigning rooms is quick, and keeps the best solution usable.
     rooms = assign_rooms(
         instance,
+        run.needs,
         slots.chosen,
         time_limit_s=max(time_limit_s - elapsed, _MIN_PHASE_S),
         seed=run.seed,
@@ -236,7 +242,7 @@ def _solve_two_phase(run: _Run, time_limit_s: float, *, fallback: bool) -> Solve
             reason=SolveReason.ROOM_PHASE_FAILED,
         )
 
-    direct_model = _build(instance, with_rooms=True)
+    direct_model = _build(instance, run.needs, with_rooms=True)
     chosen_slots = {(c.lesson_id, c.day, c.start) for c in slots.chosen}
     for c, var in direct_model.index.choices:
         if (c.lesson_id, c.day, c.start) not in chosen_slots:
@@ -311,15 +317,15 @@ def _room(candidate: Candidate) -> str:
 
 
 def _add_hard_constraints(
-    model: cp_model.CpModel, instance: Instance, *, with_rooms: bool
+    model: cp_model.CpModel, instance: Instance, needs: dict[str, Need], *, with_rooms: bool
 ) -> ModelIndex:
-    lessons = {lesson.id: lesson for lesson in instance.lessons}
     index = ModelIndex()
     occupancy = defaultdict[tuple[str, str, Day, int], list[cp_model.IntVar]](list)
     lesson_day = defaultdict[tuple[str, Day], list[cp_model.IntVar]](list)
 
-    for lesson_id, candidates in build_domains(instance, with_rooms=with_rooms).items():
-        lesson = lessons[lesson_id]
+    for lesson_id, candidates in build_domains(instance, needs, with_rooms=with_rooms).items():
+        need = needs[lesson_id]
+        lesson = need.lesson
         lesson_vars: list[cp_model.IntVar] = []
         for c in candidates:
             name = f"{lesson_id},{c.day},{c.start}" + (f",{c.room_id}" if c.room_id else "")
@@ -329,7 +335,8 @@ def _add_hard_constraints(
             lesson_day[(lesson_id, c.day)].append(var)
             for p in c.periods:
                 occupancy[("teacher", lesson.teacher_id, c.day, p)].append(var)
-                occupancy[("group", lesson.group_id, c.day, p)].append(var)
+                for atom in need.atoms:  # ("group" | "subgroup", id)
+                    occupancy[(atom.level, atom.id, c.day, p)].append(var)
                 if c.room_id is not None:
                     occupancy[("room", c.room_id, c.day, p)].append(var)
 

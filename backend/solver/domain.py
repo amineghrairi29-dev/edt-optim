@@ -1,8 +1,11 @@
 """Candidate placements for each lesson, filtered before any solver variable is created.
 
+Each lesson is first resolved (``Need``): the atoms its audience covers, their total
+size, its one room kind, and the slots where its teacher or one of its atoms is off.
+
 A candidate is a (day, start period, room) where one session of the lesson can go:
-the session fits inside one block, the room matches the subject's kind and the group's
-size, and no covered slot is unavailable for the teacher, the group or the room.
+the session fits inside one block, the room has the lesson's room kind and holds its
+whole audience, and no covered slot is off for the teacher, an atom or the room.
 
 Without rooms (slot phase of the two-phase solve), a candidate is a (day, start period)
 kept only if at least one compatible room is free on every covered slot; its ``room_id``
@@ -11,7 +14,17 @@ is ``None`` and the room is chosen afterwards.
 
 from dataclasses import dataclass
 
-from solver.models import Day, Instance, Lesson, Room, TimeSlot
+from solver.models import (
+    Atom,
+    Audiences,
+    Day,
+    Instance,
+    Lesson,
+    Room,
+    RoomKind,
+    TimeSlot,
+    lesson_room_kind,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,32 +40,57 @@ class Candidate:
         return tuple(TimeSlot(day=self.day, period=p) for p in self.periods)
 
 
+@dataclass(frozen=True, slots=True)
+class Need:
+    """A lesson with its audience and room kind resolved."""
+
+    lesson: Lesson
+    atoms: tuple[Atom, ...]
+    size: int  # students of the whole audience
+    room_kind: RoomKind
+    blocked: frozenset[TimeSlot]  # off for the teacher or for one of the atoms
+
+
+def resolve_needs(instance: Instance) -> dict[str, Need]:
+    """Every lesson resolved, keyed by lesson id. The instance must be valid."""
+    audiences = Audiences(instance)
+    teachers = {t.id: t for t in instance.teachers}
+    subjects = {s.id: s for s in instance.subjects}
+    needs: dict[str, Need] = {}
+    for lesson in instance.lessons:
+        audience = audiences.resolve(lesson.audience)
+        assert audience is not None, "a valid instance has no unknown audience"
+        needs[lesson.id] = Need(
+            lesson=lesson,
+            atoms=audience.atoms,
+            size=audience.size,
+            room_kind=lesson_room_kind(instance, lesson, subjects[lesson.subject_id]),
+            blocked=teachers[lesson.teacher_id].unavailable | audience.unavailable,
+        )
+    return needs
+
+
 def start_periods(instance: Instance, duration: int) -> list[int]:
     """Start periods for which ``duration`` consecutive periods stay inside one block."""
     return [block[i] for block in instance.grid.blocks for i in range(len(block) - duration + 1)]
 
 
-def compatible_rooms(instance: Instance, lesson: Lesson) -> list[Room]:
-    """Rooms of the subject's kind, large enough for the group (availability not checked)."""
-    group = next(g for g in instance.groups if g.id == lesson.group_id)
-    subject = next(s for s in instance.subjects if s.id == lesson.subject_id)
-    return [r for r in instance.rooms if r.kind == subject.room_kind and r.capacity >= group.size]
+def compatible_rooms(instance: Instance, need: Need) -> list[Room]:
+    """Rooms of the lesson's kind, large enough for its audience (availability not checked)."""
+    return [r for r in instance.rooms if r.kind == need.room_kind and r.capacity >= need.size]
 
 
 def lesson_candidates(
-    instance: Instance, lesson: Lesson, *, with_rooms: bool = True
+    instance: Instance, need: Need, *, with_rooms: bool = True
 ) -> list[Candidate]:
-    teacher = next(t for t in instance.teachers if t.id == lesson.teacher_id)
-    group = next(g for g in instance.groups if g.id == lesson.group_id)
-    rooms = compatible_rooms(instance, lesson)
-    blocked = teacher.unavailable | group.unavailable
-
+    lesson = need.lesson
+    rooms = compatible_rooms(instance, need)
     result: list[Candidate] = []
     for day in instance.grid.days:
         for start in start_periods(instance, lesson.duration):
             periods = tuple(range(start, start + lesson.duration))
             slots = [TimeSlot(day=day, period=p) for p in periods]
-            if any(s in blocked for s in slots):
+            if any(s in need.blocked for s in slots):
                 continue
             free = [r for r in rooms if not any(s in r.unavailable for s in slots)]
             if with_rooms:
@@ -62,9 +100,13 @@ def lesson_candidates(
     return result
 
 
-def build_domains(instance: Instance, *, with_rooms: bool = True) -> dict[str, list[Candidate]]:
+def build_domains(
+    instance: Instance, needs: dict[str, Need] | None = None, *, with_rooms: bool = True
+) -> dict[str, list[Candidate]]:
     """Candidates of every lesson, keyed by lesson id."""
+    if needs is None:
+        needs = resolve_needs(instance)
     return {
-        lesson.id: lesson_candidates(instance, lesson, with_rooms=with_rooms)
-        for lesson in instance.lessons
+        lesson_id: lesson_candidates(instance, need, with_rooms=with_rooms)
+        for lesson_id, need in needs.items()
     }

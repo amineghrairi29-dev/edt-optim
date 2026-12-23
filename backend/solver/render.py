@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from enum import StrEnum
 
-from solver.models import Day, Instance
+from solver.models import Audiences, Day, Instance
 from solver.result import Assignment, ScoreReport, SolveResult
 from solver.verify import Violation
 
@@ -11,7 +11,7 @@ _DITTO = '"'
 
 
 class View(StrEnum):
-    GROUP = "group"
+    GROUP = "group"  # one timetable per atom: a subgroup, or a group without subgroups
     TEACHER = "teacher"
     ROOM = "room"
 
@@ -54,9 +54,20 @@ def render_score(report: ScoreReport, max_penalties: int = 10) -> str:
 
 def render_timetable(instance: Instance, assignments: Sequence[Assignment], view: View) -> str:
     lessons = {lesson.id: lesson for lesson in instance.lessons}
+    audiences = Audiences(instance)
     match view:
         case View.GROUP:
-            entities = [(g.id, f"{g.name}, {g.size} students") for g in instance.groups]
+            groups = {g.id: g for g in instance.groups}
+            subgroups = {s.id: s for s in instance.subgroups}
+            entities = []
+            for atom in audiences.atoms():
+                if atom.level == "group":
+                    group = groups[atom.id]
+                    entities.append((atom.id, f"{group.name}, {group.size} students"))
+                else:
+                    sub = subgroups[atom.id]
+                    name = f"{groups[sub.group_id].name} {sub.name}"
+                    entities.append((atom.id, f"{name}, {sub.size} students"))
         case View.TEACHER:
             entities = [(t.id, t.name) for t in instance.teachers]
         case View.ROOM:
@@ -67,24 +78,20 @@ def render_timetable(instance: Instance, assignments: Sequence[Assignment], view
     cells: dict[str, dict[tuple[Day, int], str]] = {entity_id: {} for entity_id, _ in entities}
     for a in assignments:
         lesson = lessons[a.lesson_id]
+        subject = f"{lesson.subject_id} {lesson.kind}"
+        audience = lesson.audience.id
         match view:
             case View.GROUP:
-                owner, text = (
-                    lesson.group_id,
-                    f"{lesson.subject_id} {lesson.teacher_id} @{a.room_id}",
-                )
+                resolved = audiences.resolve(lesson.audience)
+                owners = [atom.id for atom in resolved.atoms] if resolved else []
+                text = f"{subject} {lesson.teacher_id} @{a.room_id}"
             case View.TEACHER:
-                owner, text = (
-                    lesson.teacher_id,
-                    f"{lesson.subject_id} {lesson.group_id} @{a.room_id}",
-                )
+                owners, text = [lesson.teacher_id], f"{subject} {audience} @{a.room_id}"
             case View.ROOM:
-                owner, text = (
-                    a.room_id,
-                    f"{lesson.subject_id} {lesson.group_id} {lesson.teacher_id}",
-                )
-        for offset in range(lesson.duration):
-            cells[owner][(a.day, a.start_period + offset)] = text if offset == 0 else _DITTO
+                owners, text = [a.room_id], f"{subject} {audience} {lesson.teacher_id}"
+        for owner in owners:
+            for offset in range(lesson.duration):
+                cells[owner][(a.day, a.start_period + offset)] = text if offset == 0 else _DITTO
 
     days = list(instance.grid.days)
     block_ends = {block[-1] for block in instance.grid.blocks[:-1]}
