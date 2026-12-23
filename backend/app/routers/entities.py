@@ -35,6 +35,7 @@ from app.mapping import (
     room_data,
     subject_data,
     teacher_data,
+    unsupported,
     write_group,
     write_lesson,
     write_room,
@@ -102,6 +103,9 @@ def _list[R: db.BusinessEntity, M: BaseModel](
 
 def _check(session: Session, establishment: db.Establishment, item: BaseModel) -> None:
     """Checks the storage needs before writing ``item`` (references, slot kinds)."""
+    refused = unsupported(item)
+    if refused is not None:
+        raise refused
     if isinstance(item, sm.Teacher):
         both = item.avoid & item.unavailable
         if both:
@@ -132,7 +136,7 @@ def _check(session: Session, establishment: db.Establishment, item: BaseModel) -
                 id=item.id,
             )
             for code, label, orm, ref in (
-                (IssueCode.UNKNOWN_GROUP, "group", db.StudentGroup, item.group_id),
+                (IssueCode.UNKNOWN_GROUP, "group", db.StudentGroup, item.group_id or ""),
                 (IssueCode.UNKNOWN_SUBJECT, "subject", db.Subject, item.subject_id),
                 (IssueCode.UNKNOWN_TEACHER, "teacher", db.Teacher, item.teacher_id),
             )

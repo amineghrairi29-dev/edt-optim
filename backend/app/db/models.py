@@ -328,7 +328,8 @@ class Subject(BusinessEntity, Base):
     __tablename__ = "subject"
 
     name: Mapped[str] = _name()
-    room_kind: Mapped[str] = mapped_column(String(ID_LENGTH))
+    # NULL: the establishment's default room kind of each session kind.
+    room_kind: Mapped[str | None] = mapped_column(String(ID_LENGTH))
 
 
 class SubjectColour(Base):

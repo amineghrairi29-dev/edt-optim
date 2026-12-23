@@ -270,7 +270,7 @@ export function useEntityConfig<K extends EntityKind>(
       },
       toValues: (r) => ({
         id: r.id,
-        group_id: r.group_id,
+        group_id: r.group_id ?? "",
         subject_id: r.subject_id,
         teacher_id: r.teacher_id,
         sessions_per_week: String(r.sessions_per_week),
@@ -286,7 +286,7 @@ export function useEntityConfig<K extends EntityKind>(
       }),
       columns: [
         { header: "id", cell: (r) => r.id },
-        { header: "group_id", cell: (r) => nameOf(groups.data, r.group_id) },
+        { header: "group_id", cell: (r) => nameOf(groups.data, r.group_id ?? "") },
         {
           header: "subject_id",
           cell: (r) => (

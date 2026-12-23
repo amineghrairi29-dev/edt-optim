@@ -188,15 +188,14 @@ def _page(
             continue
         span = lesson.duration
         last = min(a.start_period + span, len(periods)) - 1
+        audience = lesson.audience.id
         left = (
-            groups.get(lesson.group_id, lesson.group_id)
+            groups.get(audience, audience)
             if kind == "teacher"
             else (teachers.get(lesson.teacher_id, lesson.teacher_id))
         )
         right = (
-            groups.get(lesson.group_id, lesson.group_id)
-            if kind == "room"
-            else (rooms.get(a.room_id, a.room_id))
+            groups.get(audience, audience) if kind == "room" else (rooms.get(a.room_id, a.room_id))
         )
         starts[(a.day, a.start_period)] = TileCell(
             subject=subjects.get(lesson.subject_id, lesson.subject_id),

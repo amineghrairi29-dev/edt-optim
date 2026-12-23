@@ -519,6 +519,7 @@
       },
       "Group": {
         "additionalProperties": false,
+        "description": "A tutorial group of a section.\n\n``size`` is required for a group without subgroups, and forbidden for a group with\nsubgroups (its size is then the sum of theirs); checked on ``Instance``.\n``section_id`` is optional until the database stores sections: a group without a\nsection is alone in its own implicit section.",
         "properties": {
           "id": {
             "maxLength": 64,
@@ -533,10 +534,31 @@
             "title": "Name",
             "type": "string"
           },
+          "section_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
           "size": {
-            "exclusiveMinimum": 0.0,
-            "title": "Size",
-            "type": "integer"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
           },
           "unavailable": {
             "default": [],
@@ -550,8 +572,7 @@
         },
         "required": [
           "id",
-          "name",
-          "size"
+          "name"
         ],
         "title": "Group",
         "type": "object"
@@ -745,6 +766,31 @@
             "title": "Rooms",
             "type": "array"
           },
+          "sections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "session_room_kinds": {
+            "$ref": "#/components/schemas/SessionRoomKinds",
+            "default": {
+              "C": "amphi",
+              "CI": "standard",
+              "TD": "standard",
+              "TP": "lab_info"
+            }
+          },
+          "subgroups": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Subgroup"
+            },
+            "title": "Subgroups",
+            "type": "array"
+          },
           "subjects": {
             "items": {
               "$ref": "#/components/schemas/Subject"
@@ -853,7 +899,7 @@
       },
       "Lesson": {
         "additionalProperties": false,
-        "description": "Weekly teaching need: a group studies a subject with a teacher.\n\n``duration`` is the number of consecutive periods of each session.",
+        "description": "Weekly teaching need: an audience studies a subject with a teacher.\n\nThe audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.\n``duration`` is the number of consecutive periods of each session. ``room_kind``,\nwhen set, overrides the subject's and the establishment's room kind.",
         "properties": {
           "duration": {
             "default": 1,
@@ -862,11 +908,18 @@
             "type": "integer"
           },
           "group_id": {
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Group Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
           },
           "id": {
             "maxLength": 64,
@@ -875,10 +928,56 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "$ref": "#/components/schemas/SessionKind",
+            "default": "TD"
+          },
+          "room_kind": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Kind"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
           "sessions_per_week": {
             "exclusiveMinimum": 0.0,
             "title": "Sessions Per Week",
             "type": "integer"
+          },
+          "subgroup_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subgroup Id"
           },
           "subject_id": {
             "maxLength": 64,
@@ -897,7 +996,6 @@
         },
         "required": [
           "id",
-          "group_id",
           "subject_id",
           "teacher_id",
           "sessions_per_week"
@@ -1311,7 +1409,7 @@
       },
       "Penalty": {
         "additionalProperties": false,
-        "description": "One penalised unit, with what it refers to (to explain it and show it on a timetable).\n\n- GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,\n  and the sessions just before and after the gap;\n- TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;\n- TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;\n- LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.",
+        "description": "One penalised unit, with what it refers to (to explain it and show it on a timetable).\n\n- GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,\n  and the sessions just before and after the gap. Student gaps are counted per atom:\n  ``subgroup_id`` names the subgroup (``group_id`` its group), or is None for a group\n  without subgroups;\n- TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;\n- TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;\n- LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.",
         "properties": {
           "criterion": {
             "$ref": "#/components/schemas/Criterion"
@@ -1377,6 +1475,20 @@
             },
             "title": "Sessions",
             "type": "array"
+          },
+          "subgroup_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subgroup Id"
           },
           "teacher_id": {
             "anyOf": [
@@ -1627,6 +1739,51 @@
         "title": "ScoreReport",
         "type": "object"
       },
+      "Section": {
+        "additionalProperties": false,
+        "description": "A cohort sharing its lectures, e.g. \"L1 Gestion\" (a track and a year).",
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "unavailable": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TimeSlot"
+            },
+            "title": "Unavailable",
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Section",
+        "type": "object"
+      },
+      "SessionKind": {
+        "description": "Kind of a teaching session.",
+        "enum": [
+          "C",
+          "TD",
+          "TP",
+          "CI"
+        ],
+        "title": "SessionKind",
+        "type": "string"
+      },
       "SessionRef": {
         "additionalProperties": false,
         "description": "A session of a timetable: the ``session_index``-th session of lesson ``lesson_id``.",
@@ -1649,6 +1806,46 @@
           "session_index"
         ],
         "title": "SessionRef",
+        "type": "object"
+      },
+      "SessionRoomKinds": {
+        "additionalProperties": false,
+        "description": "Default room kind of each session kind, for the whole establishment.",
+        "properties": {
+          "C": {
+            "default": "amphi",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "C",
+            "type": "string"
+          },
+          "CI": {
+            "default": "standard",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Ci",
+            "type": "string"
+          },
+          "TD": {
+            "default": "standard",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Td",
+            "type": "string"
+          },
+          "TP": {
+            "default": "lab_info",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Tp",
+            "type": "string"
+          }
+        },
+        "title": "SessionRoomKinds",
         "type": "object"
       },
       "SheetIssue": {
@@ -2222,8 +2419,57 @@
         "title": "SolveStatus",
         "type": "string"
       },
+      "Subgroup": {
+        "additionalProperties": false,
+        "description": "Part of a group for practicals (e.g. \"A\" and \"B\").",
+        "properties": {
+          "group_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "exclusiveMinimum": 0.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "unavailable": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TimeSlot"
+            },
+            "title": "Unavailable",
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group_id",
+          "size"
+        ],
+        "title": "Subgroup",
+        "type": "object"
+      },
       "Subject": {
         "additionalProperties": false,
+        "description": "``room_kind`` applies to every session kind of the subject; ``room_kinds`` to the\nsession kinds it names, first. Without either, the establishment's default applies.",
         "properties": {
           "id": {
             "maxLength": 64,
@@ -2239,12 +2485,22 @@
             "type": "string"
           },
           "room_kind": {
-            "default": "standard",
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[a-z0-9_]+$",
-            "title": "Room Kind",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Kind"
+          },
+          "room_kinds": {
+            "$ref": "#/components/schemas/SubjectRoomKinds",
+            "default": {}
           }
         },
         "required": [
@@ -2285,6 +2541,70 @@
           "colour"
         ],
         "title": "SubjectColourUpdate",
+        "type": "object"
+      },
+      "SubjectRoomKinds": {
+        "additionalProperties": false,
+        "description": "Room kind of a subject for some session kinds (e.g. TD in a language lab).",
+        "properties": {
+          "C": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C"
+          },
+          "CI": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci"
+          },
+          "TD": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Td"
+          },
+          "TP": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tp"
+          }
+        },
+        "title": "SubjectRoomKinds",
         "type": "object"
       },
       "SubjectUpdate": {

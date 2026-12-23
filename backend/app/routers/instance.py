@@ -10,7 +10,13 @@ from sqlalchemy import select
 from app.colours import give_colours
 from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, conflict, unprocessable, validation_items
-from app.mapping import clear_instance, instance_data, is_empty, store_instance
+from app.mapping import (
+    clear_instance,
+    instance_data,
+    is_empty,
+    store_instance,
+    unsupported,
+)
 from app.routers.deps import EstablishmentDep, SessionDep
 from app.schemas import ImportSummary, ValidationReport
 from solver.models import Instance
@@ -135,6 +141,9 @@ def import_instance(
         raise unprocessable(
             "the document is not a valid instance", validation_items(exc, body)
         ) from exc
+    refused = unsupported(instance)
+    if refused is not None:
+        raise refused
     empty = is_empty(session, establishment.id)
     if not empty and not replace:
         raise conflict("the establishment already has data; use replace=true to replace it")

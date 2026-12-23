@@ -1149,14 +1149,24 @@ export interface components {
          * @enum {string}
          */
         ExportStatus: "queued" | "running" | "done" | "failed";
-        /** Group */
+        /**
+         * Group
+         * @description A tutorial group of a section.
+         *
+         *     ``size`` is required for a group without subgroups, and forbidden for a group with
+         *     subgroups (its size is then the sum of theirs); checked on ``Instance``.
+         *     ``section_id`` is optional until the database stores sections: a group without a
+         *     section is alone in its own implicit section.
+         */
         Group: {
             /** Id */
             id: string;
             /** Name */
             name: string;
+            /** Section Id */
+            section_id?: string | null;
             /** Size */
-            size: number;
+            size?: number | null;
             /**
              * Unavailable
              * @default []
@@ -1236,6 +1246,25 @@ export interface components {
             lessons: components["schemas"]["Lesson"][];
             /** Rooms */
             rooms: components["schemas"]["Room"][];
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["Section"][];
+            /**
+             * @default {
+             *       "C": "amphi",
+             *       "CI": "standard",
+             *       "TD": "standard",
+             *       "TP": "lab_info"
+             *     }
+             */
+            session_room_kinds: components["schemas"]["SessionRoomKinds"];
+            /**
+             * Subgroups
+             * @default []
+             */
+            subgroups: components["schemas"]["Subgroup"][];
             /** Subjects */
             subjects: components["schemas"]["Subject"][];
             /** Teachers */
@@ -1289,9 +1318,11 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         /**
          * Lesson
-         * @description Weekly teaching need: a group studies a subject with a teacher.
+         * @description Weekly teaching need: an audience studies a subject with a teacher.
          *
-         *     ``duration`` is the number of consecutive periods of each session.
+         *     The audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.
+         *     ``duration`` is the number of consecutive periods of each session. ``room_kind``,
+         *     when set, overrides the subject's and the establishment's room kind.
          */
         Lesson: {
             /**
@@ -1300,11 +1331,19 @@ export interface components {
              */
             duration: number;
             /** Group Id */
-            group_id: string;
+            group_id?: string | null;
             /** Id */
             id: string;
+            /** @default TD */
+            kind: components["schemas"]["SessionKind"];
+            /** Room Kind */
+            room_kind?: string | null;
+            /** Section Id */
+            section_id?: string | null;
             /** Sessions Per Week */
             sessions_per_week: number;
+            /** Subgroup Id */
+            subgroup_id?: string | null;
             /** Subject Id */
             subject_id: string;
             /** Teacher Id */
@@ -1472,7 +1511,9 @@ export interface components {
          * @description One penalised unit, with what it refers to (to explain it and show it on a timetable).
          *
          *     - GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,
-         *       and the sessions just before and after the gap;
+         *       and the sessions just before and after the gap. Student gaps are counted per atom:
+         *       ``subgroup_id`` names the subgroup (``group_id`` its group), or is None for a group
+         *       without subgroups;
          *     - TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;
          *     - TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;
          *     - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.
@@ -1493,6 +1534,8 @@ export interface components {
              * @default []
              */
             sessions: components["schemas"]["SessionRef"][];
+            /** Subgroup Id */
+            subgroup_id?: string | null;
             /** Teacher Id */
             teacher_id?: string | null;
         };
@@ -1593,6 +1636,27 @@ export interface components {
             total: number;
         };
         /**
+         * Section
+         * @description A cohort sharing its lectures, e.g. "L1 Gestion" (a track and a year).
+         */
+        Section: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Unavailable
+             * @default []
+             */
+            unavailable: components["schemas"]["TimeSlot"][];
+        };
+        /**
+         * SessionKind
+         * @description Kind of a teaching session.
+         * @enum {string}
+         */
+        SessionKind: "C" | "TD" | "TP" | "CI";
+        /**
          * SessionRef
          * @description A session of a timetable: the ``session_index``-th session of lesson ``lesson_id``.
          */
@@ -1601,6 +1665,32 @@ export interface components {
             lesson_id: string;
             /** Session Index */
             session_index: number;
+        };
+        /**
+         * SessionRoomKinds
+         * @description Default room kind of each session kind, for the whole establishment.
+         */
+        SessionRoomKinds: {
+            /**
+             * C
+             * @default amphi
+             */
+            C: string;
+            /**
+             * Ci
+             * @default standard
+             */
+            CI: string;
+            /**
+             * Td
+             * @default standard
+             */
+            TD: string;
+            /**
+             * Tp
+             * @default lab_info
+             */
+            TP: string;
         };
         /**
          * SheetIssue
@@ -1799,17 +1889,39 @@ export interface components {
          * @enum {string}
          */
         SolveStatus: "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "UNKNOWN";
-        /** Subject */
+        /**
+         * Subgroup
+         * @description Part of a group for practicals (e.g. "A" and "B").
+         */
+        Subgroup: {
+            /** Group Id */
+            group_id: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            /**
+             * Unavailable
+             * @default []
+             */
+            unavailable: components["schemas"]["TimeSlot"][];
+        };
+        /**
+         * Subject
+         * @description ``room_kind`` applies to every session kind of the subject; ``room_kinds`` to the
+         *     session kinds it names, first. Without either, the establishment's default applies.
+         */
         Subject: {
             /** Id */
             id: string;
             /** Name */
             name: string;
-            /**
-             * Room Kind
-             * @default standard
-             */
-            room_kind: string;
+            /** Room Kind */
+            room_kind?: string | null;
+            /** @default {} */
+            room_kinds: components["schemas"]["SubjectRoomKinds"];
         };
         /** SubjectColour */
         SubjectColour: {
@@ -1821,6 +1933,20 @@ export interface components {
         SubjectColourUpdate: {
             /** @example saffron */
             colour: components["schemas"]["TileName"];
+        };
+        /**
+         * SubjectRoomKinds
+         * @description Room kind of a subject for some session kinds (e.g. TD in a language lab).
+         */
+        SubjectRoomKinds: {
+            /** C */
+            C?: string | null;
+            /** Ci */
+            CI?: string | null;
+            /** Td */
+            TD?: string | null;
+            /** Tp */
+            TP?: string | null;
         };
         /**
          * SubjectUpdate

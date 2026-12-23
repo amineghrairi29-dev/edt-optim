@@ -8,13 +8,83 @@ business rule.
 import uuid
 from typing import Any
 
+from pydantic import BaseModel
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.db import models as db
+from app.errors import ApiError, ErrorItem, unprocessable
 from solver import models as sm
 
 WEEK = list(sm.Day)
+
+# --- what the database cannot store yet ------------------------------------------------
+# Sections, subgroups, session kinds and room kind overrides exist in the solver models
+# but not yet in the database (step A1b). Refuse them clearly rather than drop them.
+
+NOT_SUPPORTED_YET = "not_supported_yet"
+
+
+def _unsupported_in(item: BaseModel) -> list[str]:
+    reasons: list[str] = []
+    if isinstance(item, sm.Group):
+        if item.section_id is not None:
+            reasons.append("a group's section")
+        if item.size is None:
+            reasons.append("a group without a size (subgroups)")
+    elif isinstance(item, sm.Subject):
+        if item.room_kinds != sm.SubjectRoomKinds():
+            reasons.append("a subject's room kinds per session kind")
+    elif isinstance(item, sm.Lesson):
+        if item.group_id is None:
+            reasons.append("a lesson for a section or a subgroup")
+        if item.kind is not sm.SessionKind.TD:
+            reasons.append(f"session kind {item.kind} (only TD for now)")
+        if item.room_kind is not None:
+            reasons.append("a lesson's own room kind")
+    return reasons
+
+
+def unsupported(item: BaseModel) -> ApiError | None:
+    """A 422 ``not_supported_yet`` error if ``item`` (an entity or a whole Instance) holds
+    something the database cannot store yet, else None."""
+    items: list[ErrorItem] = []
+
+    def add(entity: str | None, entity_id: str | None, reasons: list[str]) -> None:
+        for reason in reasons:
+            where = f"{entity} '{entity_id}': " if entity else ""
+            items.append(
+                ErrorItem(
+                    code=NOT_SUPPORTED_YET,
+                    message=f"{where}{reason} cannot be saved yet",
+                    entity=entity,
+                    id=entity_id,
+                )
+            )
+
+    if isinstance(item, sm.Instance):
+        if item.sections:
+            add(None, None, ["sections"])
+        if item.subgroups:
+            add(None, None, ["subgroups"])
+        if item.session_room_kinds != sm.SessionRoomKinds():
+            add(None, None, ["default room kinds per session kind"])
+        entities: list[
+            tuple[str, tuple[sm.Group, ...] | tuple[sm.Subject, ...] | tuple[sm.Lesson, ...]]
+        ] = [
+            ("group", item.groups),
+            ("subject", item.subjects),
+            ("lesson", item.lessons),
+        ]
+        for label, rows in entities:
+            for row in rows:
+                add(label, row.id, _unsupported_in(row))
+    else:
+        label = type(item).__name__.lower()
+        add(label, getattr(item, "id", None), _unsupported_in(item))
+    if not items:
+        return None
+    return unprocessable("; ".join(i.message for i in items), items)
 
 
 def _slots(rows: list[Any]) -> list[dict[str, Any]]:
@@ -104,6 +174,7 @@ def write_room(session: Session, row: db.Room, room: sm.Room) -> None:
 
 
 def write_group(session: Session, row: db.StudentGroup, group: sm.Group) -> None:
+    assert group.size is not None, "refused by unsupported() first"
     row.name, row.size = group.name, group.size
     _replace_slots(
         session, row.slots, [db.GroupSlot(day=s.day, period=s.period) for s in group.unavailable]
@@ -115,6 +186,7 @@ def write_subject(_: Session, row: db.Subject, subject: sm.Subject) -> None:
 
 
 def write_lesson(_: Session, row: db.Lesson, lesson: sm.Lesson) -> None:
+    assert lesson.group_id is not None, "refused by unsupported() first"
     row.group_id, row.subject_id, row.teacher_id = (
         lesson.group_id,
         lesson.subject_id,

@@ -95,6 +95,13 @@ export function resolveView(instance: Instance, view: View | null): View | null 
   return defaultView(instance);
 }
 
+/** What a lesson targets: its section, group or subgroup id (exactly one is set). */
+export function audienceOf(
+  lesson: Pick<Lesson, "section_id" | "group_id" | "subgroup_id">,
+): string {
+  return lesson.section_id ?? lesson.group_id ?? lesson.subgroup_id ?? "";
+}
+
 export function lessonsById(instance: Instance): Map<string, Lesson> {
   return new Map(instance.lessons.map((lesson) => [lesson.id, lesson]));
 }

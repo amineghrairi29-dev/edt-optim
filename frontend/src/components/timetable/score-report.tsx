@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import type { Criterion, Day, Instance, Penalty, ScoreReport as Report } from "@/api/client";
-import { hhmm, namesOf, sessionKey, type View } from "@/lib/timetable";
+import { audienceOf, hhmm, namesOf, sessionKey, type View } from "@/lib/timetable";
 import { cn } from "@/lib/utils";
 
 import type { Highlight } from "./timetable-grid";
@@ -154,7 +154,7 @@ function usePenaltyText(instance: Instance) {
     const group = p.group_id ? names.group(p.group_id) : "";
     const lesson = instance.lessons.find((l) => l.id === p.lesson_id);
     const lessonName = lesson
-      ? `${names.subject(lesson.subject_id)} (${names.group(lesson.group_id)})`
+      ? `${names.subject(lesson.subject_id)} (${names.group(audienceOf(lesson))})`
       : (p.lesson_id ?? "");
     const next = p.day ? WEEK[WEEK.indexOf(p.day) + 1] : undefined;
     return t(p.criterion, {

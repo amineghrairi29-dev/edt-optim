@@ -3,9 +3,10 @@
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
-import type { Day, Instance } from "@/api/client";
+import type { Day, Instance, Lesson } from "@/api/client";
 import { completeColours, tileStyle, type StoredColours, type TileName } from "@/lib/tiles";
 import {
+  audienceOf,
   durationOf,
   gridRows,
   hhmm,
@@ -205,7 +206,7 @@ function TileFace({
 }: {
   tile: GridTile;
   time: { start: string; end: string };
-  lesson: { subject_id: string; teacher_id: string; group_id: string };
+  lesson: Pick<Lesson, "subject_id" | "teacher_id" | "section_id" | "group_id" | "subgroup_id">;
   view: View;
   names: Names;
   colour: TileName;
@@ -217,9 +218,9 @@ function TileFace({
   const subject = names.subject(lesson.subject_id);
   // Who is with whom: the side that is not the current view.
   const left =
-    view.kind === "teacher" ? names.group(lesson.group_id) : names.teacher(lesson.teacher_id);
+    view.kind === "teacher" ? names.group(audienceOf(lesson)) : names.teacher(lesson.teacher_id);
   const room = tile.roomId === null ? null : names.room(tile.roomId);
-  const right = view.kind === "room" ? names.group(lesson.group_id) : room;
+  const right = view.kind === "room" ? names.group(audienceOf(lesson)) : room;
   const details = [left, right ?? t("roomPending")].join(", ");
 
   return (
