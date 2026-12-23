@@ -68,7 +68,8 @@ def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
     rtl = labels.direction == "rtl"
     ws.sheet_view.rightToLeft = rtl
     ws.sheet_view.showGridLines = False
-    last_col = 1 + len(doc.days)
+    lanes = page.lanes
+    last_col = 1 + len(doc.days) * lanes
     align = Alignment(horizontal="right" if rtl else "left", vertical="center")
 
     ws.cell(1, 1, f"{doc.establishment} · {labels.title} · {doc.subtitle}").font = _MUTED
@@ -84,8 +85,19 @@ def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
         ws.cell(r, 1).alignment = align
 
     ws.column_dimensions["A"].width = _TIME_WIDTH
-    for c, day in enumerate(doc.days, start=2):
-        ws.column_dimensions[get_column_letter(c)].width = _DAY_WIDTH
+    for d, day in enumerate(doc.days):
+        c = 2 + d * lanes
+        for lane in range(lanes):  # subgroups side by side share the day's width
+            ws.column_dimensions[get_column_letter(c + lane)].width = max(
+                _DAY_WIDTH / lanes, _DAY_WIDTH * 0.6
+            )
+        if lanes > 1:
+            ws.merge_cells(
+                start_row=FIRST_GRID_ROW,
+                start_column=c,
+                end_row=FIRST_GRID_ROW,
+                end_column=c + lanes - 1,
+            )
         cell = ws.cell(FIRST_GRID_ROW, c, day)
         cell.font = Font(bold=True, size=9, color=_hex(INK_MUTED))
         cell.alignment = Alignment(horizontal="center", vertical="bottom")
@@ -110,16 +122,17 @@ def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
                 ws.cell(row, c).border = _FREE_BORDER
             elif slot.kind == "tile" and slot.tile is not None:
                 t = slot.tile
-                if t.span > 1:
+                end_c = c + t.width - 1
+                if t.span > 1 or t.width > 1:
                     ws.merge_cells(
-                        start_row=row, start_column=c, end_row=row + t.span - 1, end_column=c
+                        start_row=row, start_column=c, end_row=row + t.span - 1, end_column=end_c
                     )
                 target = ws.cell(row, c)
                 ink = _hex(t.tile.ink)
                 ink_color = Color(rgb=ink)
                 target.value = CellRichText(
                     TextBlock(InlineFont(b=True, color=ink_color, sz=10), t.subject),
-                    TextBlock(InlineFont(color=ink_color, sz=9), f"\n{t.left}\n"),
+                    TextBlock(InlineFont(color=ink_color, sz=9), f"\n{t.kind} · {t.left}\n"),
                     TextBlock(InlineFont(b=True, color=ink_color, sz=9), t.right),
                 )
                 target.fill = _fill(t.tile.fill)
@@ -129,12 +142,13 @@ def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
                 )
                 edge = Side(style="thin", color=_hex(t.tile.edge))
                 for r in range(row, row + t.span):
-                    ws.cell(r, c).border = Border(
-                        left=edge,
-                        right=edge,
-                        top=edge if r == row else None,
-                        bottom=edge if r == row + t.span - 1 else None,
-                    )
+                    for k in range(c, end_c + 1):
+                        ws.cell(r, k).border = Border(
+                            left=edge if k == c else None,
+                            right=edge if k == end_c else None,
+                            top=edge if r == row else None,
+                            bottom=edge if r == row + t.span - 1 else None,
+                        )
         row += 1
 
     last_row = row - 1
@@ -144,7 +158,8 @@ def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
         head.font = Font(bold=True, size=8, color=_hex(INK_MUTED))
         head.alignment = Alignment(vertical="center")
         for i, item in enumerate(page.legend):
-            r, c = row + i // len(doc.days), 2 + i % len(doc.days)
+            per_row = len(doc.days) * lanes
+            r, c = row + i // per_row, 2 + i % per_row
             swatch = ws.cell(r, c, item.subject)
             swatch.fill = _fill(item.tile.fill)
             swatch.font = Font(size=9, color=_hex(item.tile.ink))

@@ -66,6 +66,7 @@ td.band {
   display: flex; flex-direction: column; justify-content: space-between;
 }
 .tile .subject { font-weight: 700; line-height: 1.15; padding-inline-end: 2.5mm; }
+.tile .kind { font-size: 0.8em; font-weight: 700; padding: 0 0.8mm; border-radius: 0.6mm; background: rgba(0, 0, 0, 0.1); }
 .tile .details { display: flex; justify-content: space-between; gap: 1.5mm; line-height: 1.15; }
 .tile .right { font-weight: 700; text-align: end; }
 .tile .corner { position: absolute; top: 1.4mm; inset-inline-end: 1.4mm; width: 1.1mm; height: 1.1mm; transform: rotate(45deg); background: currentColor; opacity: 0.4; }
@@ -97,22 +98,22 @@ td.band {
   </header>
 
   <table class="grid">
-    <colgroup><col class="time">{% for _ in doc.days %}<col>{% endfor %}</colgroup>
-    <thead><tr><th></th>{% for day in doc.days %}<th class="day">{{ day }}</th>{% endfor %}</tr></thead>
+    <colgroup><col class="time">{% for _ in range(doc.days | length * page.lanes) %}<col>{% endfor %}</colgroup>
+    <thead><tr><th></th>{% for day in doc.days %}<th class="day" colspan="{{ page.lanes }}">{{ day }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for row in page.rows %}
       {% if row.kind == "break" %}
-      <tr><td class="band" colspan="{{ doc.days | length + 1 }}"><span class="diamond"></span>{{ doc.labels.break_ }}</td></tr>
+      <tr><td class="band" colspan="{{ doc.days | length * page.lanes + 1 }}"><span class="diamond"></span>{{ doc.labels.break_ }}</td></tr>
       {% else %}
       <tr>
         <td class="time" style="height: {{ lay.row_mm }}mm"><div>{{ row.start }}</div><div class="end">{{ row.end }}</div></td>
         {% for cell in row.cells %}
           {% if cell.kind == "tile" %}
           {% set t = cell.tile %}
-          <td rowspan="{{ t.span }}">
+          <td rowspan="{{ t.span }}" colspan="{{ t.width }}">
             <div class="tile" style="height: {{ lay.tile_mm(t.span) }}mm; background: {{ t.tile.fill }}; color: {{ t.tile.ink }}; border-color: {{ t.tile.edge }}">
               <span class="corner"></span>
-              <div class="subject" style="font-size: {{ lay.subject_pt }}pt"><bdi>{{ t.subject }}</bdi></div>
+              <div class="subject" style="font-size: {{ lay.subject_pt }}pt"><bdi>{{ t.subject }}</bdi> <span class="kind">{{ t.kind }}</span></div>
               <div class="details" style="font-size: {{ lay.details_pt }}pt"><span class="left"><bdi>{{ t.left }}</bdi></span><span class="right"><bdi>{{ t.right }}</bdi></span></div>
             </div>
           </td>

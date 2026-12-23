@@ -61,17 +61,20 @@ class ExportInput(BaseModel):
 @dataclass(frozen=True)
 class TileCell:
     subject: str
-    left: str  # teacher (group and room views) or group (teacher view)
-    right: str  # room (group and teacher views) or group (room view)
+    left: str  # teacher (group and room views) or audience (teacher view)
+    right: str  # room (group and teacher views) or audience (room view)
     tile: Tile
     span: int  # periods covered
     start: str  # "08:30"
     end: str
+    kind: str = "TD"  # session kind: C, TD, TP, CI
+    width: int = 1  # lanes covered (a group's lecture spans its subgroups' lanes)
 
 
 @dataclass(frozen=True)
 class Cell:
-    """A day of a period row: a tile starting here, a free slot, or covered by a tile above."""
+    """A lane of a day in a period row: a tile starting here, a free slot, or covered by a
+    tile above or beside."""
 
     kind: Literal["tile", "free", "covered"]
     tile: TileCell | None = None
@@ -93,11 +96,16 @@ class LegendItem:
 
 @dataclass(frozen=True)
 class Page:
+    """``lanes``: columns per day. A group split into subgroups gets one per subgroup, so
+    A and B sit side by side; its own and its section's sessions span them all. Row cells
+    are day by day, then lane by lane."""
+
     kind: ViewKind
     id: str
     name: str
     rows: tuple[Row, ...]
     legend: tuple[LegendItem, ...]
+    lanes: int = 1
 
     @property
     def periods(self) -> int:
@@ -167,20 +175,35 @@ def _page(
     lessons = {lesson.id: lesson for lesson in instance.lessons}
     subjects = {s.id: s.name for s in instance.subjects}
     teachers = {t.id: t.name for t in instance.teachers}
-    groups = {g.id: g.name for g in instance.groups}
+    audiences = {
+        "section": {c.id: c.name for c in instance.sections},
+        "group": {g.id: g.name for g in instance.groups},
+        "subgroup": {u.id: u.name for u in instance.subgroups},
+    }
     rooms = {r.id: r.name for r in instance.rooms}
     grid = instance.grid
     periods = grid.periods
+    group = next((g for g in instance.groups if g.id == entity_id), None)
+    subs = [u.id for u in instance.subgroups if group is not None and u.group_id == group.id]
+    lanes = len(subs) if kind == "group" and len(subs) > 1 else 1
 
     def shown(a: Assignment, lesson: Lesson) -> bool:
         if kind == "group":
-            return lesson.group_id == entity_id
+            return (
+                lesson.group_id == entity_id
+                or (group is not None and lesson.section_id == group.section_id)
+                or lesson.subgroup_id in subs
+            )
         if kind == "teacher":
             return lesson.teacher_id == entity_id
         return a.room_id == entity_id
 
-    starts: dict[tuple[Day, int], TileCell] = {}
-    covered: set[tuple[Day, int]] = set()
+    def audience_name(lesson: Lesson) -> str:
+        level, ident = lesson.audience
+        return audiences[level].get(ident, ident)
+
+    starts: dict[tuple[Day, int, int], TileCell] = {}
+    covered: set[tuple[Day, int, int]] = set()
     used: set[str] = set()
     for a in assignments:
         lesson = lessons.get(a.lesson_id)
@@ -188,16 +211,21 @@ def _page(
             continue
         span = lesson.duration
         last = min(a.start_period + span, len(periods)) - 1
-        audience = lesson.audience.id
-        left = (
-            groups.get(audience, audience)
-            if kind == "teacher"
-            else (teachers.get(lesson.teacher_id, lesson.teacher_id))
+        audience = audience_name(lesson)
+        teacher = teachers.get(lesson.teacher_id, lesson.teacher_id)
+        if kind == "teacher":
+            left = audience
+        elif kind == "group" and lesson.group_id != entity_id:
+            left = f"{audience} · {teacher}"  # a lecture of the section, a subgroup's session
+        else:
+            left = teacher
+        right = audience if kind == "room" else rooms.get(a.room_id, a.room_id)
+        lane, width = (
+            (subs.index(lesson.subgroup_id), 1)
+            if lanes > 1 and lesson.subgroup_id in subs
+            else (0, lanes)
         )
-        right = (
-            groups.get(audience, audience) if kind == "room" else (rooms.get(a.room_id, a.room_id))
-        )
-        starts[(a.day, a.start_period)] = TileCell(
+        starts[(a.day, a.start_period, lane)] = TileCell(
             subject=subjects.get(lesson.subject_id, lesson.subject_id),
             left=left,
             right=right,
@@ -205,8 +233,15 @@ def _page(
             span=last - a.start_period + 1,
             start=_hhmm(periods[a.start_period].start),
             end=_hhmm(periods[last].end),
+            kind=lesson.kind.value,
+            width=width,
         )
-        covered.update((a.day, p) for p in range(a.start_period + 1, last + 1))
+        covered.update(
+            (a.day, p, k)
+            for p in range(a.start_period, last + 1)
+            for k in range(lane, lane + width)
+            if (p, k) != (a.start_period, lane)
+        )
         used.add(lesson.subject_id)
 
     rows: list[Row] = []
@@ -215,16 +250,17 @@ def _page(
             rows.append(Row("break"))
         cells = []
         for day in grid.days:
-            if (day, index) in starts:
-                cells.append(Cell("tile", starts[(day, index)]))
-            elif (day, index) in covered:
-                cells.append(Cell("covered"))
-            else:
-                cells.append(Cell("free"))
+            for lane in range(lanes):
+                if (day, index, lane) in starts:
+                    cells.append(Cell("tile", starts[(day, index, lane)]))
+                elif (day, index, lane) in covered:
+                    cells.append(Cell("covered"))
+                else:
+                    cells.append(Cell("free"))
         rows.append(Row("period", _hhmm(period.start), _hhmm(period.end), tuple(cells)))
 
     legend = tuple(LegendItem(s.name, tiles[s.id]) for s in instance.subjects if s.id in used)
-    return Page(kind, entity_id, name, tuple(rows), legend)
+    return Page(kind, entity_id, name, tuple(rows), legend, lanes)
 
 
 def _hhmm(value: time) -> str:

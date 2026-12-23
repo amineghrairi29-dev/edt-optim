@@ -4,6 +4,7 @@ import io
 import json
 import re
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,12 +13,14 @@ from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
 
 from app.export.labels import LABELS
-from app.export.model import ExportRequest, build_document, file_name
+from app.export.model import Document, ExportInput, ExportRequest, build_document, file_name
 from app.export.pdf import page_layout, render_html
 from app.export.tiles import INK, INK_MUTED, PAPER, TILES, TileName, complete_colours, contrast
 from app.export.xlsx import FIRST_GRID_ROW, render_xlsx
-from solver.models import Day
+from solver.models import Day, Instance
+from solver.verify import reach as verify_reach
 from tests.export_helpers import ARABIC_SUBJECTS, ARABIC_TEACHER, export_input, solved
+from tests.generators import nested_case
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 VECTORS = json.loads(
@@ -302,3 +305,52 @@ def test_sheet_titles_are_valid_and_unique() -> None:
     titles = [_sheet_title(p, used) for p in pages]
 
     assert titles == ["1re année A B", "1RE ANNÉE A B (2)", "x" * 31, "G3"]
+
+
+def _nested_document() -> tuple[Instance, Document]:
+    planted = nested_case(3)  # split groups; its planted solution is valid: no solve needed
+    instance = planted.instance
+    doc = build_document(
+        ExportInput(
+            request=ExportRequest(format="pdf", view="group", locale="fr"),
+            establishment="Centre",
+            instance=instance,
+            assignments=list(planted.solution),
+            generated_at=datetime(2026, 12, 23, 12, tzinfo=UTC),
+        )
+    )
+    return instance, doc
+
+
+def test_split_group_pages_put_subgroups_side_by_side() -> None:
+    instance, doc = _nested_document()
+    reach = verify_reach(instance)
+
+    for page in doc.pages:
+        subs = [u.id for u in instance.subgroups if u.group_id == page.id]
+        assert page.lanes == (len(subs) if len(subs) > 1 else 1)
+        atoms = {("subgroup", s) for s in subs} or {("group", page.id)}
+        # Every session reaching the group (its section's, its own, its subgroups') once.
+        expected = sum(
+            ls.sessions_per_week for ls in instance.lessons if atoms & set(reach[ls.id].atoms)
+        )
+        tiles = [c.tile for r in page.rows for c in r.cells if c.tile is not None]
+        assert len(tiles) == expected, page.id
+        assert all(
+            len(r.cells) == len(instance.grid.days) * page.lanes
+            for r in page.rows
+            if r.kind == "period"
+        )
+        assert {t.width for t in tiles} <= {1, page.lanes}
+    assert any(p.lanes > 1 for p in doc.pages)
+
+
+def test_split_group_renders_in_both_formats() -> None:
+    _, doc = _nested_document()
+    page = next(p for p in doc.pages if p.lanes > 1)
+
+    html = render_html(doc)
+    assert f'colspan="{page.lanes}"' in html
+    assert '<span class="kind">TP</span>' in html
+    wb = load_workbook(io.BytesIO(render_xlsx(doc)))
+    assert any(len(ws.merged_cells.ranges) for ws in wb.worksheets)
