@@ -1,12 +1,13 @@
 """Benchmark the solver on realistic instances and write docs/benchmarks.md.
 
     python -m bench.run [--sizes S M L] [--seeds 1 2 3] [--modes auto direct]
-                        [--time-limit 120] [--workers 8]
+                        [--time-limit 120] [--workers 8] [--block NAME]
 
 One solve per (size, seed, mode). The progress callback records every improving solution, so
 the objective at each checkpoint (10 s, 30 s, ...) comes from that single run. Only the
 part of docs/benchmarks.md between the bench markers is rewritten; the rest (analysis,
-conclusion) is kept.
+conclusion) is kept. ``--block u`` writes between the ``bench-u`` markers instead, so
+each table is measured on its own.
 """
 
 import argparse
@@ -28,7 +29,11 @@ from solver.score import score
 from solver.verify import verify
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "benchmarks.md"
-START, END = "<!-- bench:start -->", "<!-- bench:end -->"
+
+
+def markers(block: str | None) -> tuple[str, str]:
+    name = "bench" if block is None else f"bench-{block}"
+    return f"<!-- {name}:start -->", f"<!-- {name}:end -->"
 
 
 @dataclass(frozen=True)
@@ -160,15 +165,18 @@ def render(results: list[RunResult], args: argparse.Namespace) -> str:
     return "\n".join(lines)
 
 
-def write_doc(table: str) -> None:
-    block = f"{START}\n{table}\n{END}"
+def write_doc(table: str, name: str | None = None) -> None:
+    start, end = markers(name)
+    block = f"{start}\n{table}\n{end}"
     if DOC.exists():
         text = DOC.read_text(encoding="utf-8")
-        if START in text and END in text:
-            before, rest = text.split(START, 1)
-            after = rest.split(END, 1)[1]
+        if start in text and end in text:
+            before, rest = text.split(start, 1)
+            after = rest.split(end, 1)[1]
             DOC.write_text(before + block + after, encoding="utf-8", newline="\n")
             return
+        DOC.write_text(text.rstrip("\n") + f"\n\n{block}\n", encoding="utf-8", newline="\n")
+        return
     DOC.parent.mkdir(parents=True, exist_ok=True)
     DOC.write_text(f"# Benchmarks du solveur\n\n{block}\n", encoding="utf-8", newline="\n")
 
@@ -188,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--checkpoints", type=float, nargs="+", default=[10.0, 30.0, 120.0])
     parser.add_argument("--no-write", action="store_true", help="print the table only")
+    parser.add_argument("--block", help="write between the bench-BLOCK markers (e.g. u)")
     args = parser.parse_args(argv)
 
     results = []
@@ -208,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     table = render(results, args)
     print(table)
     if not args.no_write:
-        write_doc(table)
+        write_doc(table, args.block)
         print(f"written to {DOC}", file=sys.stderr)
     return 1 if any(r.violations for r in results) else 0
 

@@ -23,3 +23,19 @@ def test_generator_is_seeded_and_round_trips_json() -> None:
 
     assert generate(Size.S, seed=3) == first
     assert Instance.model_validate_json(first.instance.model_dump_json()) == first.instance
+
+
+def test_u_instance_has_the_school_shape_and_a_valid_planted_timetable() -> None:
+    case = generate(Size.U, seed=1)
+    instance = case.instance
+    kinds = {room.kind for room in instance.rooms}
+
+    assert verify(instance, case.solution) == []
+    assert len(instance.groups) == 85
+    assert len(instance.sections) == 23 + 24
+    assert instance.subgroups
+    assert [sum(r.kind == k for r in instance.rooms) for k in sorted(kinds)] == [10, 8, 1, 21]
+    assert {ls.audience.level for ls in instance.lessons} == {"section", "group", "subgroup"}
+    assert {ls.kind.value for ls in instance.lessons} == {"C", "TD", "TP", "CI"}
+    assert any(ls.duration == 2 for ls in instance.lessons)  # master blocks of 3 hours
+    assert generate(Size.U, seed=1) == case

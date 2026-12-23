@@ -40,6 +40,7 @@ class Size(StrEnum):
     S = "S"
     M = "M"
     L = "L"
+    U = "U"  # nested audiences, public university institution shape: see bench.university
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,10 @@ class _Lesson:
 
 
 def generate(size: Size | str, seed: int) -> GeneratedCase:
+    if Size(size) is Size.U:
+        from bench import university
+
+        return university.generate(seed)
     spec = SIZES[Size(size)]
     rng = random.Random(seed)
 
