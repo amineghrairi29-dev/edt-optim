@@ -63,7 +63,9 @@ class Penalty(FrozenModel):
     """One penalised unit, with what it refers to (to explain it and show it on a timetable).
 
     - GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,
-      and the sessions just before and after the gap;
+      and the sessions just before and after the gap. Student gaps are counted per atom:
+      ``subgroup_id`` names the subgroup (``group_id`` its group), or is None for a group
+      without subgroups;
     - TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;
     - TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;
     - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.
@@ -73,6 +75,7 @@ class Penalty(FrozenModel):
     message: str
     teacher_id: Id | None = None
     group_id: Id | None = None
+    subgroup_id: Id | None = None
     lesson_id: Id | None = None
     day: Day | None = None
     period: NonNegativeInt | None = None

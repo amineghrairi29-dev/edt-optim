@@ -1,8 +1,12 @@
 """Independent quality score of a timetable (soft criteria).
 
 Recomputes every penalty from the raw instance data, like ``verify()``: it shares no code
-with the CP-SAT side (no OR-Tools, no ``solver.domain``, no ``solver.soft``). When the solver
-reports OPTIMAL, its objective value must equal ``score(...).total``.
+with the CP-SAT side (no OR-Tools, no ``solver.domain``, no ``solver.soft``, no audience
+resolution of ``solver.models``); it reuses the audience expansion of ``verify``. When the
+solver reports OPTIMAL, its objective value must equal ``score(...).total``.
+
+Student gaps are counted per atom (a subgroup, or a group without subgroups): what one
+student actually lives, lectures, tutorials and practicals together.
 
 Precondition: the timetable is valid (``verify()`` returns no violation). Assignments
 referring to unknown lessons are ignored.
@@ -22,6 +26,7 @@ from solver.result import (
     ScoreReport,
     SessionRef,
 )
+from solver.verify import reach
 
 _WEEK = list(Day)
 
@@ -45,6 +50,18 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
     lessons = {lesson.id: lesson for lesson in instance.lessons}
     teachers = {t.id: t for t in instance.teachers}
     lesson_order = {lesson.id: i for i, lesson in enumerate(instance.lessons)}
+    reaches = reach(instance)
+    parent = {sub.id: sub.group_id for sub in instance.subgroups}
+    split = set(parent.values())
+    atoms = [
+        atom
+        for group in instance.groups
+        for atom in (
+            [("subgroup", s.id) for s in instance.subgroups if s.group_id == group.id]
+            if group.id in split
+            else [("group", group.id)]
+        )
+    ]
 
     placed = sorted(
         (a for a in assignments if a.lesson_id in lessons),
@@ -68,7 +85,7 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
         teacher = teachers[lesson.teacher_id]
         ref = SessionRef(lesson_id=a.lesson_id, session_index=a.session_index)
         periods = range(a.start_period, a.start_period + lesson.duration)
-        for key in (("teacher", lesson.teacher_id), ("group", lesson.group_id)):
+        for key in (("teacher", lesson.teacher_id), *reaches[a.lesson_id].atoms):
             busy[key][a.day].update(periods)
             held[key][a.day].append(_Held(a.start_period, periods.stop, ref))
         lesson_sessions[a.lesson_id][a.day].append(ref)
@@ -86,11 +103,11 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
                     )
                 )
 
-    for kind, criterion, resources in (
-        ("group", Criterion.GROUP_GAP, [g.id for g in instance.groups]),
-        ("teacher", Criterion.TEACHER_GAP, [t.id for t in instance.teachers]),
+    for criterion, resources in (
+        (Criterion.GROUP_GAP, atoms),
+        (Criterion.TEACHER_GAP, [("teacher", t.id) for t in instance.teachers]),
     ):
-        for res_id in resources:
+        for kind, res_id in resources:
             for day in _WEEK:
                 occupied = busy[(kind, res_id)].get(day)
                 if not occupied:
@@ -106,7 +123,14 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
                             criterion=criterion,
                             message=f"{kind} '{res_id}' has a gap on {day} period {p}",
                             teacher_id=res_id if kind == "teacher" else None,
-                            group_id=res_id if kind == "group" else None,
+                            group_id=(
+                                res_id
+                                if kind == "group"
+                                else parent[res_id]
+                                if kind == "subgroup"
+                                else None
+                            ),
+                            subgroup_id=res_id if kind == "subgroup" else None,
                             day=day,
                             period=p,
                             sessions=(before.ref, after.ref),

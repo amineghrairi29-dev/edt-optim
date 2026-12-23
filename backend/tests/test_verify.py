@@ -111,7 +111,7 @@ BROKEN: list[tuple[str, Callable[[Solution], Solution], ViolationKind, str]] = [
         "wrong_room_kind",
         _move("L3", 0, room_id="R1"),
         ViolationKind.ROOM_INCOMPATIBLE,
-        "room 'R1' is 'standard', subject 'INFO' needs 'lab_info'",
+        "room 'R1' is 'standard', the lesson needs 'lab_info'",
     ),
     (
         "teacher_unavailable",
@@ -183,7 +183,7 @@ def test_room_too_small_is_detected(mini_data: dict[str, Any]) -> None:
     violations = verify(instance, VALID)
 
     assert [v.kind for v in violations] == [ViolationKind.ROOM_INCOMPATIBLE]
-    assert "room 'LAB' capacity 24 < group 'G1' size 26" in violations[0].message
+    assert "room 'LAB' capacity 24 < audience size 26" in violations[0].message
 
 
 def test_group_and_room_unavailability_are_detected(mini_data: dict[str, Any]) -> None:
