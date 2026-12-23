@@ -47,8 +47,15 @@ def _instance(
                 {"id": f"T{lid}", "name": lid, **teachers.get(f"T{lid}", {})}
                 for lid, _, _ in lessons
             ],
+            "sections": [{"id": f"G{lid}", "name": lid} for lid, _, _ in lessons],
             "groups": [
-                {"id": f"G{lid}", "name": lid, "size": size, **groups.get(f"G{lid}", {})}
+                {
+                    "id": f"G{lid}",
+                    "name": lid,
+                    "section_id": f"G{lid}",
+                    "size": size,
+                    **groups.get(f"G{lid}", {}),
+                }
                 for lid, size, _ in lessons
             ],
             "rooms": [{"name": r["id"], **r} for r in rooms],

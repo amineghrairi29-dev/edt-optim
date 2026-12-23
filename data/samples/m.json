@@ -1170,12 +1170,75 @@
       "unavailable": []
     }
   ],
+  "sections": [
+    {
+      "id": "INFO-01",
+      "name": "Informatique 1"
+    },
+    {
+      "id": "INFO-02",
+      "name": "Informatique 2"
+    },
+    {
+      "id": "INFO-03",
+      "name": "Informatique 3"
+    },
+    {
+      "id": "INFO-04",
+      "name": "Informatique 4"
+    },
+    {
+      "id": "INFO-05",
+      "name": "Informatique 5"
+    },
+    {
+      "id": "INFO-06",
+      "name": "Informatique 6"
+    },
+    {
+      "id": "INFO-07",
+      "name": "Informatique 7"
+    },
+    {
+      "id": "GEST-01",
+      "name": "Gestion 1"
+    },
+    {
+      "id": "GEST-02",
+      "name": "Gestion 2"
+    },
+    {
+      "id": "GEST-03",
+      "name": "Gestion 3"
+    },
+    {
+      "id": "GEST-04",
+      "name": "Gestion 4"
+    },
+    {
+      "id": "GEST-05",
+      "name": "Gestion 5"
+    },
+    {
+      "id": "GEST-06",
+      "name": "Gestion 6"
+    },
+    {
+      "id": "GEST-07",
+      "name": "Gestion 7"
+    },
+    {
+      "id": "GEST-08",
+      "name": "Gestion 8"
+    }
+  ],
   "groups": [
     {
       "id": "INFO-01",
       "name": "Informatique 1",
       "size": 16,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-01"
     },
     {
       "id": "INFO-02",
@@ -1186,85 +1249,99 @@
           "day": "SAT",
           "period": 3
         }
-      ]
+      ],
+      "section_id": "INFO-02"
     },
     {
       "id": "INFO-03",
       "name": "Informatique 3",
       "size": 15,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-03"
     },
     {
       "id": "INFO-04",
       "name": "Informatique 4",
       "size": 18,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-04"
     },
     {
       "id": "INFO-05",
       "name": "Informatique 5",
       "size": 15,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-05"
     },
     {
       "id": "INFO-06",
       "name": "Informatique 6",
       "size": 21,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-06"
     },
     {
       "id": "INFO-07",
       "name": "Informatique 7",
       "size": 21,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-07"
     },
     {
       "id": "GEST-01",
       "name": "Gestion 1",
       "size": 25,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-01"
     },
     {
       "id": "GEST-02",
       "name": "Gestion 2",
       "size": 28,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-02"
     },
     {
       "id": "GEST-03",
       "name": "Gestion 3",
       "size": 24,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-03"
     },
     {
       "id": "GEST-04",
       "name": "Gestion 4",
       "size": 30,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-04"
     },
     {
       "id": "GEST-05",
       "name": "Gestion 5",
       "size": 21,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-05"
     },
     {
       "id": "GEST-06",
       "name": "Gestion 6",
       "size": 19,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-06"
     },
     {
       "id": "GEST-07",
       "name": "Gestion 7",
       "size": 25,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-07"
     },
     {
       "id": "GEST-08",
       "name": "Gestion 8",
       "size": 18,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-08"
     }
   ],
   "subjects": [

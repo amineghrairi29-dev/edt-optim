@@ -46,9 +46,12 @@ def test_import_summary_and_listing(client: TestClient) -> None:
         "replaced": False,
         "teachers": 30,
         "rooms": 20,
+        "sections": 15,
         "groups": 15,
+        "subgroups": 0,
         "subjects": summary["subjects"],
         "lessons": summary["lessons"],
+        "converted_groups": [],
     }
     assert len(client.get(f"/establishments/{eid}/lessons").json()) == summary["lessons"]
 

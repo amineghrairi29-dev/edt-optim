@@ -50,7 +50,11 @@ def tiny(
         {
             "grid": {"days": list(days), "periods": periods},
             "teachers": [{"id": t, "name": t, **extra} for t, extra in teachers.items()],
-            "groups": [{"id": g, "name": g, "size": 20, **extra} for g, extra in groups.items()],
+            "sections": [{"id": g, "name": g} for g in groups],
+            "groups": [
+                {"id": g, "name": g, "section_id": g, "size": 20, **extra}
+                for g, extra in groups.items()
+            ],
             "rooms": [
                 {"id": f"R{i}", "name": f"R{i}", "capacity": 30} for i in range(len(lessons))
             ],

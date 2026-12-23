@@ -15,10 +15,10 @@ from app.mapping import (
     instance_data,
     is_empty,
     store_instance,
-    unsupported,
 )
 from app.routers.deps import EstablishmentDep, SessionDep
 from app.schemas import ImportSummary, ValidationReport
+from solver.legacy import upgrade
 from solver.models import Instance
 
 router = APIRouter(
@@ -35,7 +35,8 @@ _MINI_INSTANCE: dict[str, Any] = {
     },
     "teachers": [{"id": "T1", "name": "Mme Ben Salah"}],
     "rooms": [{"id": "R1", "name": "Salle 1", "capacity": 30}],
-    "groups": [{"id": "G1", "name": "Groupe 1", "size": 22}],
+    "sections": [{"id": "L1", "name": "1re année"}],
+    "groups": [{"id": "G1", "name": "Groupe 1", "section_id": "L1", "size": 22}],
     "subjects": [{"id": "MATH", "name": "Mathématiques"}],
     "lessons": [
         {
@@ -102,7 +103,7 @@ def validate(
         ),
     ] = None,
 ) -> ValidationReport:
-    return _report(body if body is not None else instance_data(session, establishment))
+    return _report(upgrade(body)[0] if body is not None else instance_data(session, establishment))
 
 
 @router.get(
@@ -124,7 +125,9 @@ def export(establishment: EstablishmentDep, session: SessionDep) -> JSONResponse
     summary="Import an Instance JSON",
     description="Validates the whole document first (422 with every problem). Refused "
     "with 409 if the establishment already has data, unless `replace=true`. Subjects "
-    "already there keep their colour; new ones get the first free colours.",
+    "already there keep their colour; new ones get the first free colours. A document "
+    "written before sections existed is converted: each group without a section gets "
+    "its own (listed in `converted_groups`).",
 )
 def import_instance(
     establishment: EstablishmentDep,
@@ -135,15 +138,13 @@ def import_instance(
     ],
     replace: Annotated[bool, Query(description="Replace the existing data")] = False,
 ) -> ImportSummary:
+    body, converted = upgrade(body)
     try:
         instance = Instance.model_validate(body)
     except ValidationError as exc:
         raise unprocessable(
             "the document is not a valid instance", validation_items(exc, body)
         ) from exc
-    refused = unsupported(instance)
-    if refused is not None:
-        raise refused
     empty = is_empty(session, establishment.id)
     if not empty and not replace:
         raise conflict("the establishment already has data; use replace=true to replace it")
@@ -162,7 +163,10 @@ def import_instance(
         replaced=not empty,
         teachers=len(instance.teachers),
         rooms=len(instance.rooms),
+        sections=len(instance.sections),
         groups=len(instance.groups),
+        subgroups=len(instance.subgroups),
         subjects=len(instance.subjects),
         lessons=len(instance.lessons),
+        converted_groups=converted,
     )

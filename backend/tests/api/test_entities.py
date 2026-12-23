@@ -49,7 +49,7 @@ def test_lists_keep_creation_order(client: TestClient) -> None:
     ("path", "body", "patch", "field"),
     [
         ("rooms", {"id": "R9", "name": "Salle 9", "capacity": 30}, {"capacity": 40}, "capacity"),
-        ("groups", {"id": "G9", "name": "Groupe 9", "size": 20}, {"size": 25}, "size"),
+        ("sections", {"id": "SEC9", "name": "Section 9"}, {"name": "L1"}, "name"),
         ("subjects", {"id": "S9", "name": "Physique"}, {"room_kind": "lab"}, "room_kind"),
     ],
 )

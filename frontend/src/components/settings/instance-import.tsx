@@ -38,9 +38,15 @@ export function useInstanceImport(
   const send = async (doc: Doc, replace: boolean) => {
     setBusy(true);
     try {
-      const { replaced: _replaced, ...counts } = await instance.import(e, doc, replace);
+      const {
+        replaced: _replaced,
+        converted_groups,
+        ...counts
+      } = await instance.import(e, doc, replace);
       void _replaced;
       toast.success(t("importDone", counts));
+      if (converted_groups?.length)
+        toast.info(t("importConverted", { count: converted_groups.length }));
       onDone();
       client.setQueryData(keys.validation(e), null);
       await client.invalidateQueries({ queryKey: keys.establishment(e) });

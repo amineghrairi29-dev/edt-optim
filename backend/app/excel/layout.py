@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.excel.values import fold, text
-from solver.models import Weights
+from solver.models import SessionKind, Weights
 
 MAX_DATA_ROWS = 2000  # per sheet
 MAX_COLUMNS = 30
@@ -62,6 +62,7 @@ class Sheet:
 
 
 _ID_NOTE = "Lettres, chiffres, - et _ (sans espace). Unique dans la feuille."
+_AUDIENCE_NOTE = "Public du cours : remplir une seule colonne parmi Section, Groupe et Sous-groupe."
 _KIND_NOTE = (
     "Type de salle : « standard » si vide. Une matière va dans une salle du même type, "
     "assez grande pour le groupe. Exemples : standard, labo_info, atelier."
@@ -114,16 +115,63 @@ ROOMS = Sheet(
     collection="rooms",
     entity="room",
 )
+SECTIONS = Sheet(
+    name="Sections",
+    columns=(
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
+        Column("name", "Nom", 32),
+    ),
+    example=("L1-GEST", "1re année Gestion"),
+    collection="sections",
+    entity="section",
+    optional=True,  # absent: each group is alone in its own section
+)
 GROUPS = Sheet(
     name="Groupes",
     columns=(
         Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
         Column("name", "Nom", 28),
-        Column("size", "Effectif", 12, note="Nombre d'élèves du groupe."),
+        Column(
+            "section_id",
+            "Section",
+            16,
+            required=False,
+            note="Identifiant d'une section (feuille Sections). Vide : le groupe forme seul "
+            "sa propre section, de même identifiant.",
+            is_id=True,
+        ),
+        Column(
+            "size",
+            "Effectif",
+            12,
+            required=False,
+            note="Nombre d'élèves du groupe. Vide si le groupe est divisé en sous-groupes "
+            "(son effectif est alors la somme des leurs).",
+        ),
     ),
-    example=("G1", "1re année A", 24),
+    example=("G1", "1re année Gestion G1", "L1-GEST", 24),
     collection="groups",
     entity="group",
+)
+SUBGROUPS = Sheet(
+    name="Sous-groupes",
+    columns=(
+        Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
+        Column("name", "Nom", 24),
+        Column(
+            "group_id",
+            "Groupe",
+            16,
+            note="Identifiant du groupe divisé (feuille Groupes).",
+            is_id=True,
+        ),
+        Column("size", "Effectif", 12, note="Nombre d'élèves du sous-groupe."),
+    ),
+    example=("G1-A", "G1 A", "G1", 12),
+    collection="subgroups",
+    entity="subgroup",
+    optional=True,  # absent: no group is split
+    aliases=("Sous groupes", "Sousgroupes"),
 )
 SUBJECTS = Sheet(
     name="Matières",
@@ -133,8 +181,20 @@ SUBJECTS = Sheet(
         Column(
             "room_kind", "Type de salle", 18, required=False, note=_KIND_NOTE, aliases=("Type",)
         ),
+        *(
+            Column(
+                f"room_kinds.{kind.value}",
+                f"Salle {kind.value}",
+                12,
+                required=False,
+                note=f"Type de salle des séances {kind.value} de cette matière, avant la "
+                "colonne Type de salle. Vide : Type de salle, sinon le défaut de "
+                "l'établissement (feuille Types de séance).",
+            )
+            for kind in SessionKind
+        ),
     ),
-    example=("MATH", "Mathématiques", "standard"),
+    example=("MATH", "Mathématiques", None, None, None, None, None),
     collection="subjects",
     entity="subject",
 )
@@ -143,11 +203,29 @@ LESSONS = Sheet(
     columns=(
         Column("id", "Identifiant", 16, note=_ID_NOTE, aliases=("Id", "Code"), is_id=True),
         Column(
+            "section_id",
+            "Section",
+            14,
+            required=False,
+            note=_AUDIENCE_NOTE + " Section : le cours réunit tous ses groupes (cours magistral).",
+            is_id=True,
+        ),
+        Column(
             "group_id",
             "Groupe",
-            16,
-            note="Identifiant d'un groupe (feuille Groupes).",
+            14,
+            required=False,
+            note=_AUDIENCE_NOTE + " Groupe : feuille Groupes.",
             is_id=True,
+        ),
+        Column(
+            "subgroup_id",
+            "Sous-groupe",
+            14,
+            required=False,
+            note=_AUDIENCE_NOTE + " Sous-groupe : feuille Sous-groupes.",
+            is_id=True,
+            aliases=("Sous groupe",),
         ),
         Column(
             "subject_id",
@@ -177,13 +255,30 @@ LESSONS = Sheet(
             note="Nombre de créneaux consécutifs d'une séance. Vide : 1.",
             aliases=("Durée",),
         ),
+        Column(
+            "kind",
+            "Type",
+            10,
+            required=False,
+            note="Type de séance : C (cours magistral), TD, TP ou CI (cours intégré). Vide : TD.",
+            aliases=("Type de séance",),
+        ),
+        Column(
+            "room_kind",
+            "Type de salle",
+            16,
+            required=False,
+            note="Pour ce cours seulement, avant la matière et l'établissement. Vide : "
+            "celui de la matière.",
+        ),
     ),
-    example=("C1", "G1", "MATH", "T1", 2, 1),
+    example=("C1", None, "G1", None, "MATH", "T1", 2, 1, "TD", None),
     collection="lessons",
     entity="lesson",
 )
 
 RESOURCE_TEACHER, RESOURCE_ROOM, RESOURCE_GROUP = "Enseignant", "Salle", "Groupe"
+RESOURCE_SECTION, RESOURCE_SUBGROUP = "Section", "Sous-groupe"
 NATURE_UNAVAILABLE, NATURE_AVOID = "Indisponible", "À éviter"
 
 SLOTS = Sheet(
@@ -193,14 +288,14 @@ SLOTS = Sheet(
             "resource",
             "Ressource",
             16,
-            note="Enseignant, Salle ou Groupe.",
+            note="Enseignant, Salle, Section, Groupe ou Sous-groupe.",
             aliases=("Type", "Type de ressource"),
         ),
         Column(
             "id",
             "Identifiant",
             16,
-            note="Identifiant de l'enseignant, de la salle ou du groupe.",
+            note="Identifiant de la ressource, dans sa feuille.",
             aliases=("Id", "Code"),
             is_id=True,
         ),
@@ -252,10 +347,39 @@ WEIGHTS = Sheet(
     optional=True,
 )
 
-SHEETS = (GRID, TEACHERS, ROOMS, GROUPS, SUBJECTS, LESSONS, SLOTS, WEIGHTS)
-ENTITY_SHEETS = (TEACHERS, ROOMS, GROUPS, SUBJECTS, LESSONS)
+SESSION_KINDS = Sheet(
+    name="Types de séance",
+    columns=(
+        Column("kind", "Type", 10, note="C, TD, TP ou CI."),
+        Column(
+            "room_kind",
+            "Type de salle",
+            18,
+            required=False,
+            note="Type de salle par défaut des séances de ce type, quand ni le cours ni sa "
+            "matière n'en donnent. Vide : valeur par défaut.",
+        ),
+    ),
+    entity="session_room_kinds",
+    optional=True,  # absent: C amphi, TD standard, TP lab_info, CI standard
+)
+
+SHEETS = (
+    GRID,
+    TEACHERS,
+    ROOMS,
+    SECTIONS,
+    GROUPS,
+    SUBGROUPS,
+    SUBJECTS,
+    LESSONS,
+    SLOTS,
+    SESSION_KINDS,
+    WEIGHTS,
+)
+ENTITY_SHEETS = (TEACHERS, ROOMS, SECTIONS, GROUPS, SUBGROUPS, SUBJECTS, LESSONS)
 SHEET_OF_COLLECTION = {s.collection: s for s in ENTITY_SHEETS}
-SHEET_OF_ENTITY = {s.entity: s for s in (*ENTITY_SHEETS, GRID, WEIGHTS)}
+SHEET_OF_ENTITY = {s.entity: s for s in (*ENTITY_SHEETS, GRID, SESSION_KINDS, WEIGHTS)}
 
 README_TITLE = "Lisez-moi"
 README = (
@@ -268,8 +392,11 @@ README = (
     "Jours : Lundi, Lun, الاثنين... Heures : 8h30, 08:30 ou 8:30.",
     "Identifiants : lettres, chiffres, - et _ (sans espace). Leurs colonnes sont au format "
     "Texte : 007 reste 007. Si vous les collez d'ailleurs, gardez ce format.",
-    "Les cours et les indisponibilités désignent enseignants, salles et groupes par leur "
-    "identifiant.",
+    "Les cours et les indisponibilités désignent enseignants, salles, sections, groupes et "
+    "sous-groupes par leur identifiant.",
+    "Publics : une section réunit des groupes (cours magistraux communs) ; un groupe peut "
+    "être divisé en sous-groupes (TP). Un cours vise une section, un groupe ou un "
+    "sous-groupe. Un groupe sans section forme seul sa propre section.",
     "Rien n'est enregistré avant la confirmation : l'aperçu signale chaque erreur avec sa "
     "feuille, sa ligne et sa colonne.",
 )

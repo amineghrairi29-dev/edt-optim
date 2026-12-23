@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.excel import layout
 from app.excel import values as vals
 from app.excel.upload import RejectedFileError
+from solver.legacy import section_id_for
 from solver.models import (
     CONSISTENCY_ERROR,
     GRID_DUPLICATE_DAY,
@@ -28,6 +29,7 @@ from solver.models import (
     Instance,
     Issue,
     IssueCode,
+    SessionKind,
     TimeGrid,
     TimeSlot,
     consistency_issues,
@@ -57,7 +59,9 @@ class ExcelCounts(BaseModel):
     periods: int = 0
     teachers: int = 0
     rooms: int = 0
+    sections: int = 0
     groups: int = 0
+    subgroups: int = 0
     subjects: int = 0
     lessons: int = 0
     unavailable: int = 0  # slots, all resources
@@ -112,6 +116,11 @@ _RESOURCES = {
     "salles": "room",
     "groupe": "group",
     "groupes": "group",
+    "section": "section",
+    "sections": "section",
+    "sous groupe": "subgroup",
+    "sous groupes": "subgroup",
+    "sousgroupe": "subgroup",
 }
 _NATURES = {
     "indisponible": "unavailable",
@@ -124,9 +133,20 @@ _NATURES = {
     "evite": "avoid",
     "voeu": "avoid",
 }
-_COLLECTION_OF_ENTITY = {"teacher": "teachers", "room": "rooms", "group": "groups"}
+_COLLECTION_OF_ENTITY = {
+    "teacher": "teachers",
+    "room": "rooms",
+    "section": "sections",
+    "group": "groups",
+    "subgroup": "subgroups",
+}
+# Column of the cell an issue points at (in the row of its entity).
 _LESSON_COLUMN = {
+    IssueCode.UNKNOWN_SECTION: "section_id",
     IssueCode.UNKNOWN_GROUP: "group_id",
+    IssueCode.UNKNOWN_SUBGROUP: "subgroup_id",
+    IssueCode.GROUP_SIZE_MISSING: "size",
+    IssueCode.GROUP_SIZE_WITH_SUBGROUPS: "size",
     IssueCode.UNKNOWN_SUBJECT: "subject_id",
     IssueCode.UNKNOWN_TEACHER: "teacher_id",
     IssueCode.DURATION_EXCEEDS_BLOCK: "duration",
@@ -137,6 +157,7 @@ _PARSERS: dict[str, Callable[[Any], Any]] = {
     "size": vals.integer,
     "sessions_per_week": vals.integer,
     "duration": vals.integer,
+    "kind": lambda value: _session_kind(value),  # lessons (a room's kind is read apart)
 }
 
 
@@ -230,8 +251,10 @@ class _Reader:
         self._grid(sheets[layout.GRID.name])
         for spec in layout.ENTITY_SHEETS:
             self._entities(spec, sheets[spec.name])
+        self._own_sections()
         self._references()
         self._slot_sheet(sheets[layout.SLOTS.name])
+        self._session_kinds(sheets[layout.SESSION_KINDS.name])
         self._weights(sheets[layout.WEIGHTS.name])
         instance = self._validate()
         order = [self.titles.get(s.name, s.name) for s in layout.SHEETS]
@@ -329,7 +352,8 @@ class _Reader:
         items: list[dict[str, Any]] = []
         self.data[spec.collection] = items
         if ws is None:
-            self.failed.append((spec.collection,))
+            if not spec.optional:
+                self.failed.append((spec.collection,))
             return
         for at, raw in self._read(spec, ws):
             loc: tuple[str | int, ...] = (spec.collection, len(items))
@@ -337,9 +361,17 @@ class _Reader:
             item: dict[str, Any] = {}
             for column in spec.columns:
                 key = column.key
-                if key in ("kind", "room_kind"):
+                if (
+                    key == "room_kind"
+                    or key.startswith("room_kinds.")
+                    or (key == "kind" and spec is layout.ROOMS)
+                ):
                     if not vals.is_blank(raw.get(key)):
-                        item[key] = self._room_kind(at, key, raw[key])
+                        kind = self._room_kind(at, key, raw[key])
+                        if key.startswith("room_kinds."):
+                            item.setdefault("room_kinds", {})[key.split(".", 1)[1]] = kind
+                        else:
+                            item[key] = kind
                     continue
                 parse = _PARSERS.get(key, vals.identifier)
                 value = (
@@ -398,16 +430,50 @@ class _Reader:
         )
         return fixed
 
-    def _references(self) -> None:
-        for i, lesson in enumerate(self.data.get("lessons", [])):
-            at = self.rows[("lessons", i)]
-            for key, collection in (
-                ("group_id", "groups"),
-                ("subject_id", "subjects"),
-                ("teacher_id", "teachers"),
+    def _own_sections(self) -> None:
+        """A group without a section forms its own (same id and name), said by a warning."""
+        sections = self.data.setdefault("sections", [])
+        taken = {str(s.get("id")) for s in sections}
+        for i, group in enumerate(self.data.get("groups", [])):
+            if (
+                "section_id" in group
+                or "id" not in group
+                or ("groups", i, "section_id") in (self.failed)
             ):
-                if key in lesson:
-                    lesson[key] = self._resolve(collection, lesson[key], at, key) or lesson[key]
+                continue
+            section_id = section_id_for(group["id"], taken)
+            taken.add(section_id)
+            sections.append({"id": section_id, "name": group.get("name", group["id"])})
+            group["section_id"] = section_id
+            self.warn(
+                "excel_group_own_section",
+                f"group '{group['id']}' has no section: it forms its own, '{section_id}'",
+                self.rows[("groups", i)],
+                "section_id",
+                "",
+                section_id,
+            )
+
+    def _references(self) -> None:
+        for collection, refs in (
+            ("groups", (("section_id", "sections"),)),
+            ("subgroups", (("group_id", "groups"),)),
+            (
+                "lessons",
+                (
+                    ("section_id", "sections"),
+                    ("group_id", "groups"),
+                    ("subgroup_id", "subgroups"),
+                    ("subject_id", "subjects"),
+                    ("teacher_id", "teachers"),
+                ),
+            ),
+        ):
+            for i, item in enumerate(self.data.get(collection, [])):
+                at = self.rows[(collection, i)]
+                for key, target in refs:
+                    if key in item:
+                        item[key] = self._resolve(target, item[key], at, key) or item[key]
 
     def _slot_sheet(self, ws: ReadOnlyWorksheet | None) -> None:
         if ws is None:
@@ -488,6 +554,20 @@ class _Reader:
             value=vals.text(value),
         )
 
+    def _session_kinds(self, ws: ReadOnlyWorksheet | None) -> None:
+        if ws is None:
+            return
+        kinds: dict[str, str] = {}
+        for at, raw in self._read(layout.SESSION_KINDS, ws):
+            loc = ("session_room_kinds", at.row)
+            kind = self.cell(at, raw, "kind", _session_kind, loc)
+            if kind is None:
+                continue
+            self.rows[("session_room_kinds", kind)] = at
+            if not vals.is_blank(raw.get("room_kind")):
+                kinds[kind] = self._room_kind(at, "room_kind", raw["room_kind"])
+        self.data["session_room_kinds"] = kinds
+
     def _weights(self, ws: ReadOnlyWorksheet | None) -> None:
         if ws is None:
             return
@@ -542,6 +622,10 @@ class _Reader:
         key: str | None = None
         if loc[:1] == ("weights",):
             sheet, key = layout.WEIGHTS, "weight"
+        elif loc[:1] == ("session_room_kinds",):
+            sheet, key = layout.SESSION_KINDS, "room_kind"
+        elif len(loc) > 3 and loc[2] == "room_kinds":
+            key = f"room_kinds.{loc[3]}"
         elif len(loc) > 2 and isinstance(loc[2], str):
             key = loc[2]
         if at is not None:
@@ -634,7 +718,9 @@ class _Reader:
             periods=len(grid.get("periods", [])),
             teachers=len(self.data.get("teachers", [])),
             rooms=len(self.data.get("rooms", [])),
+            sections=len(self.data.get("sections", [])),
             groups=len(self.data.get("groups", [])),
+            subgroups=len(self.data.get("subgroups", [])),
             subjects=len(self.data.get("subjects", [])),
             lessons=len(self.data.get("lessons", [])),
             unavailable=len({(s.entity, s.id, s.slot) for s in self.slots if s.kind != "avoid"}),
@@ -663,9 +749,19 @@ def _resource(value: Any) -> str:
     if found is None:
         raise vals.CellError(
             "excel_unknown_resource_type",
-            f"Enseignant, Salle or Groupe expected, got '{vals.text(value)}'",
+            f"Enseignant, Salle, Section, Groupe or Sous-groupe expected, got '{vals.text(value)}'",
         )
     return found
+
+
+def _session_kind(value: Any) -> str:
+    folded = vals.fold(vals.text(value)).replace(" ", "").upper()
+    if folded not in SessionKind.__members__:
+        raise vals.CellError(
+            "excel_invalid_session_kind",
+            f"C, TD, TP or CI expected, got '{vals.text(value)}'",
+        )
+    return SessionKind[folded].value
 
 
 def _nature(value: Any) -> str:

@@ -8,83 +8,13 @@ business rule.
 import uuid
 from typing import Any
 
-from pydantic import BaseModel
 from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.db import models as db
-from app.errors import ApiError, ErrorItem, unprocessable
 from solver import models as sm
 
 WEEK = list(sm.Day)
-
-# --- what the database cannot store yet ------------------------------------------------
-# Sections, subgroups, session kinds and room kind overrides exist in the solver models
-# but not yet in the database (step A1b). Refuse them clearly rather than drop them.
-
-NOT_SUPPORTED_YET = "not_supported_yet"
-
-
-def _unsupported_in(item: BaseModel) -> list[str]:
-    reasons: list[str] = []
-    if isinstance(item, sm.Group):
-        if item.section_id is not None:
-            reasons.append("a group's section")
-        if item.size is None:
-            reasons.append("a group without a size (subgroups)")
-    elif isinstance(item, sm.Subject):
-        if item.room_kinds != sm.SubjectRoomKinds():
-            reasons.append("a subject's room kinds per session kind")
-    elif isinstance(item, sm.Lesson):
-        if item.group_id is None:
-            reasons.append("a lesson for a section or a subgroup")
-        if item.kind is not sm.SessionKind.TD:
-            reasons.append(f"session kind {item.kind} (only TD for now)")
-        if item.room_kind is not None:
-            reasons.append("a lesson's own room kind")
-    return reasons
-
-
-def unsupported(item: BaseModel) -> ApiError | None:
-    """A 422 ``not_supported_yet`` error if ``item`` (an entity or a whole Instance) holds
-    something the database cannot store yet, else None."""
-    items: list[ErrorItem] = []
-
-    def add(entity: str | None, entity_id: str | None, reasons: list[str]) -> None:
-        for reason in reasons:
-            where = f"{entity} '{entity_id}': " if entity else ""
-            items.append(
-                ErrorItem(
-                    code=NOT_SUPPORTED_YET,
-                    message=f"{where}{reason} cannot be saved yet",
-                    entity=entity,
-                    id=entity_id,
-                )
-            )
-
-    if isinstance(item, sm.Instance):
-        if item.sections:
-            add(None, None, ["sections"])
-        if item.subgroups:
-            add(None, None, ["subgroups"])
-        if item.session_room_kinds != sm.SessionRoomKinds():
-            add(None, None, ["default room kinds per session kind"])
-        entities: list[
-            tuple[str, tuple[sm.Group, ...] | tuple[sm.Subject, ...] | tuple[sm.Lesson, ...]]
-        ] = [
-            ("group", item.groups),
-            ("subject", item.subjects),
-            ("lesson", item.lessons),
-        ]
-        for label, rows in entities:
-            for row in rows:
-                add(label, row.id, _unsupported_in(row))
-    else:
-        label = type(item).__name__.lower()
-        add(label, getattr(item, "id", None), _unsupported_in(item))
-    if not items:
-        return None
-    return unprocessable("; ".join(i.message for i in items), items)
 
 
 def _slots(rows: list[Any]) -> list[dict[str, Any]]:
@@ -116,23 +46,64 @@ def room_data(row: db.Room) -> dict[str, Any]:
     }
 
 
+def section_data(row: db.Section) -> dict[str, Any]:
+    return {"id": row.id, "name": row.name, "unavailable": _slots(row.slots)}
+
+
 def group_data(row: db.StudentGroup) -> dict[str, Any]:
-    return {"id": row.id, "name": row.name, "size": row.size, "unavailable": _slots(row.slots)}
+    data: dict[str, Any] = {"id": row.id, "name": row.name, "section_id": row.section_id}
+    if row.size is not None:
+        data["size"] = row.size
+    data["unavailable"] = _slots(row.slots)
+    return data
+
+
+def subgroup_data(row: db.Subgroup) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "name": row.name,
+        "group_id": row.group_id,
+        "size": row.size,
+        "unavailable": _slots(row.slots),
+    }
+
+
+# Subject column of the room kind of each session kind.
+_SUBJECT_KIND_COLUMN = {
+    sm.SessionKind.C: "room_kind_c",
+    sm.SessionKind.TD: "room_kind_td",
+    sm.SessionKind.TP: "room_kind_tp",
+    sm.SessionKind.CI: "room_kind_ci",
+}
 
 
 def subject_data(row: db.Subject) -> dict[str, Any]:
-    return {"id": row.id, "name": row.name, "room_kind": row.room_kind}
+    data: dict[str, Any] = {"id": row.id, "name": row.name, "room_kind": row.room_kind}
+    by_kind = {
+        kind.value: getattr(row, column)
+        for kind, column in _SUBJECT_KIND_COLUMN.items()
+        if getattr(row, column) is not None
+    }
+    if by_kind:
+        data["room_kinds"] = by_kind
+    return data
 
 
 def lesson_data(row: db.Lesson) -> dict[str, Any]:
-    return {
-        "id": row.id,
-        "group_id": row.group_id,
+    data: dict[str, Any] = {"id": row.id}
+    for key in ("section_id", "group_id", "subgroup_id"):
+        if getattr(row, key) is not None:
+            data[key] = getattr(row, key)
+    data |= {
         "subject_id": row.subject_id,
         "teacher_id": row.teacher_id,
         "sessions_per_week": row.sessions_per_week,
         "duration": row.duration,
+        "kind": row.kind.value,
     }
+    if row.room_kind is not None:
+        data["room_kind"] = row.room_kind
+    return data
 
 
 def grid_data(row: db.TimeGrid) -> dict[str, Any]:
@@ -173,26 +144,46 @@ def write_room(session: Session, row: db.Room, room: sm.Room) -> None:
     )
 
 
+def write_section(session: Session, row: db.Section, section: sm.Section) -> None:
+    row.name = section.name
+    _replace_slots(
+        session,
+        row.slots,
+        [db.SectionSlot(day=s.day, period=s.period) for s in section.unavailable],
+    )
+
+
 def write_group(session: Session, row: db.StudentGroup, group: sm.Group) -> None:
-    assert group.size is not None, "refused by unsupported() first"
-    row.name, row.size = group.name, group.size
+    row.name, row.section_id, row.size = group.name, group.section_id, group.size
     _replace_slots(
         session, row.slots, [db.GroupSlot(day=s.day, period=s.period) for s in group.unavailable]
     )
 
 
+def write_subgroup(session: Session, row: db.Subgroup, subgroup: sm.Subgroup) -> None:
+    row.name, row.group_id, row.size = subgroup.name, subgroup.group_id, subgroup.size
+    _replace_slots(
+        session,
+        row.slots,
+        [db.SubgroupSlot(day=s.day, period=s.period) for s in subgroup.unavailable],
+    )
+
+
 def write_subject(_: Session, row: db.Subject, subject: sm.Subject) -> None:
     row.name, row.room_kind = subject.name, subject.room_kind
+    for kind, column in _SUBJECT_KIND_COLUMN.items():
+        setattr(row, column, getattr(subject.room_kinds, kind.value))
 
 
 def write_lesson(_: Session, row: db.Lesson, lesson: sm.Lesson) -> None:
-    assert lesson.group_id is not None, "refused by unsupported() first"
-    row.group_id, row.subject_id, row.teacher_id = (
+    row.section_id, row.group_id, row.subgroup_id = (
+        lesson.section_id,
         lesson.group_id,
-        lesson.subject_id,
-        lesson.teacher_id,
+        lesson.subgroup_id,
     )
+    row.subject_id, row.teacher_id = lesson.subject_id, lesson.teacher_id
     row.sessions_per_week, row.duration = lesson.sessions_per_week, lesson.duration
+    row.kind, row.room_kind = lesson.kind, lesson.room_kind
 
 
 def _replace_slots[S](session: Session, current: list[S], new: list[S]) -> None:
@@ -247,10 +238,13 @@ def instance_data(session: Session, establishment: db.Establishment) -> dict[str
         data["grid"] = grid_data(grid)
     data["teachers"] = [teacher_data(r) for r in _rows(session, db.Teacher, eid)]
     data["rooms"] = [room_data(r) for r in _rows(session, db.Room, eid)]
+    data["sections"] = [section_data(r) for r in _rows(session, db.Section, eid)]
     data["groups"] = [group_data(r) for r in _rows(session, db.StudentGroup, eid)]
+    data["subgroups"] = [subgroup_data(r) for r in _rows(session, db.Subgroup, eid)]
     data["subjects"] = [subject_data(r) for r in _rows(session, db.Subject, eid)]
     data["lessons"] = [lesson_data(r) for r in _rows(session, db.Lesson, eid)]
     data["weights"] = dict(establishment.weights)
+    data["session_room_kinds"] = dict(establishment.session_room_kinds)
     return data
 
 
@@ -267,15 +261,25 @@ def is_empty(session: Session, establishment_id: uuid.UUID) -> bool:
 
 
 _INSTANCE_TABLES: tuple[Any, ...] = (
-    # Lessons first: they reference teachers, groups and subjects. Slots and periods cascade.
+    # Referencing tables first: lessons, then subgroups, groups and sections. Slots and
+    # periods cascade.
     db.Lesson,
     db.Teacher,
     db.Room,
+    db.Subgroup,
     db.StudentGroup,
+    db.Section,
     db.Subject,
     db.TimeGrid,
 )
-_CASCADED: tuple[type, ...] = (db.TeacherSlot, db.RoomSlot, db.GroupSlot, db.Period)
+_CASCADED: tuple[type, ...] = (
+    db.TeacherSlot,
+    db.RoomSlot,
+    db.SectionSlot,
+    db.GroupSlot,
+    db.SubgroupSlot,
+    db.Period,
+)
 
 
 def clear_instance(session: Session, establishment_id: uuid.UUID) -> None:
@@ -297,6 +301,7 @@ def store_instance(
     eid = establishment.id
     write_grid(session, eid, instance.grid)
     establishment.weights = instance.weights.model_dump()
+    establishment.session_room_kinds = instance.session_room_kinds.model_dump()
     for position, teacher in enumerate(instance.teachers):
         t_row = db.Teacher(establishment_id=eid, id=teacher.id, position=position)
         write_teacher(session, t_row, teacher)
@@ -305,10 +310,20 @@ def store_instance(
         r_row = db.Room(establishment_id=eid, id=room.id, position=position)
         write_room(session, r_row, room)
         session.add(r_row)
+    for position, section in enumerate(instance.sections):
+        c_row = db.Section(establishment_id=eid, id=section.id, position=position)
+        write_section(session, c_row, section)
+        session.add(c_row)
+    session.flush()  # sections before their groups, groups before their subgroups
     for position, group in enumerate(instance.groups):
         g_row = db.StudentGroup(establishment_id=eid, id=group.id, position=position)
         write_group(session, g_row, group)
         session.add(g_row)
+    session.flush()
+    for position, subgroup in enumerate(instance.subgroups):
+        u_row = db.Subgroup(establishment_id=eid, id=subgroup.id, position=position)
+        write_subgroup(session, u_row, subgroup)
+        session.add(u_row)
     for position, subject in enumerate(instance.subjects):
         s_row = db.Subject(establishment_id=eid, id=subject.id, position=position)
         write_subject(session, s_row, subject)

@@ -45,9 +45,13 @@
     { "id": "R1", "name": "Salle 1", "capacity": 30 },
     { "id": "LAB", "name": "Labo info", "capacity": 24, "kind": "lab_info" }
   ],
+  "sections": [
+    { "id": "G1", "name": "Groupe 1" },
+    { "id": "G2", "name": "Groupe 2" }
+  ],
   "groups": [
-    { "id": "G1", "name": "Groupe 1", "size": 22 },
-    { "id": "G2", "name": "Groupe 2", "size": 18 }
+    { "id": "G1", "name": "Groupe 1", "section_id": "G1", "size": 22 },
+    { "id": "G2", "name": "Groupe 2", "section_id": "G2", "size": 18 }
   ],
   "subjects": [
     { "id": "MATH", "name": "Mathématiques" },

@@ -147,7 +147,8 @@ def planted_case(seed: int) -> PlantedCase:
             "grid": grid,
             "teachers": teachers,
             "rooms": rooms,
-            "groups": groups,
+            "sections": [{"id": g["id"], "name": g["name"]} for g in groups],
+            "groups": [{**g, "section_id": g["id"]} for g in groups],
             "subjects": subjects,
             "lessons": lessons,
         }

@@ -71,7 +71,7 @@ def reach(instance: Instance) -> dict[str, Reach]:
 
     def section_of(group_id: str) -> list[tuple[Node, frozenset[TimeSlot]]]:
         section_id = groups[group_id].section_id
-        if section_id is None or section_id not in sections:
+        if section_id not in sections:
             return []
         return [(("section", section_id), sections[section_id].unavailable)]
 

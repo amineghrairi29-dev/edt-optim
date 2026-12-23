@@ -285,6 +285,16 @@
             "title": "Rooms",
             "type": "integer"
           },
+          "sections": {
+            "default": 0,
+            "title": "Sections",
+            "type": "integer"
+          },
+          "subgroups": {
+            "default": 0,
+            "title": "Subgroups",
+            "type": "integer"
+          },
           "subjects": {
             "default": 0,
             "title": "Subjects",
@@ -519,7 +529,7 @@
       },
       "Group": {
         "additionalProperties": false,
-        "description": "A tutorial group of a section.\n\n``size`` is required for a group without subgroups, and forbidden for a group with\nsubgroups (its size is then the sum of theirs); checked on ``Instance``.\n``section_id`` is optional until the database stores sections: a group without a\nsection is alone in its own implicit section.",
+        "description": "A tutorial group of a section.\n\n``size`` is required for a group without subgroups, and forbidden for a group with\nsubgroups (its size is then the sum of theirs); checked on ``Instance``.\nEvery group belongs to a section; a group taught alone is the only group of its\nsection (``solver.legacy`` converts documents written before sections existed).",
         "properties": {
           "id": {
             "maxLength": 64,
@@ -535,18 +545,11 @@
             "type": "string"
           },
           "section_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "minLength": 1,
-                "pattern": "^[A-Za-z0-9_-]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Section Id"
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Section Id",
+            "type": "string"
           },
           "size": {
             "anyOf": [
@@ -572,13 +575,15 @@
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "section_id"
         ],
         "title": "Group",
         "type": "object"
       },
       "GroupUpdate": {
         "additionalProperties": false,
+        "description": "``size: null`` removes the group's own size (a group split into subgroups).",
         "examples": [
           {
             "size": 24
@@ -597,6 +602,20 @@
               }
             ],
             "title": "Name"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
           },
           "size": {
             "anyOf": [
@@ -701,6 +720,14 @@
       },
       "ImportSummary": {
         "properties": {
+          "converted_groups": {
+            "description": "Groups of a document written before sections, each given its own section (same id and name)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Converted Groups",
+            "type": "array"
+          },
           "groups": {
             "title": "Groups",
             "type": "integer"
@@ -717,6 +744,14 @@
             "title": "Rooms",
             "type": "integer"
           },
+          "sections": {
+            "title": "Sections",
+            "type": "integer"
+          },
+          "subgroups": {
+            "title": "Subgroups",
+            "type": "integer"
+          },
           "subjects": {
             "title": "Subjects",
             "type": "integer"
@@ -730,7 +765,9 @@
           "replaced",
           "teachers",
           "rooms",
+          "sections",
           "groups",
+          "subgroups",
           "subjects",
           "lessons"
         ],
@@ -1005,6 +1042,7 @@
       },
       "LessonUpdate": {
         "additionalProperties": false,
+        "description": "Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the\naudience (the other two are cleared). ``room_kind: null`` removes the override.",
         "examples": [
           {
             "sessions_per_week": 3
@@ -1037,6 +1075,44 @@
             ],
             "title": "Group Id"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "room_kind": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Kind"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
           "sessions_per_week": {
             "anyOf": [
               {
@@ -1048,6 +1124,20 @@
               }
             ],
             "title": "Sessions Per Week"
+          },
+          "subgroup_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subgroup Id"
           },
           "subject_id": {
             "anyOf": [
@@ -1773,6 +1863,46 @@
         "title": "Section",
         "type": "object"
       },
+      "SectionUpdate": {
+        "additionalProperties": false,
+        "examples": [
+          {
+            "name": "L1 Gestion"
+          }
+        ],
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TimeSlot"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          }
+        },
+        "title": "SectionUpdate",
+        "type": "object"
+      },
       "SessionKind": {
         "description": "Kind of a teaching session.",
         "enum": [
@@ -2467,6 +2597,72 @@
         "title": "Subgroup",
         "type": "object"
       },
+      "SubgroupUpdate": {
+        "additionalProperties": false,
+        "examples": [
+          {
+            "size": 12
+          }
+        ],
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TimeSlot"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          }
+        },
+        "title": "SubgroupUpdate",
+        "type": "object"
+      },
       "Subject": {
         "additionalProperties": false,
         "description": "``room_kind`` applies to every session kind of the subject; ``room_kinds`` to the\nsession kinds it names, first. Without either, the establishment's default applies.",
@@ -2609,6 +2805,7 @@
       },
       "SubjectUpdate": {
         "additionalProperties": false,
+        "description": "``room_kind: null``: the establishment's default room kind of each session kind.",
         "examples": [
           {
             "room_kind": "lab_info"
@@ -2641,6 +2838,16 @@
               }
             ],
             "title": "Room Kind"
+          },
+          "room_kinds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubjectRoomKinds"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "SubjectUpdate",
@@ -4648,7 +4855,8 @@
                 "example": {
                   "value": {
                     "id": "G1",
-                    "name": "Développement web 1",
+                    "name": "Gestion 1 - G1",
+                    "section_id": "L1-GEST",
                     "size": 22
                   }
                 }
@@ -4807,7 +5015,7 @@
             "description": "Invalid data"
           }
         },
-        "summary": "Delete a group (refused while used by a lesson)",
+        "summary": "Delete a group (refused while it has subgroups or lessons)",
         "tags": [
           "groups"
         ]
@@ -5005,7 +5213,7 @@
     },
     "/establishments/{establishment_id}/import": {
       "post": {
-        "description": "Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`. Subjects already there keep their colour; new ones get the first free colours.",
+        "description": "Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`. Subjects already there keep their colour; new ones get the first free colours. A document written before sections existed is converted: each group without a section gets its own (listed in `converted_groups`).",
         "operationId": "import_instance_establishments__establishment_id__import_post",
         "parameters": [
           {
@@ -5058,6 +5266,7 @@
                       {
                         "id": "G1",
                         "name": "Groupe 1",
+                        "section_id": "L1",
                         "size": 22
                       }
                     ],
@@ -5075,6 +5284,12 @@
                         "capacity": 30,
                         "id": "R1",
                         "name": "Salle 1"
+                      }
+                    ],
+                    "sections": [
+                      {
+                        "id": "L1",
+                        "name": "1re année"
                       }
                     ],
                     "subjects": [
@@ -6816,6 +7031,642 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/sections": {
+      "get": {
+        "operationId": "list_sections_establishments__establishment_id__sections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Section"
+                  },
+                  "title": "Response List Sections Establishments  Establishment Id  Sections Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "List sections",
+        "tags": [
+          "sections"
+        ]
+      },
+      "post": {
+        "operationId": "create_section_establishments__establishment_id__sections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "example": {
+                  "value": {
+                    "id": "L1-GEST",
+                    "name": "1re année Gestion"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Section"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Section"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Create a section",
+        "tags": [
+          "sections"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/sections/{section_id}": {
+      "delete": {
+        "operationId": "delete_section_establishments__establishment_id__sections__section_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "section_id",
+            "required": true,
+            "schema": {
+              "title": "Section Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Delete a section (refused while it has groups or lessons)",
+        "tags": [
+          "sections"
+        ]
+      },
+      "get": {
+        "operationId": "get_section_establishments__establishment_id__sections__section_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "section_id",
+            "required": true,
+            "schema": {
+              "title": "Section Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Section"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Get a section",
+        "tags": [
+          "sections"
+        ]
+      },
+      "patch": {
+        "operationId": "update_section_establishments__establishment_id__sections__section_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "section_id",
+            "required": true,
+            "schema": {
+              "title": "Section Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Section"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Update a section",
+        "tags": [
+          "sections"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/session-room-kinds": {
+      "get": {
+        "operationId": "get_session_room_kinds_establishments__establishment_id__session_room_kinds_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRoomKinds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Get the default room kind of each session kind",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Used by the lessons whose subject names no room kind for their session kind (and that have no room kind of their own).",
+        "operationId": "put_session_room_kinds_establishments__establishment_id__session_room_kinds_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRoomKinds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRoomKinds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Replace the default room kind of each session kind",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/solves": {
       "get": {
         "operationId": "list_solves_establishments__establishment_id__solves_get",
@@ -7598,6 +8449,470 @@
         "summary": "Data of a solve (snapshot)",
         "tags": [
           "solves"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/subgroups": {
+      "get": {
+        "operationId": "list_subgroups_establishments__establishment_id__subgroups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Subgroup"
+                  },
+                  "title": "Response List Subgroups Establishments  Establishment Id  Subgroups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "List subgroups",
+        "tags": [
+          "subgroups"
+        ]
+      },
+      "post": {
+        "description": "A group split into subgroups has no size of its own: set its `size` to null (`POST .../validate` reports it otherwise).",
+        "operationId": "create_subgroup_establishments__establishment_id__subgroups_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "example": {
+                  "value": {
+                    "group_id": "G1",
+                    "id": "G1-A",
+                    "name": "G1 A",
+                    "size": 12
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Subgroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subgroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Create a subgroup",
+        "tags": [
+          "subgroups"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/subgroups/{subgroup_id}": {
+      "delete": {
+        "operationId": "delete_subgroup_establishments__establishment_id__subgroups__subgroup_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subgroup_id",
+            "required": true,
+            "schema": {
+              "title": "Subgroup Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Delete a subgroup (refused while used by a lesson)",
+        "tags": [
+          "subgroups"
+        ]
+      },
+      "get": {
+        "operationId": "get_subgroup_establishments__establishment_id__subgroups__subgroup_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subgroup_id",
+            "required": true,
+            "schema": {
+              "title": "Subgroup Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subgroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Get a subgroup",
+        "tags": [
+          "subgroups"
+        ]
+      },
+      "patch": {
+        "operationId": "update_subgroup_establishments__establishment_id__subgroups__subgroup_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subgroup_id",
+            "required": true,
+            "schema": {
+              "title": "Subgroup Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubgroupUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subgroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Update a subgroup",
+        "tags": [
+          "subgroups"
         ]
       }
     },
@@ -8775,6 +10090,7 @@
                       {
                         "id": "G1",
                         "name": "Groupe 1",
+                        "section_id": "L1",
                         "size": 22
                       }
                     ],
@@ -8792,6 +10108,12 @@
                         "capacity": 30,
                         "id": "R1",
                         "name": "Salle 1"
+                      }
+                    ],
+                    "sections": [
+                      {
+                        "id": "L1",
+                        "name": "1re année"
                       }
                     ],
                     "subjects": [

@@ -20,7 +20,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from app.excel import layout
 from app.excel.values import DAY_NAMES_FR, format_clock
-from solver.models import Day, Period, Weights
+from solver.models import Day, Period, SessionKind, SessionRoomKinds, Weights
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -60,6 +60,7 @@ def _workbook(data: dict[str, Any] | None) -> bytes:
     rows = _rows(data) if data is not None else {s.name: [] for s in layout.SHEETS}
     if data is None:
         rows[layout.WEIGHTS.name] = _weight_rows(Weights().model_dump())
+        rows[layout.SESSION_KINDS.name] = _session_kind_rows(SessionRoomKinds().model_dump())
     for spec in layout.SHEETS:
         ws = sheets[spec.name]
         for c, value in enumerate(spec.example_row, start=1):
@@ -116,15 +117,28 @@ def _range(spec: layout.Sheet, key: str) -> str:
 
 def _validations(wb: Workbook, sheets: dict[str, Worksheet]) -> None:
     days = ",".join(DAY_NAMES_FR.values())
-    resources = ",".join((layout.RESOURCE_TEACHER, layout.RESOURCE_ROOM, layout.RESOURCE_GROUP))
+    resources = ",".join(
+        (
+            layout.RESOURCE_TEACHER,
+            layout.RESOURCE_ROOM,
+            layout.RESOURCE_SECTION,
+            layout.RESOURCE_GROUP,
+            layout.RESOURCE_SUBGROUP,
+        )
+    )
+    session_kinds = ",".join(k.value for k in SessionKind)
     natures = ",".join((layout.NATURE_UNAVAILABLE, layout.NATURE_AVOID))
 
-    # Named ranges for the slots sheet: INDIRECT(<Ressource>) lists the ids of that sheet.
-    for name, spec in (
+    # Named ranges for the slots sheet: INDIRECT(<Ressource>) lists the ids of that sheet
+    # (a name cannot hold "-": Sous-groupe is named Sous_groupe).
+    for resource, spec in (
         (layout.RESOURCE_TEACHER, layout.TEACHERS),
         (layout.RESOURCE_ROOM, layout.ROOMS),
+        (layout.RESOURCE_SECTION, layout.SECTIONS),
         (layout.RESOURCE_GROUP, layout.GROUPS),
+        (layout.RESOURCE_SUBGROUP, layout.SUBGROUPS),
     ):
+        name = resource.replace("-", "_")
         wb.defined_names[name] = DefinedName(name, attr_text=_range(spec, "id"))
 
     def add(spec: layout.Sheet, key: str, formula: str) -> None:
@@ -140,12 +154,24 @@ def _validations(wb: Workbook, sheets: dict[str, Worksheet]) -> None:
 
     add(layout.GRID, "starts_block", '"Oui,Non"')
     add(layout.GRID, "day", f'"{days}"')
-    add(layout.SUBJECTS, "room_kind", _range(layout.ROOMS, "kind"))
+    rooms_kinds = _range(layout.ROOMS, "kind")
+    add(layout.GROUPS, "section_id", _range(layout.SECTIONS, "id"))
+    add(layout.SUBGROUPS, "group_id", _range(layout.GROUPS, "id"))
+    add(layout.SUBJECTS, "room_kind", rooms_kinds)
+    for kind in SessionKind:
+        add(layout.SUBJECTS, f"room_kinds.{kind.value}", rooms_kinds)
+    add(layout.LESSONS, "section_id", _range(layout.SECTIONS, "id"))
     add(layout.LESSONS, "group_id", _range(layout.GROUPS, "id"))
+    add(layout.LESSONS, "subgroup_id", _range(layout.SUBGROUPS, "id"))
+    add(layout.LESSONS, "kind", f'"{session_kinds}"')
+    add(layout.LESSONS, "room_kind", rooms_kinds)
+    add(layout.SESSION_KINDS, "kind", f'"{session_kinds}"')
+    add(layout.SESSION_KINDS, "room_kind", rooms_kinds)
     add(layout.LESSONS, "subject_id", _range(layout.SUBJECTS, "id"))
     add(layout.LESSONS, "teacher_id", _range(layout.TEACHERS, "id"))
     add(layout.SLOTS, "resource", f'"{resources}"')
-    add(layout.SLOTS, "id", f"INDIRECT(${_letter(layout.SLOTS, 'resource')}{layout.FIRST_ROW})")
+    resource_cell = f"${_letter(layout.SLOTS, 'resource')}{layout.FIRST_ROW}"
+    add(layout.SLOTS, "id", f'INDIRECT(SUBSTITUTE({resource_cell},"-","_"))')
     add(layout.SLOTS, "day", f'"{days}"')
     add(layout.SLOTS, "period", _range(layout.GRID, "start"))
     add(layout.SLOTS, "nature", f'"{natures}"')
@@ -185,23 +211,39 @@ def _rows(data: dict[str, Any]) -> dict[str, list[Sequence[Any]]]:
 
     teachers = data.get("teachers", [])
     rooms = data.get("rooms", [])
+    sections = data.get("sections", [])
     groups = data.get("groups", [])
+    subgroups = data.get("subgroups", [])
     return {
         layout.GRID.name: grid_rows,
         layout.TEACHERS.name: [(t["id"], t["name"]) for t in teachers],
         layout.ROOMS.name: [(r["id"], r["name"], r["capacity"], r.get("kind")) for r in rooms],
-        layout.GROUPS.name: [(g["id"], g["name"], g["size"]) for g in groups],
+        layout.SECTIONS.name: [(c["id"], c["name"]) for c in sections],
+        layout.GROUPS.name: [
+            (g["id"], g["name"], g.get("section_id"), g.get("size")) for g in groups
+        ],
+        layout.SUBGROUPS.name: [(u["id"], u["name"], u["group_id"], u["size"]) for u in subgroups],
         layout.SUBJECTS.name: [
-            (s["id"], s["name"], s.get("room_kind")) for s in data.get("subjects", [])
+            (
+                s["id"],
+                s["name"],
+                s.get("room_kind"),
+                *((s.get("room_kinds") or {}).get(k.value) for k in SessionKind),
+            )
+            for s in data.get("subjects", [])
         ],
         layout.LESSONS.name: [
             (
                 x["id"],
-                x["group_id"],
+                x.get("section_id"),
+                x.get("group_id"),
+                x.get("subgroup_id"),
                 x["subject_id"],
                 x["teacher_id"],
                 x["sessions_per_week"],
                 x.get("duration", 1),
+                x.get("kind", SessionKind.TD.value),
+                x.get("room_kind"),
             )
             for x in data.get("lessons", [])
         ],
@@ -209,10 +251,21 @@ def _rows(data: dict[str, Any]) -> dict[str, list[Sequence[Any]]]:
             *slot_rows(layout.RESOURCE_TEACHER, teachers, "unavailable", layout.NATURE_UNAVAILABLE),
             *slot_rows(layout.RESOURCE_TEACHER, teachers, "avoid", layout.NATURE_AVOID),
             *slot_rows(layout.RESOURCE_ROOM, rooms, "unavailable", layout.NATURE_UNAVAILABLE),
+            *slot_rows(layout.RESOURCE_SECTION, sections, "unavailable", layout.NATURE_UNAVAILABLE),
             *slot_rows(layout.RESOURCE_GROUP, groups, "unavailable", layout.NATURE_UNAVAILABLE),
+            *slot_rows(
+                layout.RESOURCE_SUBGROUP, subgroups, "unavailable", layout.NATURE_UNAVAILABLE
+            ),
         ],
+        layout.SESSION_KINDS.name: _session_kind_rows(
+            SessionRoomKinds.model_validate(data.get("session_room_kinds") or {}).model_dump()
+        ),
         layout.WEIGHTS.name: _weight_rows(data.get("weights") or Weights().model_dump()),
     }
+
+
+def _session_kind_rows(kinds: dict[str, str]) -> list[Sequence[Any]]:
+    return [(kind.value, kinds.get(kind.value)) for kind in SessionKind]
 
 
 def _weight_rows(weights: dict[str, int]) -> list[Sequence[Any]]:

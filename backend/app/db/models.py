@@ -37,7 +37,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.export.tiles import TileName
-from solver.models import Day
+from solver.models import Day, SessionKind
 from solver.result import SolveMode, SolveReason, SolveStatus
 
 NAMING = {
@@ -198,6 +198,10 @@ class Establishment(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     weights: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)  # solver Weights
+    # solver SessionRoomKinds: the default room kind of each session kind ({}: built-in).
+    session_room_kinds: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -300,14 +304,54 @@ class RoomSlot(Base):
     period: Mapped[int] = mapped_column(primary_key=True)
 
 
-class StudentGroup(BusinessEntity, Base):
-    """``group`` is a reserved SQL word; the API keeps the name ``groups``."""
+def _reference_fk(column: str, table: str) -> ForeignKeyConstraint:
+    # NO ACTION (checked at the end of the statement) rather than RESTRICT, so deleting an
+    # establishment can cascade through lessons and their references in any order.
+    return ForeignKeyConstraint(
+        ["establishment_id", column],
+        [f"{table}.establishment_id", f"{table}.id"],
+        onupdate="CASCADE",
+    )
 
-    __tablename__ = "student_group"
-    __table_args__ = (CheckConstraint("size > 0", name="size_positive"),)
+
+class Section(BusinessEntity, Base):
+    """A cohort sharing its lectures; every group belongs to one."""
+
+    __tablename__ = "section"
 
     name: Mapped[str] = _name()
-    size: Mapped[int]
+
+    slots: Mapped[list[SectionSlot]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
+class SectionSlot(Base):
+    __tablename__ = "section_slot"
+    __table_args__ = _slot_args("section", "section_id")
+
+    establishment_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    section_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"), primary_key=True)
+    period: Mapped[int] = mapped_column(primary_key=True)
+
+
+class StudentGroup(BusinessEntity, Base):
+    """``group`` is a reserved SQL word; the API keeps the name ``groups``.
+
+    ``size`` is NULL for a group split into subgroups (its size is theirs).
+    """
+
+    __tablename__ = "student_group"
+    __table_args__ = (
+        CheckConstraint("size > 0", name="size_positive"),
+        _reference_fk("section_id", "section"),
+        Index("ix_student_group_section", "establishment_id", "section_id"),
+    )
+
+    name: Mapped[str] = _name()
+    section_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    size: Mapped[int | None]
 
     slots: Mapped[list[GroupSlot]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
@@ -324,12 +368,46 @@ class GroupSlot(Base):
     period: Mapped[int] = mapped_column(primary_key=True)
 
 
+class Subgroup(BusinessEntity, Base):
+    """Part of a group for practicals (e.g. "A" and "B")."""
+
+    __tablename__ = "subgroup"
+    __table_args__ = (
+        CheckConstraint("size > 0", name="size_positive"),
+        _reference_fk("group_id", "student_group"),
+        Index("ix_subgroup_group", "establishment_id", "group_id"),
+    )
+
+    name: Mapped[str] = _name()
+    group_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    size: Mapped[int]
+
+    slots: Mapped[list[SubgroupSlot]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
+class SubgroupSlot(Base):
+    __tablename__ = "subgroup_slot"
+    __table_args__ = _slot_args("subgroup", "subgroup_id")
+
+    establishment_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    subgroup_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"), primary_key=True)
+    period: Mapped[int] = mapped_column(primary_key=True)
+
+
 class Subject(BusinessEntity, Base):
     __tablename__ = "subject"
 
     name: Mapped[str] = _name()
     # NULL: the establishment's default room kind of each session kind.
     room_kind: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    # Room kind of one session kind, before ``room_kind`` (solver SubjectRoomKinds).
+    room_kind_c: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    room_kind_td: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    room_kind_tp: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    room_kind_ci: Mapped[str | None] = mapped_column(String(ID_LENGTH))
 
 
 class SubjectColour(Base):
@@ -348,31 +426,33 @@ class SubjectColour(Base):
     colour: Mapped[TileName] = mapped_column(_str_enum(TileName, "tile_name"))
 
 
-def _reference_fk(column: str, table: str) -> ForeignKeyConstraint:
-    # NO ACTION (checked at the end of the statement) rather than RESTRICT, so deleting an
-    # establishment can cascade through lessons and their references in any order.
-    return ForeignKeyConstraint(
-        ["establishment_id", column],
-        [f"{table}.establishment_id", f"{table}.id"],
-        onupdate="CASCADE",
-    )
-
-
 class Lesson(BusinessEntity, Base):
     __tablename__ = "lesson"
     __table_args__ = (
+        _reference_fk("section_id", "section"),
         _reference_fk("group_id", "student_group"),
+        _reference_fk("subgroup_id", "subgroup"),
         _reference_fk("subject_id", "subject"),
         _reference_fk("teacher_id", "teacher"),
         # Lookups "which lessons use this teacher / group / subject" (delete checks).
+        Index("ix_lesson_section", "establishment_id", "section_id"),
         Index("ix_lesson_group", "establishment_id", "group_id"),
+        Index("ix_lesson_subgroup", "establishment_id", "subgroup_id"),
         Index("ix_lesson_subject", "establishment_id", "subject_id"),
         Index("ix_lesson_teacher", "establishment_id", "teacher_id"),
         CheckConstraint("sessions_per_week > 0", name="sessions_positive"),
         CheckConstraint("duration > 0", name="duration_positive"),
+        CheckConstraint("num_nonnulls(section_id, group_id, subgroup_id) = 1", name="one_audience"),
     )
 
-    group_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    # The audience: exactly one of the three.
+    section_id: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    group_id: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    subgroup_id: Mapped[str | None] = mapped_column(String(ID_LENGTH))
+    kind: Mapped[SessionKind] = mapped_column(
+        _str_enum(SessionKind, "session_kind"), default=SessionKind.TD, server_default="TD"
+    )
+    room_kind: Mapped[str | None] = mapped_column(String(ID_LENGTH))  # overrides the subject
     subject_id: Mapped[str] = mapped_column(String(ID_LENGTH))
     teacher_id: Mapped[str] = mapped_column(String(ID_LENGTH))
     sessions_per_week: Mapped[int]

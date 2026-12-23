@@ -131,12 +131,11 @@ def test_audiences_expand_to_atoms() -> None:
     ]
 
 
-def test_group_without_section_is_its_own_section(mini_data: Data) -> None:
-    # Data from before sections: still valid, each group alone.
+def test_one_group_sections_keep_lessons_td(mini_data: Data) -> None:
     instance = Instance.model_validate(mini_data)
 
-    assert instance.sections == ()
-    assert all(g.section_id is None for g in instance.groups)
+    assert [s.id for s in instance.sections] == [g.id for g in instance.groups]
+    assert all(g.section_id == g.id for g in instance.groups)
     assert all(ls.kind is SessionKind.TD for ls in instance.lessons)
 
 

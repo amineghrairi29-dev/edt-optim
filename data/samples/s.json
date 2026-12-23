@@ -339,30 +339,52 @@
       "unavailable": []
     }
   ],
+  "sections": [
+    {
+      "id": "INFO-01",
+      "name": "Informatique 1"
+    },
+    {
+      "id": "INFO-02",
+      "name": "Informatique 2"
+    },
+    {
+      "id": "GEST-01",
+      "name": "Gestion 1"
+    },
+    {
+      "id": "GEST-02",
+      "name": "Gestion 2"
+    }
+  ],
   "groups": [
     {
       "id": "INFO-01",
       "name": "Informatique 1",
       "size": 16,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-01"
     },
     {
       "id": "INFO-02",
       "name": "Informatique 2",
       "size": 23,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "INFO-02"
     },
     {
       "id": "GEST-01",
       "name": "Gestion 1",
       "size": 30,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-01"
     },
     {
       "id": "GEST-02",
       "name": "Gestion 2",
       "size": 30,
-      "unavailable": []
+      "unavailable": [],
+      "section_id": "GEST-02"
     }
   ],
   "subjects": [

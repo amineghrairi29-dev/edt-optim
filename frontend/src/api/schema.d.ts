@@ -332,7 +332,7 @@ export interface paths {
         get: operations["get_group_establishments__establishment_id__groups__group_id__get"];
         put?: never;
         post?: never;
-        /** Delete a group (refused while used by a lesson) */
+        /** Delete a group (refused while it has subgroups or lessons) */
         delete: operations["delete_group_establishments__establishment_id__groups__group_id__delete"];
         options?: never;
         head?: never;
@@ -351,7 +351,7 @@ export interface paths {
         put?: never;
         /**
          * Import an Instance JSON
-         * @description Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`. Subjects already there keep their colour; new ones get the first free colours.
+         * @description Validates the whole document first (422 with every problem). Refused with 409 if the establishment already has data, unless `replace=true`. Subjects already there keep their colour; new ones get the first free colours. A document written before sections existed is converted: each group without a section gets its own (listed in `converted_groups`).
          */
         post: operations["import_instance_establishments__establishment_id__import_post"];
         delete?: never;
@@ -550,6 +550,64 @@ export interface paths {
         patch: operations["update_room_establishments__establishment_id__rooms__room_id__patch"];
         trace?: never;
     };
+    "/establishments/{establishment_id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List sections */
+        get: operations["list_sections_establishments__establishment_id__sections_get"];
+        put?: never;
+        /** Create a section */
+        post: operations["create_section_establishments__establishment_id__sections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/sections/{section_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a section */
+        get: operations["get_section_establishments__establishment_id__sections__section_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a section (refused while it has groups or lessons) */
+        delete: operations["delete_section_establishments__establishment_id__sections__section_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update a section */
+        patch: operations["update_section_establishments__establishment_id__sections__section_id__patch"];
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/session-room-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the default room kind of each session kind */
+        get: operations["get_session_room_kinds_establishments__establishment_id__session_room_kinds_get"];
+        /**
+         * Replace the default room kind of each session kind
+         * @description Used by the lessons whose subject names no room kind for their session kind (and that have no room kind of their own).
+         */
+        put: operations["put_session_room_kinds_establishments__establishment_id__session_room_kinds_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/solves": {
         parameters: {
             query?: never;
@@ -694,6 +752,46 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/subgroups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List subgroups */
+        get: operations["list_subgroups_establishments__establishment_id__subgroups_get"];
+        put?: never;
+        /**
+         * Create a subgroup
+         * @description A group split into subgroups has no size of its own: set its `size` to null (`POST .../validate` reports it otherwise).
+         */
+        post: operations["create_subgroup_establishments__establishment_id__subgroups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/subgroups/{subgroup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a subgroup */
+        get: operations["get_subgroup_establishments__establishment_id__subgroups__subgroup_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a subgroup (refused while used by a lesson) */
+        delete: operations["delete_subgroup_establishments__establishment_id__subgroups__subgroup_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update a subgroup */
+        patch: operations["update_subgroup_establishments__establishment_id__subgroups__subgroup_id__patch"];
         trace?: never;
     };
     "/establishments/{establishment_id}/subject-colours": {
@@ -1027,6 +1125,16 @@ export interface components {
              */
             rooms: number;
             /**
+             * Sections
+             * @default 0
+             */
+            sections: number;
+            /**
+             * Subgroups
+             * @default 0
+             */
+            subgroups: number;
+            /**
              * Subjects
              * @default 0
              */
@@ -1155,8 +1263,8 @@ export interface components {
          *
          *     ``size`` is required for a group without subgroups, and forbidden for a group with
          *     subgroups (its size is then the sum of theirs); checked on ``Instance``.
-         *     ``section_id`` is optional until the database stores sections: a group without a
-         *     section is alone in its own implicit section.
+         *     Every group belongs to a section; a group taught alone is the only group of its
+         *     section (``solver.legacy`` converts documents written before sections existed).
          */
         Group: {
             /** Id */
@@ -1164,7 +1272,7 @@ export interface components {
             /** Name */
             name: string;
             /** Section Id */
-            section_id?: string | null;
+            section_id: string;
             /** Size */
             size?: number | null;
             /**
@@ -1175,6 +1283,7 @@ export interface components {
         };
         /**
          * GroupUpdate
+         * @description ``size: null`` removes the group's own size (a group split into subgroups).
          * @example {
          *       "size": 24
          *     }
@@ -1182,6 +1291,8 @@ export interface components {
         GroupUpdate: {
             /** Name */
             name?: string | null;
+            /** Section Id */
+            section_id?: string | null;
             /** Size */
             size?: number | null;
             /** Unavailable */
@@ -1221,6 +1332,11 @@ export interface components {
         };
         /** ImportSummary */
         ImportSummary: {
+            /**
+             * Converted Groups
+             * @description Groups of a document written before sections, each given its own section (same id and name)
+             */
+            converted_groups?: string[];
             /** Groups */
             groups: number;
             /** Lessons */
@@ -1229,6 +1345,10 @@ export interface components {
             replaced: boolean;
             /** Rooms */
             rooms: number;
+            /** Sections */
+            sections: number;
+            /** Subgroups */
+            subgroups: number;
             /** Subjects */
             subjects: number;
             /** Teachers */
@@ -1351,6 +1471,8 @@ export interface components {
         };
         /**
          * LessonUpdate
+         * @description Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the
+         *     audience (the other two are cleared). ``room_kind: null`` removes the override.
          * @example {
          *       "sessions_per_week": 3
          *     }
@@ -1360,8 +1482,15 @@ export interface components {
             duration?: number | null;
             /** Group Id */
             group_id?: string | null;
+            kind?: components["schemas"]["SessionKind"] | null;
+            /** Room Kind */
+            room_kind?: string | null;
+            /** Section Id */
+            section_id?: string | null;
             /** Sessions Per Week */
             sessions_per_week?: number | null;
+            /** Subgroup Id */
+            subgroup_id?: string | null;
             /** Subject Id */
             subject_id?: string | null;
             /** Teacher Id */
@@ -1651,6 +1780,18 @@ export interface components {
             unavailable: components["schemas"]["TimeSlot"][];
         };
         /**
+         * SectionUpdate
+         * @example {
+         *       "name": "L1 Gestion"
+         *     }
+         */
+        SectionUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Unavailable */
+            unavailable?: components["schemas"]["TimeSlot"][] | null;
+        };
+        /**
          * SessionKind
          * @description Kind of a teaching session.
          * @enum {string}
@@ -1909,6 +2050,22 @@ export interface components {
             unavailable: components["schemas"]["TimeSlot"][];
         };
         /**
+         * SubgroupUpdate
+         * @example {
+         *       "size": 12
+         *     }
+         */
+        SubgroupUpdate: {
+            /** Group Id */
+            group_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Size */
+            size?: number | null;
+            /** Unavailable */
+            unavailable?: components["schemas"]["TimeSlot"][] | null;
+        };
+        /**
          * Subject
          * @description ``room_kind`` applies to every session kind of the subject; ``room_kinds`` to the
          *     session kinds it names, first. Without either, the establishment's default applies.
@@ -1950,6 +2107,7 @@ export interface components {
         };
         /**
          * SubjectUpdate
+         * @description ``room_kind: null``: the establishment's default room kind of each session kind.
          * @example {
          *       "room_kind": "lab_info"
          *     }
@@ -1959,6 +2117,7 @@ export interface components {
             name?: string | null;
             /** Room Kind */
             room_kind?: string | null;
+            room_kinds?: components["schemas"]["SubjectRoomKinds"] | null;
         };
         /**
          * Teacher
@@ -5072,6 +5231,488 @@ export interface operations {
             };
         };
     };
+    list_sections_establishments__establishment_id__sections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Section"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_section_establishments__establishment_id__sections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Section"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Section"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_section_establishments__establishment_id__sections__section_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Section"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_section_establishments__establishment_id__sections__section_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_section_establishments__establishment_id__sections__section_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Section"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_session_room_kinds_establishments__establishment_id__session_room_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRoomKinds"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_session_room_kinds_establishments__establishment_id__session_room_kinds_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionRoomKinds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRoomKinds"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_solves_establishments__establishment_id__solves_get: {
         parameters: {
             query?: never;
@@ -5590,6 +6231,350 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Instance"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_subgroups_establishments__establishment_id__subgroups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subgroup"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_subgroup_establishments__establishment_id__subgroups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Subgroup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subgroup"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_subgroup_establishments__establishment_id__subgroups__subgroup_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subgroup_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subgroup"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_subgroup_establishments__establishment_id__subgroups__subgroup_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subgroup_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_subgroup_establishments__establishment_id__subgroups__subgroup_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subgroup_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubgroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subgroup"];
                 };
             };
             /** @description Not signed in, or the session expired */

@@ -33,12 +33,15 @@ from app.mapping import (
     lesson_data,
     next_position,
     room_data,
+    section_data,
+    subgroup_data,
     subject_data,
     teacher_data,
-    unsupported,
     write_group,
     write_lesson,
     write_room,
+    write_section,
+    write_subgroup,
     write_subject,
     write_teacher,
 )
@@ -47,6 +50,8 @@ from app.schemas import (
     GroupUpdate,
     LessonUpdate,
     RoomUpdate,
+    SectionUpdate,
+    SubgroupUpdate,
     SubjectColour,
     SubjectColourUpdate,
     SubjectUpdate,
@@ -69,15 +74,26 @@ class _Kind[R: db.BusinessEntity, M: BaseModel]:
 
 TEACHER = _Kind("teacher", db.Teacher, sm.Teacher, teacher_data, write_teacher)
 ROOM = _Kind("room", db.Room, sm.Room, room_data, write_room)
+SECTION = _Kind("section", db.Section, sm.Section, section_data, write_section)
 GROUP = _Kind("group", db.StudentGroup, sm.Group, group_data, write_group)
+SUBGROUP = _Kind("subgroup", db.Subgroup, sm.Subgroup, subgroup_data, write_subgroup)
 SUBJECT = _Kind("subject", db.Subject, sm.Subject, subject_data, write_subject)
 LESSON = _Kind("lesson", db.Lesson, sm.Lesson, lesson_data, write_lesson)
 
-# Which lesson column references each kind (for delete checks).
-_LESSON_COLUMN: dict[str, Any] = {
-    "teacher": db.Lesson.teacher_id,
-    "group": db.Lesson.group_id,
-    "subject": db.Lesson.subject_id,
+# What references each kind: (label of the users, their id column, the referencing
+# column), for delete checks.
+_USERS: dict[str, list[tuple[str, Any, Any]]] = {
+    "teacher": [("lessons", db.Lesson, db.Lesson.teacher_id)],
+    "section": [
+        ("groups", db.StudentGroup, db.StudentGroup.section_id),
+        ("lessons", db.Lesson, db.Lesson.section_id),
+    ],
+    "group": [
+        ("subgroups", db.Subgroup, db.Subgroup.group_id),
+        ("lessons", db.Lesson, db.Lesson.group_id),
+    ],
+    "subgroup": [("lessons", db.Lesson, db.Lesson.subgroup_id)],
+    "subject": [("lessons", db.Lesson, db.Lesson.subject_id)],
 }
 
 
@@ -103,9 +119,6 @@ def _list[R: db.BusinessEntity, M: BaseModel](
 
 def _check(session: Session, establishment: db.Establishment, item: BaseModel) -> None:
     """Checks the storage needs before writing ``item`` (references, slot kinds)."""
-    refused = unsupported(item)
-    if refused is not None:
-        raise refused
     if isinstance(item, sm.Teacher):
         both = item.avoid & item.unavailable
         if both:
@@ -127,23 +140,44 @@ def _check(session: Session, establishment: db.Establishment, item: BaseModel) -
                     )
                 ],
             )
-    if isinstance(item, sm.Lesson):
-        missing = [
-            ErrorItem(
-                code=code.value,
-                message=f"lesson '{item.id}': unknown {label} '{ref}'",
-                entity="lesson",
-                id=item.id,
-            )
-            for code, label, orm, ref in (
-                (IssueCode.UNKNOWN_GROUP, "group", db.StudentGroup, item.group_id or ""),
-                (IssueCode.UNKNOWN_SUBJECT, "subject", db.Subject, item.subject_id),
-                (IssueCode.UNKNOWN_TEACHER, "teacher", db.Teacher, item.teacher_id),
-            )
-            if session.get(orm, (establishment.id, ref)) is None
+    references: list[tuple[IssueCode, str, type[db.BusinessEntity], str]] = []
+    if isinstance(item, sm.Group):
+        references.append((IssueCode.UNKNOWN_SECTION, "section", db.Section, item.section_id))
+    elif isinstance(item, sm.Subgroup):
+        references.append((IssueCode.UNKNOWN_GROUP, "group", db.StudentGroup, item.group_id))
+    elif isinstance(item, sm.Lesson):
+        level, ref = item.audience
+        references += [
+            (_AUDIENCE_CODE[level], level, _AUDIENCE_ORM[level], ref),
+            (IssueCode.UNKNOWN_SUBJECT, "subject", db.Subject, item.subject_id),
+            (IssueCode.UNKNOWN_TEACHER, "teacher", db.Teacher, item.teacher_id),
         ]
-        if missing:
-            raise unprocessable("; ".join(m.message for m in missing), missing)
+    entity = type(item).__name__.lower()
+    item_id: str = getattr(item, "id", "")
+    missing = [
+        ErrorItem(
+            code=code.value,
+            message=f"{entity} '{item_id}': unknown {label} '{ref}'",
+            entity=entity,
+            id=item_id,
+        )
+        for code, label, orm, ref in references
+        if session.get(orm, (establishment.id, ref)) is None
+    ]
+    if missing:
+        raise unprocessable("; ".join(m.message for m in missing), missing)
+
+
+_AUDIENCE_CODE = {
+    "section": IssueCode.UNKNOWN_SECTION,
+    "group": IssueCode.UNKNOWN_GROUP,
+    "subgroup": IssueCode.UNKNOWN_SUBGROUP,
+}
+_AUDIENCE_ORM: dict[str, type[db.BusinessEntity]] = {
+    "section": db.Section,
+    "group": db.StudentGroup,
+    "subgroup": db.Subgroup,
+}
 
 
 def _create[R: db.BusinessEntity, M: BaseModel](
@@ -199,17 +233,16 @@ def _delete[R: db.BusinessEntity, M: BaseModel](
     session: Session, kind: _Kind[R, M], establishment: db.Establishment, entity_id: str
 ) -> None:
     row = _row(session, kind, establishment, entity_id)
-    column = _LESSON_COLUMN.get(kind.label)
-    if column is not None:
+    for label, orm, column in _USERS.get(kind.label, []):
         users = list(
             session.scalars(
-                select(db.Lesson.id)
-                .where(db.Lesson.establishment_id == establishment.id, column == entity_id)
-                .order_by(db.Lesson.position)
+                select(orm.id)
+                .where(orm.establishment_id == establishment.id, column == entity_id)
+                .order_by(orm.position)
             )
         )
         if users:
-            message = f"{kind.label} '{entity_id}' is used by lessons {', '.join(users)}"
+            message = f"{kind.label} '{entity_id}' is used by {label} {', '.join(users)}"
             raise conflict(
                 message,
                 [ErrorItem(code="in_use", message=message, entity=kind.label, id=entity_id)],
@@ -315,9 +348,59 @@ def delete_room(room_id: str, establishment: EstablishmentDep, session: SessionD
     _delete(session, ROOM, establishment, room_id)
 
 
+# --- sections --------------------------------------------------------------------------
+
+_SECTION_EXAMPLE = {"id": "L1-GEST", "name": "1re année Gestion"}
+
+
+@router.get("/sections", tags=["sections"], summary="List sections")
+def list_sections(establishment: EstablishmentDep, session: SessionDep) -> list[sm.Section]:
+    return _list(session, SECTION, establishment)
+
+
+@router.post(
+    "/sections",
+    status_code=status.HTTP_201_CREATED,
+    tags=["sections"],
+    summary="Create a section",
+)
+def create_section(
+    body: Annotated[sm.Section, _example(_SECTION_EXAMPLE)],
+    establishment: EstablishmentDep,
+    session: SessionDep,
+) -> sm.Section:
+    return _create(session, SECTION, establishment, body)
+
+
+@router.get("/sections/{section_id}", tags=["sections"], summary="Get a section")
+def get_section(
+    section_id: str, establishment: EstablishmentDep, session: SessionDep
+) -> sm.Section:
+    return SECTION.model.model_validate(
+        SECTION.data(_row(session, SECTION, establishment, section_id))
+    )
+
+
+@router.patch("/sections/{section_id}", tags=["sections"], summary="Update a section")
+def update_section(
+    section_id: str, body: SectionUpdate, establishment: EstablishmentDep, session: SessionDep
+) -> sm.Section:
+    return _update(session, SECTION, establishment, section_id, body.changes())
+
+
+@router.delete(
+    "/sections/{section_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["sections"],
+    summary="Delete a section (refused while it has groups or lessons)",
+)
+def delete_section(section_id: str, establishment: EstablishmentDep, session: SessionDep) -> None:
+    _delete(session, SECTION, establishment, section_id)
+
+
 # --- groups ----------------------------------------------------------------------------
 
-_GROUP_EXAMPLE = {"id": "G1", "name": "Développement web 1", "size": 22}
+_GROUP_EXAMPLE = {"id": "G1", "name": "Gestion 1 - G1", "section_id": "L1-GEST", "size": 22}
 
 
 @router.get("/groups", tags=["groups"], summary="List groups")
@@ -352,10 +435,62 @@ def update_group(
     "/groups/{group_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     tags=["groups"],
-    summary="Delete a group (refused while used by a lesson)",
+    summary="Delete a group (refused while it has subgroups or lessons)",
 )
 def delete_group(group_id: str, establishment: EstablishmentDep, session: SessionDep) -> None:
     _delete(session, GROUP, establishment, group_id)
+
+
+# --- subgroups -------------------------------------------------------------------------
+
+_SUBGROUP_EXAMPLE = {"id": "G1-A", "name": "G1 A", "group_id": "G1", "size": 12}
+
+
+@router.get("/subgroups", tags=["subgroups"], summary="List subgroups")
+def list_subgroups(establishment: EstablishmentDep, session: SessionDep) -> list[sm.Subgroup]:
+    return _list(session, SUBGROUP, establishment)
+
+
+@router.post(
+    "/subgroups",
+    status_code=status.HTTP_201_CREATED,
+    tags=["subgroups"],
+    summary="Create a subgroup",
+    description="A group split into subgroups has no size of its own: set its `size` to "
+    "null (`POST .../validate` reports it otherwise).",
+)
+def create_subgroup(
+    body: Annotated[sm.Subgroup, _example(_SUBGROUP_EXAMPLE)],
+    establishment: EstablishmentDep,
+    session: SessionDep,
+) -> sm.Subgroup:
+    return _create(session, SUBGROUP, establishment, body)
+
+
+@router.get("/subgroups/{subgroup_id}", tags=["subgroups"], summary="Get a subgroup")
+def get_subgroup(
+    subgroup_id: str, establishment: EstablishmentDep, session: SessionDep
+) -> sm.Subgroup:
+    return SUBGROUP.model.model_validate(
+        SUBGROUP.data(_row(session, SUBGROUP, establishment, subgroup_id))
+    )
+
+
+@router.patch("/subgroups/{subgroup_id}", tags=["subgroups"], summary="Update a subgroup")
+def update_subgroup(
+    subgroup_id: str, body: SubgroupUpdate, establishment: EstablishmentDep, session: SessionDep
+) -> sm.Subgroup:
+    return _update(session, SUBGROUP, establishment, subgroup_id, body.changes())
+
+
+@router.delete(
+    "/subgroups/{subgroup_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["subgroups"],
+    summary="Delete a subgroup (refused while used by a lesson)",
+)
+def delete_subgroup(subgroup_id: str, establishment: EstablishmentDep, session: SessionDep) -> None:
+    _delete(session, SUBGROUP, establishment, subgroup_id)
 
 
 # --- subjects --------------------------------------------------------------------------

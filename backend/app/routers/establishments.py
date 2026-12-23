@@ -10,7 +10,7 @@ from app.errors import PROBLEM_RESPONSES, ApiError, forbidden
 from app.mapping import grid_data, write_grid
 from app.routers.deps import CurrentUserDep, EstablishmentDep, MembershipDep, SessionDep
 from app.schemas import EstablishmentCreate, EstablishmentRead, EstablishmentUpdate
-from solver.models import TimeGrid, Weights
+from solver.models import SessionRoomKinds, TimeGrid, Weights
 
 router = APIRouter(prefix="/establishments", responses=PROBLEM_RESPONSES)
 
@@ -135,3 +135,27 @@ def put_weights(weights: Weights, establishment: EstablishmentDep, session: Sess
     establishment.weights = weights.model_dump()
     session.commit()
     return weights
+
+
+@router.get(
+    "/{establishment_id}/session-room-kinds",
+    tags=["settings"],
+    summary="Get the default room kind of each session kind",
+)
+def get_session_room_kinds(establishment: EstablishmentDep) -> SessionRoomKinds:
+    return SessionRoomKinds.model_validate(establishment.session_room_kinds)
+
+
+@router.put(
+    "/{establishment_id}/session-room-kinds",
+    tags=["settings"],
+    summary="Replace the default room kind of each session kind",
+    description="Used by the lessons whose subject names no room kind for their session "
+    "kind (and that have no room kind of their own).",
+)
+def put_session_room_kinds(
+    kinds: SessionRoomKinds, establishment: EstablishmentDep, session: SessionDep
+) -> SessionRoomKinds:
+    establishment.session_room_kinds = kinds.model_dump()
+    session.commit()
+    return kinds

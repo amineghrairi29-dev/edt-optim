@@ -12,14 +12,25 @@ const COUNTS = {
   periods: 4,
   teachers: 3,
   rooms: 2,
+  sections: 2,
   groups: 2,
+  subgroups: 0,
   subjects: 3,
   lessons: 6,
   unavailable: 6,
   avoid: 5,
 };
 const INSTANCE = { grid: { days: ["MON"], periods: [] }, teachers: [] } as unknown;
-const SUMMARY = { replaced: false, teachers: 3, rooms: 2, groups: 2, subjects: 3, lessons: 6 };
+const SUMMARY = {
+  replaced: false,
+  teachers: 3,
+  rooms: 2,
+  sections: 2,
+  groups: 2,
+  subgroups: 0,
+  subjects: 3,
+  lessons: 6,
+};
 const PREVIEW_URL = "/establishments/E1/excel/preview";
 
 function xlsx(name = "centre.xlsx", size = 10) {

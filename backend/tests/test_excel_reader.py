@@ -15,6 +15,7 @@ from app.excel.reader import ExcelPreview, SheetIssue, read_workbook
 from app.excel.upload import MAX_BYTES, RejectedFileError, check_file
 from solver.models import Instance
 from tests.conftest import SAMPLES_DIR
+from tests.generators import nested_case
 from tests.xlsx import append, build, edit, exported, headers, remove_sheet
 
 GRID, TEACHERS, ROOMS, GROUPS = (
@@ -71,6 +72,32 @@ def test_export_then_read_gives_the_same_instance(name: str) -> None:
     assert result.instance == Instance.model_validate(data)
 
 
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_nested_instance_round_trip(seed: int) -> None:
+    instance = nested_case(seed).instance
+    data = instance.model_dump(mode="json")
+
+    result = preview(exported(data))
+
+    assert result.errors == [] and result.warnings == []
+    assert result.instance == Instance.model_validate(data)
+    assert (result.counts.sections, result.counts.subgroups) == (
+        len(instance.sections),
+        len(instance.subgroups),
+    )
+
+
+def test_session_kinds_sheet(mini: bytes) -> None:
+    sheet = layout.SESSION_KINDS.name
+    # Rows 2-5: C, TD, TP, CI (no example row; mini.json has no CI lesson).
+    result = preview(edit(mini, sheet, {"B5": "Labo Info", "A4": "TX"}))
+
+    assert located(result.errors) == [("excel_invalid_session_kind", sheet, 4, "A")]
+    result = preview(edit(mini, sheet, {"B5": "Labo Info"}))
+    assert result.instance is not None
+    assert result.instance.session_room_kinds.CI == "labo_info"
+
+
 def test_counts(mini: bytes) -> None:
     counts = preview(mini).counts
     assert counts.model_dump() == {
@@ -78,7 +105,9 @@ def test_counts(mini: bytes) -> None:
         "periods": 4,
         "teachers": 3,
         "rooms": 2,
+        "sections": 2,
         "groups": 2,
+        "subgroups": 0,
         "subjects": 3,
         "lessons": 6,
         "unavailable": 6,
@@ -104,7 +133,7 @@ def test_template_layout() -> None:
             assert all(v is None or str(v).startswith("ex. ") for v in row)
     weights = wb[WEIGHTS]
     assert [weights.cell(r, 1).value for r in range(2, 7)] == list(layout.WEIGHT_LABELS.values())
-    assert set(wb.defined_names) == {"Enseignant", "Salle", "Groupe"}
+    assert set(wb.defined_names) == {"Enseignant", "Salle", "Section", "Groupe", "Sous_groupe"}
 
 
 def test_template_lists_never_refuse_a_value_typed_by_hand() -> None:
@@ -112,11 +141,11 @@ def test_template_lists_never_refuse_a_value_typed_by_hand() -> None:
 
     validations = [v for ws in wb.worksheets for v in ws.data_validations.dataValidation]
 
-    assert len(validations) == 12
+    assert len(validations) == 24
     assert all(v.type == "list" and v.showErrorMessage is False for v in validations)
     assert all(v.allow_blank for v in validations)
     slots = wb[SLOTS].data_validations.dataValidation
-    assert any(v.formula1 == "INDIRECT($A2)" for v in slots)
+    assert any(v.formula1 == 'INDIRECT(SUBSTITUTE($A2,"-","_"))' for v in slots)
 
 
 def test_empty_template_reports_missing_data_only() -> None:
@@ -136,9 +165,10 @@ def test_filled_template_keeps_the_example_row_out() -> None:
     content = append(content, GRID, [("8h30", "10h", "", None, "Lundi")])
     content = append(content, TEACHERS, [("P1", "Mme Trabelsi")])
     content = append(content, ROOMS, [("R1", "Salle 1", 30)])
-    content = append(content, GROUPS, [("G1", "Groupe 1", 20)])
+    content = append(content, layout.SECTIONS.name, [("L1", "1re année")])
+    content = append(content, GROUPS, [("G1", "Groupe 1", "L1", 20)])
     content = append(content, SUBJECTS, [("MATH", "Maths")])
-    content = append(content, LESSONS, [("C1", "G1", "MATH", "P1", 1)])
+    content = append(content, LESSONS, [("C1", None, "G1", None, "MATH", "P1", 1)])
 
     result = preview(content)
 
@@ -155,10 +185,12 @@ def test_example_row_typed_over_is_data() -> None:
     content = edit(content, GRID, {"E2": "Lundi"})
     content = edit(content, TEACHERS, {"A2": "T1", "B2": "Mme Ben Salah"})
     content = edit(content, ROOMS, {"A2": "S1", "B2": "Salle 1", "C2": 30, "D2": "standard"})
-    content = edit(content, GROUPS, {"A2": "G1", "B2": "1re année A", "C2": 24})
+    content = edit(content, layout.SECTIONS.name, {"A2": "L1-GEST", "B2": "1re année Gestion"})
+    content = edit(content, GROUPS, {"A2": "G1", "B2": "1re année A", "C2": "L1-GEST", "D2": 24})
+    content = edit(content, layout.SUBGROUPS.name, {f"{c}2": None for c in "ABCD"})
     content = edit(content, SUBJECTS, {"A2": "MATH", "B2": "Mathématiques", "C2": None})
-    content = edit(content, LESSONS, {"A2": "C1", "B2": "G1", "C2": "MATH", "D2": "T1"})
-    content = edit(content, LESSONS, {"E2": 2, "F2": 1})
+    content = edit(content, LESSONS, {"A2": "C1", "B2": None, "C2": "G1", "D2": None})
+    content = edit(content, LESSONS, {"E2": "MATH", "F2": "T1", "G2": 2, "H2": 1, "I2": "TD"})
     content = edit(content, SLOTS, {"A2": None, "B2": None, "C2": None, "D2": None, "E2": None})
 
     result = preview(content)
@@ -169,7 +201,9 @@ def test_example_row_typed_over_is_data() -> None:
         "periods": 1,
         "teachers": 1,
         "rooms": 1,
+        "sections": 1,
         "groups": 1,
+        "subgroups": 0,
         "subjects": 1,
         "lessons": 1,
         "unavailable": 0,
@@ -268,10 +302,12 @@ def test_values_typed_by_hand_are_read() -> None:
                     "unavailable": [{"day": "WED", "period": 0}],
                 },
             ],
+            "sections": [{"id": "G1", "name": "Groupe 1"}],
             "groups": [
                 {
                     "id": "G1",
                     "name": "Groupe 1",
+                    "section_id": "G1",
                     "size": 22,
                     "unavailable": [{"day": "MON", "period": 1}],
                 }
@@ -308,6 +344,7 @@ def test_corrections_are_never_silent() -> None:
         ("excel_id_number", "ENSEIGNANTS", 4, "B", "12", "12"),
         ("excel_room_kind_normalized", "Salles", 3, "D", "Labo Info", "labo_info"),
         ("excel_room_kind_normalized", "Matières", 3, "C", "Labo Info", "labo_info"),
+        ("excel_group_own_section", "Groupes", 2, None, "", "G1"),
         ("excel_reference_case", "Cours", 2, "B", "g1", "G1"),
         ("excel_reference_case", "Cours", 2, "D", "t1", "T1"),
         ("excel_reference_case", "Indisponibilités", 4, "B", "lab", "LAB"),  # the user's title
@@ -329,7 +366,11 @@ def test_id_columns_are_text_formatted(mini: bytes) -> None:
                 assert ws.cell(spec.data_row, c).number_format == fmt, (spec.name, letter)
     assert {(s.name, c.key) for s in layout.SHEETS for c in s.columns if c.is_id} == {
         *((s.name, "id") for s in layout.ENTITY_SHEETS),
+        (GROUPS, "section_id"),
+        (layout.SUBGROUPS.name, "group_id"),
+        (LESSONS, "section_id"),
         (LESSONS, "group_id"),
+        (LESSONS, "subgroup_id"),
         (LESSONS, "subject_id"),
         (LESSONS, "teacher_id"),
         (SLOTS, "id"),
@@ -339,7 +380,7 @@ def test_id_columns_are_text_formatted(mini: bytes) -> None:
 def _with_teacher(content: bytes, ident: Any) -> bytes:
     """A new teacher ``ident`` (row 6), one lesson (row 9) and one slot (row 14) of theirs."""
     content = append(content, TEACHERS, [(ident, "M. Zéro")])
-    content = append(content, LESSONS, [("L7", "G2", "FR", ident, 1)])
+    content = append(content, LESSONS, [("L7", None, "G2", None, "FR", ident, 1)])
     return append(content, SLOTS, [("Enseignant", ident, "Lundi", None, "Indisponible")])
 
 
@@ -360,7 +401,7 @@ def test_id_read_as_a_number_is_a_warning(mini: bytes) -> None:
     assert result.errors == []
     assert [(w.code, w.sheet, w.row, w.column, w.value, w.fixed) for w in result.warnings] == [
         ("excel_id_number", TEACHERS, 6, "A", "7", "7"),
-        ("excel_id_number", LESSONS, 9, "D", "7", "7"),
+        ("excel_id_number", LESSONS, 9, "F", "7", "7"),
         ("excel_id_number", SLOTS, 14, "B", "7", "7"),
     ]
     assert {w.header for w in result.warnings} == {"Identifiant", "Enseignant"}
@@ -368,8 +409,8 @@ def test_id_read_as_a_number_is_a_warning(mini: bytes) -> None:
 
 def test_ambiguous_case_is_not_corrected(mini: bytes) -> None:
     content = append(mini, TEACHERS, [("t1", "Homonyme")])
-    content = edit(content, LESSONS, {"D3": "T1"})
-    content = edit(content, LESSONS, {"D4": "t2 "})  # only T2: corrected
+    content = edit(content, LESSONS, {"F3": "T1"})
+    content = edit(content, LESSONS, {"F4": "t2 "})  # only T2: corrected
     result = preview(edit(content, SLOTS, {"B3": "T9"}))
 
     assert located(result.errors) == [("excel_unknown_resource", SLOTS, 3, "B")]
@@ -417,9 +458,9 @@ def test_reader_errors(
     ("sheet", "cells", "expected"),
     [
         (ROOMS, {"C3": 0}, ("greater_than", ROOMS, 3, "C")),
-        (GROUPS, {"C4": -5}, ("greater_than", GROUPS, 4, "C")),
+        (GROUPS, {"D4": -5}, ("greater_than", GROUPS, 4, "D")),
         (ROOMS, {"A3": "R 1"}, ("string_pattern_mismatch", ROOMS, 3, "A")),
-        (LESSONS, {"E5": 0}, ("greater_than", LESSONS, 5, "E")),
+        (LESSONS, {"G5": 0}, ("greater_than", LESSONS, 5, "G")),
         (WEIGHTS, {"B2": -1}, ("greater_than_equal", WEIGHTS, 2, "B")),
         (GRID, {"B3": "08:00"}, ("value_error", GRID, 3, "B")),  # ends before it starts
         (GRID, {"C3": "Non"}, ("value_error", GRID, 3, "C")),  # first period after a pause
@@ -439,14 +480,17 @@ def test_model_errors_are_located(
     ("sheet", "cells", "expected"),
     [
         (ROOMS, {"A4": "R1"}, [("duplicate_id", ROOMS, 4, "A")]),
-        (LESSONS, {"D6": "T9"}, [("unknown_teacher", LESSONS, 6, "D")]),
-        (LESSONS, {"B3": "G7"}, [("unknown_group", LESSONS, 3, "B")]),
-        (LESSONS, {"C4": "SPORT"}, [("unknown_subject", LESSONS, 4, "C")]),
-        (LESSONS, {"F3": 3}, [("duration_exceeds_block", LESSONS, 3, "F")]),
+        (LESSONS, {"F6": "T9"}, [("unknown_teacher", LESSONS, 6, "F")]),
+        (LESSONS, {"C3": "G7"}, [("unknown_group", LESSONS, 3, "C")]),
+        (LESSONS, {"E4": "SPORT"}, [("unknown_subject", LESSONS, 4, "E")]),
+        (LESSONS, {"H3": 3}, [("duration_exceeds_block", LESSONS, 3, "H")]),
+        (LESSONS, {"C3": None, "D3": "G1-A"}, [("unknown_subgroup", LESSONS, 3, "D")]),
+        (GROUPS, {"C3": "L9"}, [("unknown_section", GROUPS, 3, "C")]),
+        (GROUPS, {"D3": None}, [("group_size_missing", GROUPS, 3, "D")]),
         (
             ROOMS,
             {"C4": 10},
-            [("no_compatible_room", LESSONS, 5, "C"), ("no_compatible_room", LESSONS, 8, "C")],
+            [("no_compatible_room", LESSONS, 5, "E"), ("no_compatible_room", LESSONS, 8, "E")],
         ),
         (SLOTS, {"C5": "Samedi"}, [("slot_outside_grid", SLOTS, 5, "C")]),
         (SLOTS, {"D7": 9}, [("slot_outside_grid", SLOTS, 7, "D")]),
@@ -490,7 +534,7 @@ def test_missing_sheet_and_column(mini: bytes) -> None:
 
 def test_optional_sheets_and_columns(mini: bytes) -> None:
     content = remove_sheet(remove_sheet(mini, WEIGHTS), SLOTS)
-    content = edit(content, LESSONS, {"F1": None, "F5": None, "F8": None})
+    content = edit(content, LESSONS, {"H1": None, "H5": None, "H8": None})
 
     instance = preview(content).instance
 
@@ -637,6 +681,7 @@ def test_template_filled_then_saved_by_libreoffice() -> None:
     assert result.errors == []
     assert [(w.code, w.sheet, w.row, w.column) for w in result.warnings] == [
         ("excel_room_kind_normalized", ROOMS, 4, "D"),
+        ("excel_group_own_section", GROUPS, 3, None),
         ("excel_reference_case", LESSONS, 3, "D"),
     ]
     instance = result.instance

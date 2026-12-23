@@ -180,10 +180,13 @@ def generate(size: Size | str, seed: int) -> GeneratedCase:
             {**room, "unavailable": _sparse_unavailable(rng, room["id"], busy, 0.03)}
             for room in rooms
         ],
+        # A training centre's group is taught alone: the only group of its section.
+        "sections": [{"id": g["id"], "name": g["name"]} for g in groups],
         "groups": [
             {
                 "id": g["id"],
                 "name": g["name"],
+                "section_id": g["id"],
                 "size": g["size"],
                 "unavailable": _sparse_unavailable(rng, g["id"], busy, 0.02),
             }

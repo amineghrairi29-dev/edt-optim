@@ -195,13 +195,13 @@ class Group(FrozenModel):
 
     ``size`` is required for a group without subgroups, and forbidden for a group with
     subgroups (its size is then the sum of theirs); checked on ``Instance``.
-    ``section_id`` is optional until the database stores sections: a group without a
-    section is alone in its own implicit section.
+    Every group belongs to a section; a group taught alone is the only group of its
+    section (``solver.legacy`` converts documents written before sections existed).
     """
 
     id: Id
     name: Name
-    section_id: Id | None = None
+    section_id: Id
     size: PositiveInt | None = None
     unavailable: frozenset[TimeSlot] = frozenset()
 
@@ -434,7 +434,7 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
     split = {sub.group_id for sub in instance.subgroups}
     for group in instance.groups:
         where = f"group '{group.id}'"
-        if group.section_id is not None and group.section_id not in sections:
+        if group.section_id not in sections:
             add(
                 IssueCode.UNKNOWN_SECTION,
                 "group",
@@ -566,12 +566,11 @@ class Audiences:
             self._group_subgroups[sub.group_id].append(sub)
         self._section_groups: defaultdict[str, list[Group]] = defaultdict(list)
         for group in instance.groups:
-            if group.section_id is not None:
-                self._section_groups[group.section_id].append(group)
+            self._section_groups[group.section_id].append(group)
         self._order = instance.groups
 
     def _group_atoms(self, group: Group) -> list[tuple[Atom, int, frozenset[TimeSlot]]]:
-        section = self._sections.get(group.section_id) if group.section_id else None
+        section = self._sections.get(group.section_id)
         inherited = group.unavailable | (section.unavailable if section else frozenset())
         subs = self._group_subgroups.get(group.id)
         if not subs:

@@ -8,7 +8,7 @@ validated again by the solver model. Cross-entity rules stay on ``Instance``.
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, ClassVar, Self
 
 from pydantic import (
     BaseModel,
@@ -24,7 +24,7 @@ from app.auth.passwords import MAX_LENGTH as PASSWORD_MAX_LENGTH
 from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind
 from app.errors import ErrorItem
 from app.export.tiles import TileName
-from solver.models import Id, Name, RoomKind, TimeSlot
+from solver.models import Id, Name, RoomKind, SessionKind, SubjectRoomKinds, TimeSlot
 from solver.result import ModelStats, ScoreReport, SolveMode, SolveReason, SolveStatus
 
 
@@ -33,11 +33,16 @@ class _Strict(BaseModel):
 
 
 class _Update(_Strict):
-    """PATCH body: absent fields are kept; ``null`` is refused (no field is optional)."""
+    """PATCH body: absent fields are kept; ``null`` is refused, except for the fields of
+    ``nullable`` where it clears the value."""
+
+    nullable: ClassVar[frozenset[str]] = frozenset()
 
     @model_validator(mode="after")
     def _no_null(self) -> Self:
-        nulls = sorted(f for f in self.model_fields_set if getattr(self, f) is None)
+        nulls = sorted(
+            f for f in self.model_fields_set if getattr(self, f) is None and f not in self.nullable
+        )
         if nulls:
             raise ValueError(f"fields cannot be null: {', '.join(nulls)}")
         return self
@@ -202,29 +207,70 @@ class RoomUpdate(_Update):
     unavailable: frozenset[TimeSlot] | None = None
 
 
-class GroupUpdate(_Update):
-    model_config = ConfigDict(json_schema_extra={"examples": [{"size": 24}]})
+class SectionUpdate(_Update):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "L1 Gestion"}]})
 
     name: Name | None = None
+    unavailable: frozenset[TimeSlot] | None = None
+
+
+class GroupUpdate(_Update):
+    """``size: null`` removes the group's own size (a group split into subgroups)."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"size": 24}]})
+    nullable = frozenset({"size"})
+
+    name: Name | None = None
+    section_id: Id | None = None
+    size: PositiveInt | None = None
+    unavailable: frozenset[TimeSlot] | None = None
+
+
+class SubgroupUpdate(_Update):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"size": 12}]})
+
+    name: Name | None = None
+    group_id: Id | None = None
     size: PositiveInt | None = None
     unavailable: frozenset[TimeSlot] | None = None
 
 
 class SubjectUpdate(_Update):
+    """``room_kind: null``: the establishment's default room kind of each session kind."""
+
     model_config = ConfigDict(json_schema_extra={"examples": [{"room_kind": "lab_info"}]})
+    nullable = frozenset({"room_kind"})
 
     name: Name | None = None
     room_kind: RoomKind | None = None
+    room_kinds: SubjectRoomKinds | None = None
+
+
+_AUDIENCE = ("section_id", "group_id", "subgroup_id")
 
 
 class LessonUpdate(_Update):
-    model_config = ConfigDict(json_schema_extra={"examples": [{"sessions_per_week": 3}]})
+    """Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the
+    audience (the other two are cleared). ``room_kind: null`` removes the override."""
 
+    model_config = ConfigDict(json_schema_extra={"examples": [{"sessions_per_week": 3}]})
+    nullable = frozenset({"room_kind"})
+
+    section_id: Id | None = None
     group_id: Id | None = None
+    subgroup_id: Id | None = None
     subject_id: Id | None = None
     teacher_id: Id | None = None
     sessions_per_week: PositiveInt | None = None
     duration: PositiveInt | None = None
+    kind: SessionKind | None = None
+    room_kind: RoomKind | None = None
+
+    def changes(self) -> dict[str, object]:
+        changes = super().changes()
+        if any(key in changes for key in _AUDIENCE):
+            changes = {key: None for key in _AUDIENCE} | changes
+        return changes
 
 
 class ValidationReport(BaseModel):
@@ -238,9 +284,16 @@ class ImportSummary(BaseModel):
     replaced: bool  # true if existing data was replaced
     teachers: int
     rooms: int
+    sections: int
     groups: int
+    subgroups: int
     subjects: int
     lessons: int
+    converted_groups: list[str] = Field(
+        default_factory=list,
+        description="Groups of a document written before sections, each given its own "
+        "section (same id and name)",
+    )
 
 
 # --- solves ----------------------------------------------------------------------------

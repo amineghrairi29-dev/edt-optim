@@ -67,7 +67,7 @@ def test_preview_reports_located_errors_and_warnings(client: TestClient) -> None
     source = imported(client, "mini.json")
     content = client.get(f"/establishments/{source}/export.xlsx").content
     content = edit(content, layout.ROOMS.name, {"C3": "trente"})
-    content = edit(content, layout.LESSONS.name, {"D3": "t1"})
+    content = edit(content, layout.LESSONS.name, {"F3": "t1"})
 
     body = _preview(client, source, content).json()
 
