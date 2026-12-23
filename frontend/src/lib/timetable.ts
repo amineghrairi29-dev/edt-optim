@@ -106,13 +106,44 @@ export function lessonsById(instance: Instance): Map<string, Lesson> {
   return new Map(instance.lessons.map((lesson) => [lesson.id, lesson]));
 }
 
+/** Lessons, and who belongs to whom: section -> groups -> subgroups. */
+export function timetableIndex(instance: Instance) {
+  const sectionOf = new Map(instance.groups.map((g) => [g.id, g.section_id]));
+  const groupOf = new Map((instance.subgroups ?? []).map((u) => [u.id, u.group_id]));
+  const subgroupsOf = new Map<string, string[]>();
+  for (const u of instance.subgroups ?? [])
+    subgroupsOf.set(u.group_id, [...(subgroupsOf.get(u.group_id) ?? []), u.id]);
+  return { lessons: lessonsById(instance), sectionOf, groupOf, subgroupsOf };
+}
+export type TimetableIndex = ReturnType<typeof timetableIndex>;
+
+/** Whether a lesson's audience includes group `groupId`: the group itself, its section,
+ * or one of its subgroups. */
+export function coversGroup(index: TimetableIndex, lesson: Lesson, groupId: string): boolean {
+  if (lesson.group_id) return lesson.group_id === groupId;
+  if (lesson.section_id) return index.sectionOf.get(groupId) === lesson.section_id;
+  return !!lesson.subgroup_id && index.groupOf.get(lesson.subgroup_id) === groupId;
+}
+
 /** Whether a session shows in a view. In a room view, a session without a room does not. */
-export function inView(lessons: Map<string, Lesson>, placement: Placement, view: View): boolean {
-  const lesson = lessons.get(placement.lessonId);
+export function inView(index: TimetableIndex, placement: Placement, view: View): boolean {
+  const lesson = index.lessons.get(placement.lessonId);
   if (!lesson) return false;
-  if (view.kind === "group") return lesson.group_id === view.id;
+  if (view.kind === "group") return coversGroup(index, lesson, view.id);
   if (view.kind === "teacher") return lesson.teacher_id === view.id;
   return placement.roomId === view.id;
+}
+
+/** In a group view, the lane of a subgroup's session (A beside B), else null (whole width). */
+export function laneOf(
+  index: TimetableIndex,
+  lesson: Lesson,
+  view: View,
+): { index: number; count: number } | null {
+  if (view.kind !== "group" || !lesson.subgroup_id) return null;
+  const lanes = index.subgroupsOf.get(view.id) ?? [];
+  const at = lanes.indexOf(lesson.subgroup_id);
+  return lanes.length > 1 && at >= 0 ? { index: at, count: lanes.length } : null;
 }
 
 /** True when rooms are not assigned yet (slot phase): a room view would be empty. */
@@ -126,13 +157,22 @@ export function namesOf(instance: Instance) {
     new Map(list.map((item) => [item.id, item.name ? item.name : item.id]));
   const subjects = name(instance.subjects);
   const teachers = name(instance.teachers);
+  const sections = name(instance.sections ?? []);
   const groups = name(instance.groups);
+  const subgroups = name(instance.subgroups ?? []);
   const rooms = name(instance.rooms);
   return {
     subject: (id: string) => subjects.get(id) ?? id,
     teacher: (id: string) => teachers.get(id) ?? id,
     group: (id: string) => groups.get(id) ?? id,
     room: (id: string) => rooms.get(id) ?? id,
+    /** The name of a lesson's audience: its section, group or subgroup. */
+    audience: (lesson: Pick<Lesson, "section_id" | "group_id" | "subgroup_id">) =>
+      lesson.section_id
+        ? (sections.get(lesson.section_id) ?? lesson.section_id)
+        : lesson.subgroup_id
+          ? (subgroups.get(lesson.subgroup_id) ?? lesson.subgroup_id)
+          : (groups.get(lesson.group_id ?? "") ?? lesson.group_id ?? ""),
   };
 }
 export type Names = ReturnType<typeof namesOf>;

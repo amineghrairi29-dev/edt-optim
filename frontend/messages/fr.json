@@ -24,7 +24,9 @@
     "timetable": "Emploi du temps",
     "teachers": "Enseignants",
     "rooms": "Salles",
+    "sections": "Sections",
     "groups": "Groupes",
+    "subgroups": "Sous-groupes",
     "subjects": "Matières",
     "lessons": "Cours",
     "settings": "Paramètres",
@@ -105,9 +107,12 @@
       "fast": "Rapide",
       "standard": "Standard",
       "deep": "Approfondi",
+      "max": "Qualité maximale",
       "seconds": "{seconds} s",
       "cancel": "Annuler",
       "cancelling": "Annulation…",
+      "stop": "Arrêter et garder la meilleure solution",
+      "stopping": "Arrêt…",
       "progress": "Temps écoulé : {elapsed} s sur {total} s"
     },
     "report": {
@@ -179,6 +184,14 @@
       "empty": "Aucune salle. Ajoutez la première.",
       "deleteConfirm": "Supprimer la salle {id} ?"
     },
+    "sections": {
+      "title": "Sections",
+      "singular": "section",
+      "new": "Nouvelle section",
+      "editTitle": "Modifier la section {id}",
+      "empty": "Aucune section. Ajoutez la première : une section réunit les groupes qui suivent les mêmes cours magistraux.",
+      "deleteConfirm": "Supprimer la section {id} ?"
+    },
     "groups": {
       "title": "Groupes",
       "singular": "groupe",
@@ -186,6 +199,14 @@
       "editTitle": "Modifier le groupe {id}",
       "empty": "Aucun groupe. Ajoutez le premier.",
       "deleteConfirm": "Supprimer le groupe {id} ?"
+    },
+    "subgroups": {
+      "title": "Sous-groupes",
+      "singular": "sous-groupe",
+      "new": "Nouveau sous-groupe",
+      "editTitle": "Modifier le sous-groupe {id}",
+      "empty": "Aucun sous-groupe. Divisez un groupe (A, B…) pour ses TP.",
+      "deleteConfirm": "Supprimer le sous-groupe {id} ?"
     },
     "subjects": {
       "title": "Matières",
@@ -221,6 +242,22 @@
     "size": "Effectif",
     "room_kind": "Type de salle requis",
     "group_id": "Groupe",
+    "section_id": "Section",
+    "subgroup_id": "Sous-groupe",
+    "audience": "Public",
+    "audienceHint": "Une section (cours magistral), un groupe ou un sous-groupe.",
+    "session_kind": "Type de séance",
+    "lesson_room_kind": "Type de salle (ce cours)",
+    "sizeHint": "Vide si le groupe est divisé en sous-groupes.",
+    "room_kind_any": "Type de salle (toutes séances)",
+    "room_kind_C": "Salle des C",
+    "room_kind_TD": "Salle des TD",
+    "room_kind_TP": "Salle des TP",
+    "room_kind_CI": "Salle des CI",
+    "optionalKindHint": "Vide : valeur par défaut.",
+    "none": "Aucun",
+    "groupsCount": "Groupes",
+    "subgroupsOf": "Sous-groupes",
     "subject_id": "Matière",
     "teacher_id": "Enseignant",
     "sessions_per_week": "Séances par semaine",
@@ -230,6 +267,17 @@
     "slots": "Disponibilités",
     "choose": "Choisir…",
     "color": "Couleur"
+  },
+  "sessionKinds": {
+    "C": "Cours (C)",
+    "TD": "TD",
+    "TP": "TP",
+    "CI": "Cours intégré (CI)"
+  },
+  "audienceLevels": {
+    "section": "Section",
+    "group": "Groupe",
+    "subgroup": "Sous-groupe"
   },
   "slots": {
     "legend": "Cliquez sur un créneau pour changer son état.",
@@ -288,6 +336,8 @@
     "noGrid": "Aucune grille pour l'instant : définissez les jours et les créneaux.",
     "weights": "Poids des critères",
     "weightsIntro": "Plus un poids est élevé, plus la génération évite ce défaut. 0 = critère ignoré.",
+    "sessionKinds": "Types de séance",
+    "sessionKindsIntro": "Type de salle utilisé par défaut pour chaque type de séance, quand ni le cours ni sa matière n'en donnent (ex. amphi pour les C, labo_info pour les TP).",
     "group_gap": "Trous des groupes",
     "teacher_gap": "Trous des enseignants",
     "teacher_day": "Jours de présence des enseignants",

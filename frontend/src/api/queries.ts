@@ -27,9 +27,11 @@ export const keys = {
   entities: (e: string, kind: EntityKind) => ["e", e, kind] as const,
   grid: (e: string) => ["e", e, "grid"] as const,
   weights: (e: string) => ["e", e, "weights"] as const,
+  sessionRoomKinds: (e: string) => ["e", e, "session-room-kinds"] as const,
   subjectColours: (e: string) => ["e", e, "subject-colours"] as const,
   validation: (e: string) => ["e", e, "validation"] as const,
   solves: (e: string) => ["e", e, "solves"] as const,
+  solveDurations: (e: string) => ["e", e, "solve-durations"] as const,
   solve: (e: string, id: string) => ["e", e, "solves", id] as const,
   solveAssignments: (e: string, id: string) => ["e", e, "solves", id, "assignments"] as const,
   solveInstance: (e: string, id: string) => ["e", e, "solves", id, "instance"] as const,
@@ -121,6 +123,13 @@ export function useWeights(e: string) {
   return useQuery({ queryKey: keys.weights(e), queryFn: () => settings.getWeights(e) });
 }
 
+export function useSessionRoomKinds(e: string) {
+  return useQuery({
+    queryKey: keys.sessionRoomKinds(e),
+    queryFn: () => settings.getSessionRoomKinds(e),
+  });
+}
+
 /**
  * Last report of `validate`, shared by the panel and the tables (rows in error). Only the
  * "Vérifier" button runs it.
@@ -149,6 +158,11 @@ export function useInvalidateEstablishment(e: string) {
 }
 
 // --- solves -------------------------------------------------------------------------------
+
+/** Durations offered by "Générer", by the size of the data (refreshed with it). */
+export function useSolveDurations(e: string) {
+  return useQuery({ queryKey: keys.solveDurations(e), queryFn: () => solves.durations(e) });
+}
 
 export function useSolves(e: string) {
   return useQuery({ queryKey: keys.solves(e), queryFn: () => solves.list(e) });

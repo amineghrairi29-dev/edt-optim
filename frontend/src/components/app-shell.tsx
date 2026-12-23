@@ -2,11 +2,13 @@
 
 import {
   BookOpen,
+  Boxes,
   CalendarDays,
   DoorOpen,
   GraduationCap,
   Layers,
   Settings,
+  Split,
   UserCog,
   Users,
   type LucideIcon,
@@ -26,13 +28,24 @@ import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 type NavKey =
-  "timetable" | "teachers" | "rooms" | "groups" | "subjects" | "lessons" | "settings" | "members";
+  | "timetable"
+  | "teachers"
+  | "rooms"
+  | "sections"
+  | "groups"
+  | "subgroups"
+  | "subjects"
+  | "lessons"
+  | "settings"
+  | "members";
 
 const NAV: { key: NavKey; icon: LucideIcon; href: (e: string) => string; admin?: true }[] = [
   { key: "timetable", icon: CalendarDays, href: routes.establishment },
   { key: "teachers", icon: GraduationCap, href: (e) => routes.entities(e, "teachers") },
   { key: "rooms", icon: DoorOpen, href: (e) => routes.entities(e, "rooms") },
+  { key: "sections", icon: Boxes, href: (e) => routes.entities(e, "sections") },
   { key: "groups", icon: Users, href: (e) => routes.entities(e, "groups") },
+  { key: "subgroups", icon: Split, href: (e) => routes.entities(e, "subgroups") },
   { key: "subjects", icon: BookOpen, href: (e) => routes.entities(e, "subjects") },
   { key: "lessons", icon: Layers, href: (e) => routes.entities(e, "lessons") },
   { key: "settings", icon: Settings, href: routes.settings, admin: true },

@@ -29,6 +29,8 @@ export function TimetableScreen({ establishmentId: e }: { establishmentId: strin
   // The run followed live stays shown once it ends, even if cancelled or without a solution.
   const [followed, setFollowed] = useState<string | null>(null);
   if (activeRunId !== null && activeRunId !== followed) setFollowed(activeRunId);
+  // The run that already has a solution: "Annuler" becomes "Arrêter et garder…".
+  const [solved, setSolved] = useState<string | null>(null);
 
   const show = (id: string) => {
     const params = new URLSearchParams(search);
@@ -45,7 +47,12 @@ export function TimetableScreen({ establishmentId: e }: { establishmentId: strin
           {t("title")}
         </h1>
         {runs.data && canEdit && (
-          <GenerateControls establishmentId={e} activeRunId={activeRunId} onStarted={show} />
+          <GenerateControls
+            establishmentId={e}
+            activeRunId={activeRunId}
+            hasSolution={activeRunId !== null && solved === activeRunId}
+            onStarted={show}
+          />
         )}
       </div>
       {runs.isError ? (
@@ -55,7 +62,7 @@ export function TimetableScreen({ establishmentId: e }: { establishmentId: strin
       ) : shownId === null ? (
         <EmptyState message={t("empty")} />
       ) : (
-        <RunPanel key={shownId} establishmentId={e} runId={shownId} />
+        <RunPanel key={shownId} establishmentId={e} runId={shownId} onSolution={setSolved} />
       )}
       {runs.data && runs.data.length > 0 && (
         <RunHistory runs={runs.data} shownId={shownId} onShow={show} />

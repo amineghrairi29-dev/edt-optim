@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import type { ApiProblem, ErrorItem, Weights } from "@/api/client";
+import type { ApiProblem, ErrorItem, SessionRoomKinds, Weights } from "@/api/client";
 import { establishments, instance, settings } from "@/api/endpoints";
 import {
   keys,
@@ -14,6 +14,7 @@ import {
   useGrid,
   useRole,
   useInvalidateEstablishment,
+  useSessionRoomKinds,
   useWeights,
 } from "@/api/queries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -42,6 +43,7 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
   const t = useTranslations("settings");
   const grid = useGrid(e);
   const weights = useWeights(e);
+  const sessionKinds = useSessionRoomKinds(e);
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -71,6 +73,19 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
             key={JSON.stringify(weights.data)}
             establishmentId={e}
             weights={weights.data}
+          />
+        )}
+      </Panel>
+      <Panel>
+        {sessionKinds.isPending ? (
+          <LoadingState />
+        ) : sessionKinds.isError ? (
+          <ErrorState error={sessionKinds.error} onRetry={() => void sessionKinds.refetch()} />
+        ) : (
+          <SessionKindsForm
+            key={JSON.stringify(sessionKinds.data)}
+            establishmentId={e}
+            kinds={sessionKinds.data}
           />
         )}
       </Panel>
@@ -146,6 +161,91 @@ const WEIGHT_KEYS = [
   "teacher_avoid",
   "lesson_spread",
 ] as const;
+
+const SESSION_KINDS = ["C", "TD", "TP", "CI"] as const;
+
+/** Default room kind of each session kind (used when neither the lesson nor its subject
+ * names one). */
+function SessionKindsForm({
+  establishmentId: e,
+  kinds,
+}: {
+  establishmentId: string;
+  kinds: SessionRoomKinds;
+}) {
+  const t = useTranslations("settings");
+  const tk = useTranslations("sessionKinds");
+  const tc = useTranslations("common");
+  const text = useErrorText();
+  const formId = useId();
+  const invalidate = useInvalidateEstablishment(e);
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(SESSION_KINDS.map((k) => [k, kinds[k] ?? ""])),
+  );
+  const save = useMutation<SessionRoomKinds, ApiProblem, SessionRoomKinds>({
+    mutationFn: (body) => settings.putSessionRoomKinds(e, body),
+    onSuccess: async () => {
+      toast.success(tc("saved"));
+      await invalidate();
+    },
+  });
+  const errorsOf = (key: string) =>
+    (save.error?.problem.errors ?? []).filter((item) => item.loc?.includes(key));
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate(
+      Object.fromEntries(SESSION_KINDS.map((k) => [k, values[k]!.trim()])) as SessionRoomKinds,
+    );
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-[20px] font-bold">{t("sessionKinds")}</h2>
+        <p className="text-[13px] text-muted-foreground">{t("sessionKindsIntro")}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SESSION_KINDS.map((key) => {
+          const id = `${formId}-${key}`;
+          const errors = errorsOf(key);
+          return (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-3 rounded-md bg-background p-3"
+            >
+              <Label htmlFor={id} className="flex-1">
+                {tk(key)}
+              </Label>
+              <div className="flex flex-col items-end gap-1">
+                <Input
+                  id={id}
+                  required
+                  pattern="[a-z0-9_]+"
+                  maxLength={64}
+                  value={values[key]}
+                  onChange={(ev) => setValues((v) => ({ ...v, [key]: ev.target.value }))}
+                  className="w-40"
+                  dir="ltr"
+                  aria-invalid={errors.length ? true : undefined}
+                  aria-describedby={errors.length ? `${id}-error` : undefined}
+                />
+                {errors.length > 0 && (
+                  <p id={`${id}-error`} className="text-[13px] text-danger">
+                    {text.message(errors[0]!)}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <Button type="submit" disabled={save.isPending} className="self-start">
+        {tc("save")}
+      </Button>
+    </form>
+  );
+}
 
 function WeightsForm({
   establishmentId: e,

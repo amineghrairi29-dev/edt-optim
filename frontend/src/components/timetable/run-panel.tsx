@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { Instance, SolveRunDetail } from "@/api/client";
 import {
@@ -20,7 +20,7 @@ import type { StreamState } from "@/lib/solve-stream";
 import {
   fromAssignments,
   inView,
-  lessonsById,
+  timetableIndex,
   resolveView,
   roomsPending,
   viewOptions,
@@ -41,12 +41,15 @@ import { ViewPicker } from "./view-picker";
  * queued or running, it follows the SSE stream; once it ends, the stored sessions (verified,
  * with their rooms) replace the last snapshot.
  */
-export function RunPanel({
+export const RunPanel = memo(function RunPanel({
   establishmentId: e,
   runId,
+  onSolution,
 }: {
   establishmentId: string;
   runId: string;
+  /** Called once the followed run has found a solution (it can then be stopped and kept). */
+  onSolution?: (runId: string) => void;
 }) {
   const t = useTranslations("timetable");
   const client = useQueryClient();
@@ -63,6 +66,11 @@ export function RunPanel({
     enabled: run.data !== undefined && isActive(run.data),
     onFinal,
   });
+
+  const found = stream.progress !== null;
+  useEffect(() => {
+    if (found) onSolution?.(runId);
+  }, [found, onSolution, runId]);
 
   const storedPlacements = useMemo(
     () => (assignments.data ? fromAssignments(assignments.data) : null),
@@ -91,7 +99,7 @@ export function RunPanel({
       placements={(stored ? storedPlacements : null) ?? stream.placements ?? NONE}
     />
   );
-}
+});
 
 function RunView({
   establishmentId,
@@ -111,7 +119,7 @@ function RunView({
   const [chosen, setChosen] = useState<View | null>(null);
   const [penalty, setPenalty] = useState<number | null>(null);
   const view = resolveView(instance, chosen);
-  const lessons = useMemo(() => lessonsById(instance), [instance]);
+  const index = useMemo(() => timetableIndex(instance), [instance]);
   const colours = useSubjectColours(establishmentId).data;
 
   // Live until the stored run says it ended (the final event comes slightly before).
@@ -136,8 +144,8 @@ function RunView({
     if (nextView) setChosen(nextView); // show the teacher or group concerned
   };
   const tiles = useMemo(
-    () => (view === null ? [] : matched.filter((p) => inView(lessons, p, view))),
-    [matched, lessons, view],
+    () => (view === null ? [] : matched.filter((p) => inView(index, p, view))),
+    [matched, index, view],
   );
 
   const viewName = view

@@ -46,7 +46,7 @@ from app.events import (
 )
 from app.mapping import instance_data
 from app.routers.deps import CurrentUserDep, EstablishmentDep, SessionDep, membership_of
-from app.schemas import SolveRequest, SolveRunRead, SolveRunSummary
+from app.schemas import SolveDurations, SolveRequest, SolveRunRead, SolveRunSummary
 from app.solves import TERMINAL, final_data, reap_stale_runs
 from app.worker_presence import SOLVE_QUEUE, presence_cache
 from solver.models import Instance
@@ -264,6 +264,29 @@ def _already_active(run_id: uuid.UUID | None, job_status: db.JobStatus) -> ApiEr
                 id=str(run_id) if run_id else None,
             )
         ],
+    )
+
+
+@router.get(
+    "/durations",
+    summary="Durations offered for a solve",
+    description="Three durations and a default, chosen by the size of the current data "
+    "(sessions a week): small instances get short ones, large ones longer ones. Threshold "
+    "and durations come from the server's configuration.",
+)
+def get_solve_durations(establishment: EstablishmentDep, session: SessionDep) -> SolveDurations:
+    sessions = session.scalar(
+        select(func.coalesce(func.sum(db.Lesson.sessions_per_week), 0)).where(
+            db.Lesson.establishment_id == establishment.id
+        )
+    )
+    settings = get_settings()
+    durations, default = settings.solve_durations(int(sessions or 0))
+    return SolveDurations(
+        sessions=int(sessions or 0),
+        large=int(sessions or 0) >= settings.solve_large_sessions,
+        durations=list(durations),
+        default=default,
     )
 
 

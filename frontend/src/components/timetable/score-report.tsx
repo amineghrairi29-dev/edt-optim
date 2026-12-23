@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import type { Criterion, Day, Instance, Penalty, ScoreReport as Report } from "@/api/client";
-import { audienceOf, hhmm, namesOf, sessionKey, type View } from "@/lib/timetable";
+import { hhmm, namesOf, sessionKey, type View } from "@/lib/timetable";
 import { cn } from "@/lib/utils";
 
 import type { Highlight } from "./timetable-grid";
@@ -151,10 +151,15 @@ function usePenaltyText(instance: Instance) {
       p.period !== null && p.period !== undefined ? instance.grid.periods[p.period] : undefined;
     const time = period ? hhmm(period.start) : "";
     const teacher = p.teacher_id ? names.teacher(p.teacher_id) : "";
-    const group = p.group_id ? names.group(p.group_id) : "";
+    // A gap of a subgroup names the subgroup.
+    const group = p.subgroup_id
+      ? names.audience({ subgroup_id: p.subgroup_id })
+      : p.group_id
+        ? names.group(p.group_id)
+        : "";
     const lesson = instance.lessons.find((l) => l.id === p.lesson_id);
     const lessonName = lesson
-      ? `${names.subject(lesson.subject_id)} (${names.group(audienceOf(lesson))})`
+      ? `${names.subject(lesson.subject_id)} (${names.audience(lesson)})`
       : (p.lesson_id ?? "");
     const next = p.day ? WEEK[WEEK.indexOf(p.day) + 1] : undefined;
     return t(p.criterion, {

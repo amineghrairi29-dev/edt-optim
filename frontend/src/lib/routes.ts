@@ -3,7 +3,9 @@ import type { EntityKind } from "@/api/endpoints";
 export const ENTITY_OF_KIND: Record<EntityKind, string> = {
   teachers: "teacher",
   rooms: "room",
+  sections: "section",
   groups: "group",
+  subgroups: "subgroup",
   subjects: "subject",
   lessons: "lesson",
 };
@@ -11,7 +13,9 @@ export const ENTITY_OF_KIND: Record<EntityKind, string> = {
 const KIND_OF_ENTITY: Record<string, EntityKind> = {
   teacher: "teachers",
   room: "rooms",
+  section: "sections",
   group: "groups",
+  subgroup: "subgroups",
   subject: "subjects",
   lesson: "lessons",
 };

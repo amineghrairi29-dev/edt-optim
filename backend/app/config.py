@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +20,13 @@ class Settings(BaseSettings):
     solver_num_workers: int = 8  # CP-SAT threads per solve
     worker_concurrency: int = 1  # parallel solves (prefork pool only)
     solve_max_time_limit_s: int = 600
+    # Durations offered by the "Générer" screen (seconds), by instance size: from
+    # solve_large_sessions sessions a week on, the large ones (docs/decisions.md).
+    solve_large_sessions: int = 500
+    solve_durations_small: tuple[int, int, int] = (30, 60, 120)
+    solve_default_small: int = 60
+    solve_durations_large: tuple[int, int, int] = (60, 300, 600)
+    solve_default_large: int = 300
     snapshot_interval_s: float = 0.5  # at most 2 progress events with assignments per second
     # A run still "running" after time_limit + this margin is marked failed (reaper); the
     # Celery hard time limit is time_limit + this margin too (prefork pool only).
@@ -52,6 +60,24 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
         "http://127.0.0.1:3100",
     ]
+
+    @model_validator(mode="after")
+    def _check_durations(self) -> Settings:
+        for durations, default in (
+            (self.solve_durations_small, self.solve_default_small),
+            (self.solve_durations_large, self.solve_default_large),
+        ):
+            if default not in durations:
+                raise ValueError(f"default duration {default} not in {durations}")
+            if not 1 <= min(durations) <= max(durations) <= self.solve_max_time_limit_s:
+                raise ValueError(f"durations {durations} outside 1..solve_max_time_limit_s")
+        return self
+
+    def solve_durations(self, sessions: int) -> tuple[tuple[int, int, int], int]:
+        """The durations offered for an instance of ``sessions`` sessions, and the default."""
+        if sessions >= self.solve_large_sessions:
+            return self.solve_durations_large, self.solve_default_large
+        return self.solve_durations_small, self.solve_default_small
 
 
 @lru_cache

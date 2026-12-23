@@ -4,7 +4,7 @@ import type { Day } from "@/api/client";
 import { MINI } from "@/test/timetable-fixtures";
 
 import { matchSessions, staggerMs, viewTransition, type KeyedPlacement } from "./match-sessions";
-import { inView, lessonsById, type Placement, type View } from "./timetable";
+import { inView, timetableIndex, type Placement, type View } from "./timetable";
 
 const p = (
   lessonId: string,
@@ -62,9 +62,9 @@ describe("matchSessions", () => {
 });
 
 describe("view transitions", () => {
-  const lessons = lessonsById(MINI);
+  const index = timetableIndex(MINI);
   const visible = (tiles: readonly KeyedPlacement[], view: View) =>
-    tiles.filter((t) => inView(lessons, t, view));
+    tiles.filter((t) => inView(index, t, view));
 
   it("a tile changing room leaves one room view and joins the other", () => {
     // L1#0 stays on MON 0 but changes room (R1 -> LAB); L4#0 changes slot in R1.

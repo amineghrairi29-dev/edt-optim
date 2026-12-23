@@ -6,13 +6,13 @@ import type { CSSProperties, ReactNode } from "react";
 import type { Day, Instance, Lesson } from "@/api/client";
 import { completeColours, tileStyle, type StoredColours, type TileName } from "@/lib/tiles";
 import {
-  audienceOf,
   durationOf,
   gridRows,
   hhmm,
-  lessonsById,
+  laneOf,
   namesOf,
   periodLines,
+  timetableIndex,
   type Names,
   type Placement,
   type View,
@@ -66,7 +66,8 @@ export function TimetableGrid({
   const { grid } = instance;
   const rows = gridRows(grid);
   const lines = periodLines(rows);
-  const lessons = lessonsById(instance);
+  const index = timetableIndex(instance);
+  const { lessons } = index;
   const names = namesOf(instance);
   const subjectColours = completeColours(
     instance.subjects.map((s) => s.id),
@@ -154,9 +155,17 @@ export function TimetableGrid({
             const line = lines.get(tile.start);
             const column = grid.days.indexOf(tile.day);
             if (!lesson || line === undefined || column < 0) return null;
+            const lane = laneOf(index, lesson, view);
+            // Subgroups side by side: each lane a share of the day column, 0.25rem apart.
+            const share = lane && `((100% - ${(lane.count - 1) * 0.25}rem) / ${lane.count})`;
             const style: CSSProperties = {
               gridColumn: column + 2,
               gridRow: `${line} / span ${durationOf(lesson)}`,
+              ...(lane && {
+                width: `calc(${share})`,
+                justifySelf: "start",
+                marginInlineStart: `calc(${lane.index} * (${share} + 0.25rem))`,
+              }),
             };
             const first = grid.periods[tile.start];
             const last = grid.periods[tile.start + durationOf(lesson) - 1];
@@ -206,7 +215,10 @@ function TileFace({
 }: {
   tile: GridTile;
   time: { start: string; end: string };
-  lesson: Pick<Lesson, "subject_id" | "teacher_id" | "section_id" | "group_id" | "subgroup_id">;
+  lesson: Pick<
+    Lesson,
+    "subject_id" | "teacher_id" | "section_id" | "group_id" | "subgroup_id" | "kind"
+  >;
   view: View;
   names: Names;
   colour: TileName;
@@ -217,11 +229,14 @@ function TileFace({
   const days = useTranslations("days");
   const subject = names.subject(lesson.subject_id);
   // Who is with whom: the side that is not the current view.
-  const left =
-    view.kind === "teacher" ? names.group(audienceOf(lesson)) : names.teacher(lesson.teacher_id);
+  const audience = names.audience(lesson);
+  const left = view.kind === "teacher" ? audience : names.teacher(lesson.teacher_id);
   const room = tile.roomId === null ? null : names.room(tile.roomId);
-  const right = view.kind === "room" ? names.group(audienceOf(lesson)) : room;
-  const details = [left, right ?? t("roomPending")].join(", ");
+  const right = view.kind === "room" ? audience : room;
+  // In a group view, a lecture of the section or a subgroup's session names its audience.
+  const shared = view.kind === "group" && lesson.group_id !== view.id ? audience : null;
+  const kind = lesson.kind ?? "TD";
+  const details = [kind, shared, left, right ?? t("roomPending")].filter(Boolean).join(", ");
 
   return (
     <article
@@ -244,6 +259,10 @@ function TileFace({
       <span aria-hidden="true" className="diamond absolute end-2 top-2 size-1.5 opacity-40" />
       <span className="pe-4 text-[15px] leading-tight font-bold break-words hyphens-auto">
         {subject}
+      </span>
+      <span className="flex flex-wrap items-center gap-1 text-[12px] leading-tight">
+        <span className="rounded-sm bg-black/10 px-1 font-bold tracking-wide">{kind}</span>
+        {shared && <span className="min-w-0 break-words opacity-90">{shared}</span>}
       </span>
       <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5 text-[13px] leading-tight">
         <span className="min-w-0 break-words">{left}</span>

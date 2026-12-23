@@ -629,6 +629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/establishments/{establishment_id}/solves/durations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Durations offered for a solve
+         * @description Three durations and a default, chosen by the size of the current data (sessions a week): small instances get short ones, large ones longer ones. Threshold and durations come from the server's configuration.
+         */
+        get: operations["get_solve_durations_establishments__establishment_id__solves_durations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/solves/{run_id}": {
         parameters: {
             query?: never;
@@ -1901,6 +1921,37 @@ export interface components {
             name: string;
             /** Password */
             password: string;
+        };
+        /**
+         * SolveDurations
+         * @description Durations the "Générer" screen offers, chosen by the instance's size.
+         */
+        SolveDurations: {
+            /**
+             * Default
+             * @example 300
+             */
+            default: number;
+            /**
+             * Durations
+             * @description Seconds, ascending
+             * @example [
+             *       60,
+             *       300,
+             *       600
+             *     ]
+             */
+            durations: number[];
+            /**
+             * Large
+             * @description At least the configured number of sessions
+             */
+            large: boolean;
+            /**
+             * Sessions
+             * @description Sessions a week of the current data
+             */
+            sessions: number;
         };
         /**
          * SolveMode
@@ -5855,6 +5906,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_solve_durations_establishments__establishment_id__solves_durations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolveDurations"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
             };
         };
     };

@@ -39,6 +39,27 @@ describe("generation", () => {
     });
   });
 
+  it("offers longer durations for a large instance, 300 s by default", async () => {
+    const user = userEvent.setup();
+    const { calls } = mockApi([
+      { path: LIST, body: [] },
+      {
+        path: `${LIST}/durations`,
+        body: { sessions: 770, large: true, durations: [60, 300, 600], default: 300 },
+      },
+      { method: "POST", path: LIST, status: 202, body: run({ id: "new", job_status: "queued" }) },
+    ]);
+    renderWithProviders(<TimetableScreen establishmentId={E} />);
+
+    expect(await screen.findByRole("radio", { name: /Qualité maximale/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Standard/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Générer" }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ time_limit_s: 300 }),
+    );
+  });
+
   it("explains a refused start", async () => {
     const user = userEvent.setup();
     mockApi([
@@ -81,7 +102,9 @@ describe("generation", () => {
     expect(screen.getByRole("status", { name: "Score" })).toHaveTextContent("90");
     expect(screen.getByText("Solution n° 3")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "60");
-    expect(screen.getByRole("button", { name: "Annuler" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Arrêter et garder la meilleure solution" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("0 conflit, vérifié")).not.toBeInTheDocument();
 
     finish();
@@ -165,10 +188,12 @@ describe("generation", () => {
     await waitForStream();
     FakeEventSource.last.emit("progress", progress(0.5, 90), "2-0");
 
-    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Arrêter et garder la meilleure solution" }),
+    );
 
     expect(api.calls.some((c) => c.method === "POST" && c.url === `${BASE}/cancel`)).toBe(true);
-    expect(await screen.findByRole("button", { name: "Annulation…" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Arrêt…" })).toBeDisabled();
     finish({ job_status: "cancelled", status: "FEASIBLE", reason: "cancelled" });
     FakeEventSource.last.emit("final", { job_status: "cancelled", status: "FEASIBLE" }, "3-0");
 

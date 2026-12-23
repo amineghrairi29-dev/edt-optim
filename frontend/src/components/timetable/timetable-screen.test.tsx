@@ -46,7 +46,7 @@ describe("TimetableScreen", () => {
     expect(tiles).toHaveLength(5); // L1 ×2, L2 ×2, L3 (double)
     expect(
       within(grid).getByRole("article", {
-        name: "Mercredi, 08:30–11:45 : Informatique, Enseignant Informatique, Labo info",
+        name: "Mercredi, 08:30–11:45 : Informatique, TD, Enseignant Informatique, Labo info",
       }),
     ).toBeInTheDocument();
     expect(screen.getByText("0 conflit, vérifié")).toBeInTheDocument();

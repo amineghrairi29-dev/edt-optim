@@ -305,6 +305,15 @@ class SolveRequest(_Strict):
     mode: SolveMode = Field(default=SolveMode.AUTO, description="auto, two_phase or direct")
 
 
+class SolveDurations(BaseModel):
+    """Durations the "Générer" screen offers, chosen by the instance's size."""
+
+    sessions: int = Field(description="Sessions a week of the current data")
+    large: bool = Field(description="At least the configured number of sessions")
+    durations: list[int] = Field(examples=[[60, 300, 600]], description="Seconds, ascending")
+    default: int = Field(examples=[300])
+
+
 class SolveParams(BaseModel):
     time_limit_s: int
     seed: int

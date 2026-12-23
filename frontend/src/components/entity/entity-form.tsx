@@ -21,6 +21,11 @@ import { useErrorText } from "@/lib/use-error-text";
 
 export type FormValues = Record<string, string | TimeSlot[]>;
 
+type FieldHint = "idHint" | "kindHint" | "sizeHint" | "audienceHint" | "optionalKindHint";
+
+/** Value of the "None" option of a select that is not required (Radix needs a non-empty one). */
+const NONE = "__none";
+
 export type FieldSpec =
   | {
       name: string;
@@ -28,16 +33,18 @@ export type FieldSpec =
       required?: boolean;
       pattern?: string;
       maxLength?: number;
-      hint?: "idHint" | "kindHint";
+      hint?: FieldHint;
       /** Shown only when creating: ids cannot change (V1). */
       createOnly?: boolean;
     }
-  | { name: string; kind: "number"; min: number; required?: boolean }
+  | { name: string; kind: "number"; min: number; required?: boolean; hint?: FieldHint }
   | {
       name: string;
       kind: "select";
       options: { value: string; label: ReactNode }[];
+      /** Not required: a "None" option first, giving "". */
       required?: boolean;
+      hint?: FieldHint;
     }
   | { name: "slots"; kind: "slots"; states: readonly SlotState[] };
 
@@ -157,6 +164,8 @@ export function EntityForm({
           );
         }
         if (field.kind === "number") {
+          const hintId = field.hint ? `${id}-hint` : undefined;
+          const invalid = invalidProps(field.name);
           return (
             <div key={field.name} className="flex flex-col gap-1.5">
               <Label htmlFor={id}>{t(field.name as "capacity")}</Label>
@@ -171,8 +180,16 @@ export function EntityForm({
                 onChange={(e) => set(field.name, e.target.value)}
                 required={field.required}
                 className="w-32"
-                {...invalidProps(field.name)}
+                {...invalid}
+                aria-describedby={
+                  [invalid["aria-describedby"], hintId].filter(Boolean).join(" ") || undefined
+                }
               />
+              {field.hint && (
+                <p id={hintId} className="text-[13px] text-muted-foreground">
+                  {t(field.hint)}
+                </p>
+              )}
               {fieldError(field.name)}
             </div>
           );
@@ -186,14 +203,24 @@ export function EntityForm({
               </Label>
               <Select
                 name={field.name}
-                value={(values[field.name] as string) || undefined}
-                onValueChange={(value) => set(field.name, value)}
+                value={(values[field.name] as string) || (field.required ? undefined : NONE)}
+                onValueChange={(value) => set(field.name, value === NONE ? "" : value)}
                 required={field.required}
               >
-                <SelectTrigger id={id} className="w-full" {...invalidProps(field.name)}>
+                <SelectTrigger
+                  id={id}
+                  className="w-full"
+                  {...invalidProps(field.name)}
+                  aria-describedby={
+                    [invalidProps(field.name)["aria-describedby"], field.hint && `${id}-hint`]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
+                >
                   <SelectValue placeholder={t("choose")} />
                 </SelectTrigger>
                 <SelectContent>
+                  {!field.required && <SelectItem value={NONE}>{t("none")}</SelectItem>}
                   {field.options.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
@@ -201,6 +228,11 @@ export function EntityForm({
                   ))}
                 </SelectContent>
               </Select>
+              {field.hint && (
+                <p id={`${id}-hint`} className="text-[13px] text-muted-foreground">
+                  {t(field.hint)}
+                </p>
+              )}
               {fieldError(field.name)}
             </div>
           );

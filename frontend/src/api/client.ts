@@ -10,6 +10,7 @@ export type TimeSlot = Schemas["TimeSlot"];
 export type Day = Schemas["Day"];
 export type TimeGrid = Schemas["TimeGrid"];
 export type Weights = Schemas["Weights"];
+export type SessionRoomKinds = Schemas["SessionRoomKinds"];
 export type Establishment = Schemas["EstablishmentRead"];
 export type ValidationReport = Schemas["ValidationReport"];
 export type Instance = Schemas["Instance"];

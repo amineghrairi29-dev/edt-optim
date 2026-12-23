@@ -21,7 +21,12 @@ export interface Column<R> {
     | "kind"
     | "size"
     | "room_kind"
+    | "section_id"
     | "group_id"
+    | "subgroup_id"
+    | "audience"
+    | "session_kind"
+    | "groupsCount"
     | "subject_id"
     | "teacher_id"
     | "sessions_per_week"
@@ -52,6 +57,40 @@ const num = (values: FormValues, name: string) => {
   return raw === "" || Number.isNaN(Number(raw)) ? raw : Number(raw);
 };
 const slots = (values: FormValues, name: string) => (values[name] ?? []) as TimeSlot[];
+/** An optional value: null when empty (the API then uses the default). */
+const opt = (values: FormValues, name: string) => str(values, name) || null;
+const optNum = (values: FormValues, name: string) => (str(values, name) ? num(values, name) : null);
+
+const SESSION_KINDS = ["C", "TD", "TP", "CI"] as const;
+type AudienceLevel = "section" | "group" | "subgroup";
+const AUDIENCE_KEYS = {
+  section: "section_id",
+  group: "group_id",
+  subgroup: "subgroup_id",
+} as const;
+
+/** A lesson's audience as one select value: "group:G1". */
+function audienceValue(r: {
+  section_id?: string | null;
+  group_id?: string | null;
+  subgroup_id?: string | null;
+}) {
+  if (r.section_id) return `section:${r.section_id}`;
+  if (r.subgroup_id) return `subgroup:${r.subgroup_id}`;
+  return r.group_id ? `group:${r.group_id}` : "";
+}
+function audienceBody(value: string) {
+  const [level, ...rest] = value.split(":");
+  const key = AUDIENCE_KEYS[level as AudienceLevel] ?? "group_id";
+  return { [key]: rest.join(":") };
+}
+const optionalKind = (name: string): FieldSpec => ({
+  name,
+  kind: "text",
+  pattern: KIND_PATTERN,
+  maxLength: 64,
+  hint: "optionalKindHint",
+});
 
 const idField: FieldSpec = {
   name: "id",
@@ -83,8 +122,20 @@ export function useEntityConfig<K extends EntityKind>(
   e: string,
   kind: K,
 ): EntityConfig<EntityRow<K>> {
+  const tk = useTranslations("sessionKinds");
+  const tl = useTranslations("audienceLevels");
   const needsRefs = kind === "lessons";
-  const groups = useEntities(e, "groups", needsRefs);
+  const sections = useEntities(
+    e,
+    "sections",
+    needsRefs || kind === "groups" || kind === "sections",
+  );
+  const groups = useEntities(
+    e,
+    "groups",
+    needsRefs || kind === "subgroups" || kind === "sections" || kind === "groups",
+  );
+  const subgroups = useEntities(e, "subgroups", needsRefs || kind === "groups");
   const needsColours = needsRefs || kind === "subjects";
   const subjects = useEntities(e, "subjects", needsColours);
   const stored = useSubjectColours(e, needsColours).data;
@@ -169,29 +220,105 @@ export function useEntityConfig<K extends EntityKind>(
         { header: "unavailable", cell: (r) => <SlotSummary unavailable={r.unavailable ?? []} /> },
       ],
     },
+    sections: {
+      fields: [idField, nameField, { name: "slots", kind: "slots", states: ["unavailable"] }],
+      defaults: { id: "", name: "", unavailable: [] },
+      toValues: (r) => ({ id: r.id, name: r.name, unavailable: r.unavailable ?? [] }),
+      toBody: (v) => ({
+        id: str(v, "id"),
+        name: str(v, "name"),
+        unavailable: slots(v, "unavailable"),
+      }),
+      columns: [
+        { header: "id", cell: (r) => r.id },
+        { header: "name", cell: (r) => r.name },
+        {
+          header: "groupsCount",
+          cell: (r) => (groups.data ?? []).filter((g) => g.section_id === r.id).length,
+          numeric: true,
+        },
+        { header: "unavailable", cell: (r) => <SlotSummary unavailable={r.unavailable ?? []} /> },
+      ],
+    },
     groups: {
       fields: [
         idField,
         nameField,
-        { name: "size", kind: "number", min: 1, required: true },
+        {
+          name: "section_id",
+          kind: "select",
+          required: true,
+          options: (sections.data ?? []).map((c) => ({
+            value: c.id,
+            label: `${c.name} (${c.id})`,
+          })),
+        },
+        { name: "size", kind: "number", min: 1, hint: "sizeHint" },
         { name: "slots", kind: "slots", states: ["unavailable"] },
       ],
-      defaults: { id: "", name: "", size: "", unavailable: [] },
+      defaults: { id: "", name: "", section_id: "", size: "", unavailable: [] },
       toValues: (r) => ({
         id: r.id,
         name: r.name,
+        section_id: r.section_id,
+        size: r.size == null ? "" : String(r.size),
+        unavailable: r.unavailable ?? [],
+      }),
+      toBody: (v) => ({
+        id: str(v, "id"),
+        name: str(v, "name"),
+        section_id: str(v, "section_id"),
+        size: optNum(v, "size"),
+        unavailable: slots(v, "unavailable"),
+      }),
+      columns: [
+        { header: "id", cell: (r) => r.id },
+        { header: "name", cell: (r) => r.name },
+        { header: "section_id", cell: (r) => nameOf(sections.data, r.section_id) },
+        {
+          header: "size",
+          cell: (r) => {
+            const subs = (subgroups.data ?? []).filter((u) => u.group_id === r.id);
+            if (!subs.length) return r.size ?? "—";
+            return `${subs.reduce((n, u) => n + u.size, 0)} (${subs.map((u) => u.name).join(" + ")})`;
+          },
+          numeric: true,
+        },
+        { header: "unavailable", cell: (r) => <SlotSummary unavailable={r.unavailable ?? []} /> },
+      ],
+    },
+    subgroups: {
+      fields: [
+        idField,
+        nameField,
+        {
+          name: "group_id",
+          kind: "select",
+          required: true,
+          options: (groups.data ?? []).map((g) => ({ value: g.id, label: `${g.name} (${g.id})` })),
+        },
+        { name: "size", kind: "number", min: 1, required: true },
+        { name: "slots", kind: "slots", states: ["unavailable"] },
+      ],
+      defaults: { id: "", name: "", group_id: "", size: "", unavailable: [] },
+      toValues: (r) => ({
+        id: r.id,
+        name: r.name,
+        group_id: r.group_id,
         size: String(r.size),
         unavailable: r.unavailable ?? [],
       }),
       toBody: (v) => ({
         id: str(v, "id"),
         name: str(v, "name"),
+        group_id: str(v, "group_id"),
         size: num(v, "size"),
         unavailable: slots(v, "unavailable"),
       }),
       columns: [
         { header: "id", cell: (r) => r.id },
         { header: "name", cell: (r) => r.name },
+        { header: "group_id", cell: (r) => nameOf(groups.data, r.group_id) },
         { header: "size", cell: (r) => r.size, numeric: true },
         { header: "unavailable", cell: (r) => <SlotSummary unavailable={r.unavailable ?? []} /> },
       ],
@@ -200,22 +327,42 @@ export function useEntityConfig<K extends EntityKind>(
       fields: [
         idField,
         nameField,
-        {
-          name: "room_kind",
-          kind: "text",
-          required: true,
-          pattern: KIND_PATTERN,
-          maxLength: 64,
-          hint: "kindHint",
-        },
+        optionalKind("room_kind_any"),
+        ...SESSION_KINDS.map((k) => optionalKind(`room_kind_${k}`)),
       ],
-      defaults: { id: "", name: "", room_kind: "standard" },
-      toValues: (r) => ({ id: r.id, name: r.name, room_kind: r.room_kind ?? "standard" }),
-      toBody: (v) => ({ id: str(v, "id"), name: str(v, "name"), room_kind: str(v, "room_kind") }),
+      defaults: {
+        id: "",
+        name: "",
+        room_kind_any: "",
+        ...Object.fromEntries(SESSION_KINDS.map((k) => [`room_kind_${k}`, ""])),
+      },
+      toValues: (r) => ({
+        id: r.id,
+        name: r.name,
+        room_kind_any: r.room_kind ?? "",
+        ...Object.fromEntries(
+          SESSION_KINDS.map((k) => [`room_kind_${k}`, r.room_kinds?.[k] ?? ""]),
+        ),
+      }),
+      toBody: (v) => ({
+        id: str(v, "id"),
+        name: str(v, "name"),
+        room_kind: opt(v, "room_kind_any"),
+        room_kinds: Object.fromEntries(SESSION_KINDS.map((k) => [k, opt(v, `room_kind_${k}`)])),
+      }),
       columns: [
         { header: "id", cell: (r) => r.id },
         { header: "name", cell: (r) => <SubjectSwatch tile={tileOf(r.id)} name={r.name} /> },
-        { header: "room_kind", cell: (r) => r.room_kind },
+        {
+          header: "room_kind",
+          cell: (r) =>
+            [
+              r.room_kind ?? "—",
+              ...SESSION_KINDS.filter((k) => r.room_kinds?.[k]).map(
+                (k) => `${k} : ${r.room_kinds?.[k]}`,
+              ),
+            ].join(" · "),
+        },
         {
           header: "color",
           cell: (r) => (
@@ -234,10 +381,30 @@ export function useEntityConfig<K extends EntityKind>(
       fields: [
         idField,
         {
-          name: "group_id",
+          name: "audience",
           kind: "select",
           required: true,
-          options: (groups.data ?? []).map((g) => ({ value: g.id, label: `${g.name} (${g.id})` })),
+          hint: "audienceHint",
+          options: [
+            ...(sections.data ?? []).map((c) => ({
+              value: `section:${c.id}`,
+              label: `${tl("section")} · ${c.name} (${c.id})`,
+            })),
+            ...(groups.data ?? []).map((g) => ({
+              value: `group:${g.id}`,
+              label: `${tl("group")} · ${g.name} (${g.id})`,
+            })),
+            ...(subgroups.data ?? []).map((u) => ({
+              value: `subgroup:${u.id}`,
+              label: `${tl("subgroup")} · ${u.name} (${u.id})`,
+            })),
+          ],
+        },
+        {
+          name: "session_kind",
+          kind: "select",
+          required: true,
+          options: SESSION_KINDS.map((k) => ({ value: k, label: tk(k) })),
         },
         {
           name: "subject_id",
@@ -259,34 +426,49 @@ export function useEntityConfig<K extends EntityKind>(
         },
         { name: "sessions_per_week", kind: "number", min: 1, required: true },
         { name: "duration", kind: "number", min: 1, required: true },
+        optionalKind("lesson_room_kind"),
       ],
       defaults: {
         id: "",
-        group_id: "",
+        audience: "",
+        session_kind: "TD",
         subject_id: "",
         teacher_id: "",
         sessions_per_week: "1",
         duration: "1",
+        lesson_room_kind: "",
       },
       toValues: (r) => ({
         id: r.id,
-        group_id: r.group_id ?? "",
+        audience: audienceValue(r),
+        session_kind: r.kind ?? "TD",
         subject_id: r.subject_id,
         teacher_id: r.teacher_id,
         sessions_per_week: String(r.sessions_per_week),
         duration: String(r.duration ?? 1),
+        lesson_room_kind: r.room_kind ?? "",
       }),
       toBody: (v) => ({
         id: str(v, "id"),
-        group_id: str(v, "group_id"),
+        ...audienceBody(str(v, "audience")),
+        kind: str(v, "session_kind"),
         subject_id: str(v, "subject_id"),
         teacher_id: str(v, "teacher_id"),
         sessions_per_week: num(v, "sessions_per_week"),
         duration: num(v, "duration"),
+        room_kind: opt(v, "lesson_room_kind"),
       }),
       columns: [
         { header: "id", cell: (r) => r.id },
-        { header: "group_id", cell: (r) => nameOf(groups.data, r.group_id ?? "") },
+        {
+          header: "audience",
+          cell: (r) => {
+            const [level, id] = audienceValue(r).split(":") as [AudienceLevel, string];
+            const rows = { section: sections.data, group: groups.data, subgroup: subgroups.data };
+            return `${tl(level)} · ${nameOf(rows[level], id)}`;
+          },
+        },
+        { header: "session_kind", cell: (r) => r.kind ?? "TD" },
         {
           header: "subject_id",
           cell: (r) => (

@@ -19,6 +19,9 @@ export const settings = {
   getWeights: (e: string) => unwrap(api.GET(`${E}/weights`, at(e))),
   putWeights: (e: string, body: Schemas["Weights"]) =>
     unwrap(api.PUT(`${E}/weights`, { ...at(e), body })),
+  getSessionRoomKinds: (e: string) => unwrap(api.GET(`${E}/session-room-kinds`, at(e))),
+  putSessionRoomKinds: (e: string, body: Schemas["SessionRoomKinds"]) =>
+    unwrap(api.PUT(`${E}/session-room-kinds`, { ...at(e), body })),
 };
 
 export const instance = {
@@ -92,6 +95,25 @@ export const rooms = {
     ),
 };
 
+export const sections = {
+  list: (e: string) => unwrap(api.GET(`${E}/sections`, at(e))),
+  create: (e: string, body: Schemas["Section"]) =>
+    unwrap(api.POST(`${E}/sections`, { ...at(e), body })),
+  update: (e: string, id: string, body: Schemas["SectionUpdate"]) =>
+    unwrap(
+      api.PATCH(`${E}/sections/{section_id}`, {
+        params: { path: { establishment_id: e, section_id: id } },
+        body,
+      }),
+    ),
+  remove: (e: string, id: string) =>
+    unwrap(
+      api.DELETE(`${E}/sections/{section_id}`, {
+        params: { path: { establishment_id: e, section_id: id } },
+      }),
+    ),
+};
+
 export const groups = {
   list: (e: string) => unwrap(api.GET(`${E}/groups`, at(e))),
   create: (e: string, body: Schemas["Group"]) =>
@@ -107,6 +129,25 @@ export const groups = {
     unwrap(
       api.DELETE(`${E}/groups/{group_id}`, {
         params: { path: { establishment_id: e, group_id: id } },
+      }),
+    ),
+};
+
+export const subgroups = {
+  list: (e: string) => unwrap(api.GET(`${E}/subgroups`, at(e))),
+  create: (e: string, body: Schemas["Subgroup"]) =>
+    unwrap(api.POST(`${E}/subgroups`, { ...at(e), body })),
+  update: (e: string, id: string, body: Schemas["SubgroupUpdate"]) =>
+    unwrap(
+      api.PATCH(`${E}/subgroups/{subgroup_id}`, {
+        params: { path: { establishment_id: e, subgroup_id: id } },
+        body,
+      }),
+    ),
+  remove: (e: string, id: string) =>
+    unwrap(
+      api.DELETE(`${E}/subgroups/{subgroup_id}`, {
+        params: { path: { establishment_id: e, subgroup_id: id } },
       }),
     ),
 };
@@ -167,6 +208,7 @@ const run = (establishment_id: string, run_id: string) => ({
 
 export const solves = {
   list: (e: string) => unwrap(api.GET(`${E}/solves`, at(e))),
+  durations: (e: string) => unwrap(api.GET(`${E}/solves/durations`, at(e))),
   get: (e: string, id: string) => unwrap(api.GET(`${E}/solves/{run_id}`, run(e, id))),
   start: (e: string, timeLimitS: number) =>
     unwrap(
@@ -233,7 +275,15 @@ export const members = {
     ),
 };
 
-export const entityEndpoints = { teachers, rooms, groups, subjects, lessons };
+export const entityEndpoints = {
+  teachers,
+  rooms,
+  sections,
+  groups,
+  subgroups,
+  subjects,
+  lessons,
+};
 export type EntityKind = keyof typeof entityEndpoints;
 export type EntityRow<K extends EntityKind> = Awaited<
   ReturnType<(typeof entityEndpoints)[K]["list"]>
