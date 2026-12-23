@@ -1050,3 +1050,65 @@ l'API, les imports, l'interface et les exports suivent en A1b.
 ### Porte ouverte pour A2
 Les volumes semestriels et les séances par quinzaine (Q) ne touchent pas aux publics : la clé
 de conflit (atome, créneau) deviendra (atome, parité de semaine, créneau).
+
+## 2026-12-23 — Publics emboîtés de bout en bout (étape A1b : base, API, imports, écrans, exports)
+
+### Retenu
+- **La section devient obligatoire** (`Group.section_id`), dans le solveur comme en base. Plus
+  de section implicite : un seul chemin de code, et l'interface montre toujours la section.
+  `kind` garde son défaut `TD` : un cours sans type est un TD, sans ambiguïté, donc sans
+  conversion.
+- **Conversion explicite des anciennes données** (`solver.legacy.upgrade`) : chaque groupe sans
+  section devient une section à un groupe, de même identifiant et de même nom (suffixe `-S2`
+  si l'identifiant est déjà pris par une section). Elle ne s'applique jamais en silence :
+  - import JSON et validation de l'API : la réponse liste les groupes convertis
+    (`converted_groups`) et l'écran l'annonce ;
+  - import Excel : une cellule Section vide donne le même résultat, avec un avertissement
+    `excel_group_own_section` sur la ligne (le fichier reste importable) ;
+  - base de dev et instantanés des runs passés : migration `f82479a9516e` (une section par
+    groupe existant, `section_id` rempli puis NOT NULL ; instantanés JSON convertis). Le
+    retour arrière refuse s'il existe des sous-groupes, des cours de section ou de
+    sous-groupe ;
+  - `data/samples` : `mini.json`, `s.json`, `m.json` convertis par `upgrade` seul (un test
+    vérifie l'égalité avec la conversion). Nouveau `mini-nested.json` (une section, un groupe
+    divisé en A/B, un cours magistral en amphi, un TP en labo), utilisé par Playwright.
+- **Base** : tables `section`, `subgroup` (et leurs indisponibilités) ; `lesson` porte
+  `section_id`, `group_id` ou `subgroup_id` avec la contrainte `ck_lesson_one_audience`
+  (exactement un renseigné), `kind` et `room_kind` ; `subject.room_kind_c/td/tp/ci` ;
+  `establishment.session_room_kinds` (JSONB). Un groupe divisé n'a pas d'effectif
+  (`size` nullable) : c'est la somme de ses sous-groupes.
+- **API** : CRUD sections et sous-groupes ; suppression refusée tant qu'un groupe, un
+  sous-groupe ou un cours y fait référence ; `PATCH` d'un cours qui change de public efface
+  les deux autres champs de public ; `GET/PUT /establishments/{id}/session-room-kinds`. Le
+  garde-fou `not_supported_yet` d'A1a est retiré.
+- **Excel** : feuilles optionnelles Sections, Sous-groupes et « Types de séance » ; colonnes
+  Section et Effectif (optionnels) dans Groupes ; Salle C / TD / TP / CI dans Matières ;
+  Section, Groupe, Sous-groupe, Type, Type de salle dans Cours (un seul des trois publics).
+  Un ancien classeur (sans ces feuilles ni colonnes) s'importe toujours.
+- **Écrans** : pages Sections et Sous-groupes ; un seul champ « Public » par cours
+  (section, groupe ou sous-groupe) ; types de salle par type de séance dans Paramètres. Dans la
+  vue d'un groupe, le cours de sa section occupe toute la colonne du jour, et les séances de
+  ses sous-groupes sont côte à côte (une voie par sous-groupe), chacune avec son badge C / TD /
+  TP / CI. Les exports PDF et Excel suivent la même disposition (colonnes fusionnées).
+
+### Durée de génération selon la taille
+L'expérience sur la taille U (600 s, `docs/benchmarks.md`) montre un écart à la borne de 62 % à 30 s,
+22 % à 300 s et 18 % à 600 s : 30 / 60 / 120 s ne suffisent pas aux grandes instances.
+- `GET /establishments/{id}/solves/durations` calcule le nombre de séances par semaine (somme
+  de `sessions_per_week`) et renvoie les trois durées proposées et celle par défaut.
+- Réglages (`app/config.py`, variables d'environnement, voir `.env.example`) :
+
+  | Réglage | Défaut | Rôle |
+  |---|---|---|
+  | `SOLVE_LARGE_SESSIONS` | 500 | à partir de ce nombre de séances, l'instance est grande |
+  | `SOLVE_DURATIONS_SMALL` | `[30,60,120]` | Rapide / Standard / Approfondi |
+  | `SOLVE_DEFAULT_SMALL` | 60 | |
+  | `SOLVE_DURATIONS_LARGE` | `[60,300,600]` | Rapide / Standard / Qualité maximale |
+  | `SOLVE_DEFAULT_LARGE` | 300 | |
+
+  Le démarrage refuse une configuration incohérente (défaut absent des durées proposées, durée
+  hors de `1..SOLVE_MAX_TIME_LIMIT_S`).
+- **« Arrêter et garder la meilleure solution »** : pendant une génération, le bouton Annuler
+  prend ce libellé (FR et AR) dès qu'une solution a été reçue. Même appel (`cancel`) : le
+  worker arrête la recherche et enregistre la meilleure solution trouvée, vérifiée, avec la
+  raison `CANCELLED`. Avant la première solution, il reste « Annuler ».
