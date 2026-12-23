@@ -1,7 +1,7 @@
 """API tests on a real PostgreSQL database (DATABASE_URL_TEST).
 
-The schema is rebuilt once per session with the Alembic migrations (downgrade to base,
-then upgrade to head). Each test runs inside a transaction rolled back at the end; the
+The schema is rebuilt once per session: wiped, then the Alembic migrations up, down to base
+and up to head again. Each test runs inside a transaction rolled back at the end; the
 routes' commits only release savepoints.
 
 Without a reachable database these tests are skipped, unless REQUIRE_DB is set (CI),
@@ -22,7 +22,7 @@ import redis
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, make_url
+from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -68,7 +68,13 @@ def engine() -> Iterator[Engine]:
         pytest.skip(f"PostgreSQL not reachable at {shown} (run: docker compose up -d --wait)")
     config = alembic_config()
     with engine.begin() as connection:
+        # Wiped first: the end-to-end tests share this database and may leave data that a
+        # downgrade refuses to lose (sections holding several groups, subgroups...).
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
         config.attributes["connection"] = connection
+        # The whole chain both ways, on an empty database: every downgrade still runs.
+        command.upgrade(config, "head")
         command.downgrade(config, "base")
         command.upgrade(config, "head")
     yield engine
