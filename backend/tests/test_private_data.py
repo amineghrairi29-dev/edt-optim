@@ -46,6 +46,11 @@ ALLOWED_ARABIC = {
     "frontend/src/i18n/messages.test.ts",
 }
 
+# Room labels made of a kind and a number ("Salle 09", "Amphi 02", "Labo") name no one and
+# appear legitimately in the code and the tests: they are pseudonymised in every output but
+# not looked for. Any other room label is.
+GENERIC_ROOM = re.compile(r"^(amphi|salle|tp|bib|labo)( \d+)?$")
+
 ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 
@@ -96,7 +101,10 @@ def test_arabic_script_only_in_known_files() -> None:
 @pytest.mark.skipif(not PSEUDONYMS.exists(), reason="no table of pseudonyms on this machine")
 def test_no_real_name_in_tracked_files_or_commits() -> None:
     table = json.loads(PSEUDONYMS.read_text("utf-8"))
-    names = {_fold(real) for kind in ("teachers", "rooms") for real in table.get(kind, {})}
+    names = {_fold(real) for real in table.get("teachers", {})}
+    names |= {
+        room for real in table.get("rooms", {}) if not GENERIC_ROOM.match(room := _fold(real))
+    }
     # A name read from a PDF is in visual order; typed by hand, in logical order.
     needles = {n for name in names for n in (name, name[::-1]) if len(n) >= 4}
     assert needles, "empty table of pseudonyms"
