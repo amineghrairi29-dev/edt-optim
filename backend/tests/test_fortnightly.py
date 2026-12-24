@@ -276,15 +276,16 @@ def test_room_capacity_per_week_is_exact_for_single_period_sessions(seed: int) -
     assert verify(case.instance, result.assignments) == []
 
 
-# Seed 5 runs only in the full (nightly) run: proving its optimum takes 6 to 8 s per mode
-# with 4 workers, close to the limit on a small CI machine.
+# Seed 5 runs only in the full (nightly) run. Proving its optimum takes 6 to 7 s per mode on
+# 8 cores, up to 18 s on 4 and over 2 min on 2: the limit is generous, a solve stops as soon
+# as its optimum is proved.
 @pytest.mark.slow
 @pytest.mark.parametrize("seed", seeds(range(8), quick=[0, 1, 2]))
 def test_two_phase_and_direct_reach_the_same_optimum_with_weeks(seed: int) -> None:
     case = nested_case(seed, fortnightly=True)
 
-    two = solve(case.instance, time_limit_s=20, seed=seed, mode=SolveMode.TWO_PHASE)
-    direct = solve(case.instance, time_limit_s=20, seed=seed, mode=SolveMode.DIRECT)
+    two = solve(case.instance, time_limit_s=120, seed=seed, mode=SolveMode.TWO_PHASE)
+    direct = solve(case.instance, time_limit_s=120, seed=seed, mode=SolveMode.DIRECT)
 
     assert two.status is direct.status is SolveStatus.OPTIMAL
     assert two.objective_value == direct.objective_value
