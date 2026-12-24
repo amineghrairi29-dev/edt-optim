@@ -12,7 +12,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.properties import PageSetupProperties
 from openpyxl.worksheet.worksheet import Worksheet
 
-from app.export.model import Document, Page
+from app.export.model import Document, Page, TileCell
 from app.export.tiles import BAND, INK, INK_MUTED, LINE
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -61,6 +61,51 @@ def _sheet_title(page: Page, used: set[str]) -> str:
         title, n = base[: 31 - len(suffix)] + suffix, n + 1
     used.add(title.casefold())
     return title
+
+
+def _tile_cell(
+    ws: Worksheet,
+    row: int,
+    c: int,
+    span: int,
+    width: int,
+    rtl: bool,
+    tiles: list[TileCell],
+    style: TileCell | None,
+) -> None:
+    """Tiles in one merged cell, filled with ``style``'s colours (white when None)."""
+    end_c = c + width - 1
+    if span > 1 or width > 1:
+        ws.merge_cells(start_row=row, start_column=c, end_row=row + span - 1, end_column=end_c)
+    target = ws.cell(row, c)
+    blocks: list[TextBlock] = []
+    for i, t in enumerate(tiles):
+        # On white, each week's text takes its subject's edge colour (readable, still told
+        # apart); in a filled cell, the ink of that fill.
+        ink_color = Color(rgb=_hex(t.tile.ink if style is not None else t.tile.edge))
+        week = f"{t.week_label} · " if t.week_label else ""
+        times = f" ({t.start}-{t.end})" if t.week_label else ""
+        blocks += [
+            TextBlock(InlineFont(b=True, color=ink_color, sz=10), ("\n" if i else "") + t.subject),
+            TextBlock(InlineFont(color=ink_color, sz=9), f"\n{week}{t.kind}{times} · {t.left}\n"),
+            TextBlock(InlineFont(b=True, color=ink_color, sz=9), t.right),
+        ]
+    target.value = CellRichText(*blocks)
+    if style is not None:
+        target.fill = _fill(style.tile.fill)
+    target.font = Font(color=_hex(style.tile.ink if style else INK), size=9)
+    target.alignment = Alignment(
+        horizontal="right" if rtl else "left", vertical="top", wrap_text=True
+    )
+    edge = Side(style="thin", color=_hex((style or tiles[0]).tile.edge))
+    for r in range(row, row + span):
+        for k in range(c, end_c + 1):
+            ws.cell(r, k).border = Border(
+                left=edge if k == c else None,
+                right=edge if k == end_c else None,
+                top=edge if r == row else None,
+                bottom=edge if r == row + span - 1 else None,
+            )
 
 
 def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
@@ -122,33 +167,13 @@ def _sheet(ws: Worksheet, doc: Document, page: Page) -> None:
                 ws.cell(row, c).border = _FREE_BORDER
             elif slot.kind == "tile" and slot.tile is not None:
                 t = slot.tile
-                end_c = c + t.width - 1
-                if t.span > 1 or t.width > 1:
-                    ws.merge_cells(
-                        start_row=row, start_column=c, end_row=row + t.span - 1, end_column=end_c
-                    )
-                target = ws.cell(row, c)
-                ink = _hex(t.tile.ink)
-                ink_color = Color(rgb=ink)
-                target.value = CellRichText(
-                    TextBlock(InlineFont(b=True, color=ink_color, sz=10), t.subject),
-                    TextBlock(InlineFont(color=ink_color, sz=9), f"\n{t.kind} · {t.left}\n"),
-                    TextBlock(InlineFont(b=True, color=ink_color, sz=9), t.right),
-                )
-                target.fill = _fill(t.tile.fill)
-                target.font = Font(color=ink, size=9)
-                target.alignment = Alignment(
-                    horizontal="right" if rtl else "left", vertical="top", wrap_text=True
-                )
-                edge = Side(style="thin", color=_hex(t.tile.edge))
-                for r in range(row, row + t.span):
-                    for k in range(c, end_c + 1):
-                        ws.cell(r, k).border = Border(
-                            left=edge if k == c else None,
-                            right=edge if k == end_c else None,
-                            top=edge if r == row else None,
-                            bottom=edge if r == row + t.span - 1 else None,
-                        )
+                _tile_cell(ws, row, c, t.span, t.width, rtl, [t], t)
+            elif slot.kind == "split" and slot.split is not None:
+                # One cell holds both weeks, A first: a cell has one fill, the subject's when
+                # a single week is used, white when both are.
+                shown = [t for t in slot.split if t is not None]
+                style = shown[0] if len(shown) == 1 else None
+                _tile_cell(ws, row, c, slot.span, slot.width, rtl, shown, style)
         row += 1
 
     last_row = row - 1

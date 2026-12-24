@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from solver.models import Day
+from solver.models import Day, Week
 
 Locale = Literal["fr", "ar"]
 ViewKind = Literal["group", "teacher", "room"]
@@ -27,6 +27,8 @@ class Labels:
     page: str  # CSS content: page numbers are inserted around it
     of: str
     room_pending: str
+    weeks: dict[Week, str]  # "Q · sem. A": a session held every other week
+    per_week: str  # after the score of a two-week cycle
 
     def generated_on(self, when: datetime) -> str:
         # The date is isolated left to right (LRI ... PDI): in Arabic, "12/12/2026 14:30"
@@ -58,6 +60,8 @@ LABELS: dict[Locale, Labels] = {
         page="Page",
         of="sur",
         room_pending="salle en attente",
+        weeks={Week.A: "Q · sem. A", Week.B: "Q · sem. B"},
+        per_week="par semaine",
     ),
     "ar": Labels(
         direction="rtl",
@@ -82,5 +86,7 @@ LABELS: dict[Locale, Labels] = {
         page="صفحة",
         of="من",
         room_pending="القاعة قيد الانتظار",
+        weeks={Week.A: "Q · أسبوع أ", Week.B: "Q · أسبوع ب"},
+        per_week="في الأسبوع",
     ),
 }

@@ -14,7 +14,7 @@ from pypdf import PdfReader
 
 from app.export.model import build_document
 from app.export.pdf import render_pdf
-from tests.export_helpers import ARABIC_SUBJECTS, export_input, solved
+from tests.export_helpers import ARABIC_SUBJECTS, alternating_input, export_input, solved
 
 pytestmark = pytest.mark.pdf
 
@@ -98,3 +98,11 @@ def test_bulk_pdf_has_one_page_per_room() -> None:
     assert len(reader.pages) == len(instance.rooms)
     for page, room in zip(_text(reader), instance.rooms, strict=True):
         assert room.name in page
+
+
+def test_alternating_sessions_pdf() -> None:
+    reader = PdfReader(io.BytesIO(render_pdf(build_document(alternating_input()))))
+
+    (text,) = _text(reader)
+    for word in ("Informatique", "Mathématiques", "Q · sem. A", "Q · sem. B", "76,5 par semaine"):
+        assert word in text

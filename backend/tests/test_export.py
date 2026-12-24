@@ -19,7 +19,13 @@ from app.export.tiles import INK, INK_MUTED, PAPER, TILES, TileName, complete_co
 from app.export.xlsx import FIRST_GRID_ROW, render_xlsx
 from solver.models import Day, Instance
 from solver.verify import reach as verify_reach
-from tests.export_helpers import ARABIC_SUBJECTS, ARABIC_TEACHER, export_input, solved
+from tests.export_helpers import (
+    ARABIC_SUBJECTS,
+    ARABIC_TEACHER,
+    alternating_input,
+    export_input,
+    solved,
+)
 from tests.generators import nested_case
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
@@ -354,3 +360,43 @@ def test_split_group_renders_in_both_formats() -> None:
     assert '<span class="kind">TP</span>' in html
     wb = load_workbook(io.BytesIO(render_xlsx(doc)))
     assert any(len(ws.merged_cells.ranges) for ws in wb.worksheets)
+
+
+# --- sessions every other week (step A2) -------------------------------------------------
+
+
+def test_alternating_sessions_share_their_cell_week_a_on_top() -> None:
+    page = build_document(alternating_input()).pages[0]
+    wed = 2  # MON TUE WED
+
+    cell = page.rows[0].cells[wed]
+    assert cell.kind == "split" and cell.split is not None
+    week_a, week_b = cell.split
+    assert week_a is not None and week_b is not None
+    assert (week_a.subject, week_a.week_label, week_a.span) == ("Informatique", "Q · sem. A", 2)
+    assert (week_b.subject, week_b.week_label, week_b.span) == ("Mathématiques", "Q · sem. B", 1)
+    assert (cell.span, cell.width) == (2, 1)
+    assert page.rows[1].cells[wed].kind == "covered"
+    monday = page.rows[0].cells[0]
+    assert monday.kind == "tile" and monday.tile is not None and monday.tile.week_label == ""
+
+
+def test_a_two_week_score_is_shown_per_week() -> None:
+    assert build_document(alternating_input()).score == "76,5 par semaine"
+    assert build_document(alternating_input("ar")).score == "76,5 في الأسبوع"
+    assert build_document(export_input()).score == "40"  # one week: as before
+
+
+def test_alternating_sessions_in_both_formats() -> None:
+    doc = build_document(alternating_input())
+
+    html = render_html(doc)
+    assert '<span class="week">Q · sem. A</span>' in html
+    assert '<span class="week">Q · sem. B</span>' in html
+    assert 'class="split"' in html
+    assert "76,5 par semaine" in html
+    ws = load_workbook(io.BytesIO(render_xlsx(doc))).worksheets[0]
+    text = str(ws.cell(FIRST_GRID_ROW + 1, 4).value)  # Wednesday, first period
+    assert "Informatique" in text and "Mathématiques" in text
+    assert text.index("Q · sem. A") < text.index("Q · sem. B")
+    assert "76,5 par semaine" in str(ws.cell(3, 1).value)

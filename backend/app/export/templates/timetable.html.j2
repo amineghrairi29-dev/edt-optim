@@ -69,6 +69,8 @@ td.band {
 .tile .kind { font-size: 0.8em; font-weight: 700; padding: 0 0.8mm; border-radius: 0.6mm; background: rgba(0, 0, 0, 0.1); }
 .tile .details { display: flex; justify-content: space-between; gap: 1.5mm; line-height: 1.15; }
 .tile .right { font-weight: 700; text-align: end; }
+.tile .week { font-size: 0.8em; font-weight: 700; padding: 0 0.8mm; border-radius: 0.6mm; background: rgba(0, 0, 0, 0.78); color: #fff; white-space: nowrap; }
+.half + .half { margin-top: {{ layout.gap_mm }}mm; }
 .tile .corner { position: absolute; top: 1.4mm; inset-inline-end: 1.4mm; width: 1.1mm; height: 1.1mm; transform: rotate(45deg); background: currentColor; opacity: 0.4; }
 
 .legend { margin-top: 3mm; font-size: 7.5pt; color: {{ colors.muted }}; line-height: 1.9; }
@@ -116,6 +118,20 @@ td.band {
               <div class="subject" style="font-size: {{ lay.subject_pt }}pt"><bdi>{{ t.subject }}</bdi> <span class="kind">{{ t.kind }}</span></div>
               <div class="details" style="font-size: {{ lay.details_pt }}pt"><span class="left"><bdi>{{ t.left }}</bdi></span><span class="right"><bdi>{{ t.right }}</bdi></span></div>
             </div>
+          </td>
+          {% elif cell.kind == "split" %}
+          {% set half_mm = ((lay.tile_mm(cell.span) - layout.gap_mm) / 2) | round(2) %}
+          <td rowspan="{{ cell.span }}" colspan="{{ cell.width }}" class="split">
+            {% for t in cell.split %}
+            {% if t %}
+            <div class="tile half" style="height: {{ half_mm }}mm; background: {{ t.tile.fill }}; color: {{ t.tile.ink }}; border-color: {{ t.tile.edge }}">
+              <div class="subject" style="font-size: {{ lay.details_pt }}pt"><bdi>{{ t.subject }}</bdi> <span class="kind">{{ t.kind }}</span> <span class="week">{{ t.week_label }}</span></div>
+              <div class="details" style="font-size: {{ lay.details_pt }}pt"><span class="left"><bdi>{{ t.left }}</bdi></span><span class="right"><bdi>{{ t.right }}</bdi></span></div>
+            </div>
+            {% else %}
+            <div class="free half" style="height: {{ half_mm }}mm"></div>
+            {% endif %}
+            {% endfor %}
           </td>
           {% elif cell.kind == "free" %}
           <td><div class="free" style="height: {{ lay.row_mm }}mm"></div></td>

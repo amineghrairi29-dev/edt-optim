@@ -140,6 +140,7 @@ def start_export(
             for r in rows
         ],
         score=run.score["total"] if run.score else None,
+        weeks=run.score.get("weeks", 1) if run.score else 1,
         optimal=run.status == SolveStatus.OPTIMAL,
         generated_at=run.finished_at or run.created_at,
         colours=stored_colours(session, establishment.id),  # the colours of the screen

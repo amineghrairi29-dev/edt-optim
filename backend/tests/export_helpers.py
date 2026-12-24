@@ -9,7 +9,7 @@ from app.export.labels import Locale, ViewKind
 from app.export.model import ExportFormat, ExportInput, ExportRequest
 from app.export.tiles import TileName
 from solver.cpsat import solve
-from solver.models import Instance
+from solver.models import Day, Instance, Week
 from solver.result import Assignment
 from tests.conftest import SAMPLES_DIR
 
@@ -56,4 +56,34 @@ def export_input(
         optimal=True,
         generated_at=GENERATED_AT,
         colours=colours or {},
+    )
+
+
+def alternating_input(locale: Locale = "fr", fmt: ExportFormat = "pdf") -> ExportInput:
+    """G1 on Wednesday morning: L3 (Informatique, double) on week A, the second session of
+    L1 (Mathématiques) on week B; L1 keeps a weekly session on Monday."""
+    data = json.loads((SAMPLES_DIR / "mini.json").read_text(encoding="utf-8"))
+    for lesson in data["lessons"]:
+        if lesson["id"] == "L1":
+            lesson |= {"sessions_per_week": 1, "fortnightly_sessions": 1}
+        if lesson["id"] == "L3":
+            lesson |= {"sessions_per_week": 0, "fortnightly_sessions": 1}
+    instance = Instance.model_validate(data)
+    assignments = [
+        Assignment(lesson_id="L1", session_index=0, day=Day.MON, start_period=0, room_id="R1"),
+        Assignment(
+            lesson_id="L1", session_index=1, day=Day.WED, start_period=0, room_id="R1", week=Week.B
+        ),
+        Assignment(
+            lesson_id="L3", session_index=0, day=Day.WED, start_period=0, room_id="LAB", week=Week.A
+        ),
+    ]
+    return ExportInput(
+        request=ExportRequest(format=fmt, view="group", ids=["G1"], locale=locale),
+        establishment="Institut Ennour",
+        instance=instance,
+        assignments=assignments,
+        score=153,
+        weeks=2,
+        generated_at=GENERATED_AT,
     )
