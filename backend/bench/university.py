@@ -293,12 +293,14 @@ def generate(seed: int, *, fortnightly: bool = False) -> GeneratedCase:
         dropped += lesson.sessions - len(lesson.planted)
     kept = [ls for ls in lessons if ls.planted]
 
-    for section in sections:
-        section["unavailable"] = [
-            {"day": d.value, "period": p} for d, p in sorted(_CLOSED, key=lambda s: s[1])
-        ]
     data: dict[str, Any] = {
-        "grid": {"days": [d.value for d in _DAYS], "periods": _PERIODS},
+        "grid": {
+            "days": [d.value for d in _DAYS],
+            "periods": _PERIODS,
+            "closed": [
+                {"day": d.value, "period": p} for d, p in sorted(_CLOSED, key=lambda s: s[1])
+            ],
+        },
         "teachers": _teacher_rows(rng, teachers, busy),
         "rooms": [{**room, "unavailable": _sparse(rng, room["id"], busy, 0.02)} for room in rooms],
         "sections": sections,

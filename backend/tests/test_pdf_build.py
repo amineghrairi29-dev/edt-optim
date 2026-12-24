@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("pdfplumber")
 
 from pdf_extract.anonymize import Pseudonyms, name_key
-from pdf_extract.build import Built, Exclusion, build, periods_of, section_name
+from pdf_extract.build import WEIGHTS, Built, Exclusion, build, periods_of, section_name
 from pdf_extract.extract import Extraction, RawSession, extract
 from solver.models import Day, SessionKind, Week
 from solver.verify import verify
@@ -42,6 +42,9 @@ def test_the_sample_gives_a_valid_instance_and_timetable(built: Built) -> None:
         (Exclusion.OFF_GRID, "Atelier"),
     ]
     assert verify(i, built.current) == []
+    assert {(s.day, s.period) for s in i.grid.closed} == {(Day.SAT, p) for p in (3, 4, 5)}
+    assert (i.weights.late_slot, i.weights.saturday) == (WEIGHTS.late_slot, WEIGHTS.saturday)
+    assert WEIGHTS.late_slot > 0 and WEIGHTS.saturday > 0
     assert [s.name for s in i.sections] == ["1 Tst 1x"]
     assert {(g.id, g.size) for g in i.groups} == {("1_Tst_11", None), ("1_Tst_12", 30),
                                                   ("1_Tst_13", 30)}  # fmt: skip

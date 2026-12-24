@@ -48,7 +48,9 @@ from solver.models import (
     Subject,
     Teacher,
     TimeGrid,
+    TimeSlot,
     Week,
+    Weights,
 )
 from solver.result import Assignment
 
@@ -62,7 +64,13 @@ GRID = TimeGrid(
         Period(start=time(14, 55), end=time(16, 25)),
         Period(start=time(16, 30), end=time(18)),
     ),
+    # Saturday afternoon: the school is closed (no session there in the published timetable).
+    closed=frozenset(TimeSlot(day=Day.SAT, period=p) for p in (3, 4, 5)),
 )
+# The late-slot and Saturday weights are calibrated on the real data (docs/benchmarks.md):
+# the smallest that keep the generated timetables at or below today's counts.
+LATE_WEIGHT, SATURDAY_WEIGHT = 1, 1
+WEIGHTS = Weights(late_slot=LATE_WEIGHT, saturday=SATURDAY_WEIGHT)
 GROUP_SIZE = 30
 SUBGROUP_SIZE = 15
 ROOM_KINDS = {
@@ -306,6 +314,7 @@ def _instance(
 
     instance = Instance(
         grid=GRID,
+        weights=WEIGHTS,
         teachers=tuple(Teacher(id=t, name=t) for t in sorted({o.teacher for o in occurrences})),
         rooms=tuple(
             Room(id=r, name=r, capacity=max(capacity[r], 1), kind=room_kinds[r])

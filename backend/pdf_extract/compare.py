@@ -47,10 +47,13 @@ class Metrics:
     """One timetable, per week."""
 
     score: float
+    score_base: float  # without the late-slot and Saturday criteria (comparable with before)
     group_gap: float  # score criteria, counts
     teacher_gap: float
     teacher_day: float
     lesson_spread: float
+    late_slot: float
+    saturday_periods: float  # the SATURDAY criterion
     student_gaps: float  # mean gaps of a student (atom)
     student_gaps_max: float
     students_with_gaps: float  # share of students with at least one gap
@@ -108,13 +111,17 @@ def metrics(instance: Instance, assignments: Sequence[Assignment]) -> Metrics:
 
     n = len(weeks)
     count = {c.criterion.value: c.count / n for c in report.criteria}
+    added = sum(c.penalty for c in report.criteria if c.criterion.value in _ADDED)
     capacity = len(instance.rooms) * len(instance.grid.days) * len(instance.grid.periods)
     return Metrics(
         score=report.total / report.weeks,
+        score_base=(report.total - added) / report.weeks,
         group_gap=count.get("GROUP_GAP", 0),
         teacher_gap=count.get("TEACHER_GAP", 0),
         teacher_day=count.get("TEACHER_DAY", 0),
         lesson_spread=count.get("LESSON_SPREAD", 0),
+        late_slot=count.get("LATE_SLOT", 0),
+        saturday_periods=count.get("SATURDAY", 0),
         student_gaps=sum(gaps_per_atom.values()) / n / max(len(atoms), 1),
         student_gaps_max=max(gaps_per_atom.values(), default=0) / n,
         students_with_gaps=sum(g > 0 for g in gaps_per_atom.values()) / max(len(atoms), 1),
@@ -128,6 +135,9 @@ def metrics(instance: Instance, assignments: Sequence[Assignment]) -> Metrics:
         saturday=totals["saturday"] / n,
         saturday_afternoon=totals["saturday_afternoon"] / n,
     )
+
+
+_ADDED = ("LATE_SLOT", "SATURDAY")  # criteria added in phase B
 
 
 def _weeks(instance: Instance) -> tuple[Week | None, ...]:
@@ -196,6 +206,7 @@ def timetable(
 
 ROWS: list[tuple[str, str, str]] = [  # field, label, format
     ("score", "Score total (par semaine)", ".1f"),
+    ("score_base", "  dont hors tardif et samedi (comparable à avant)", ".1f"),
     ("student_gaps", "Trous par étudiant (moyenne)", ".2f"),
     ("student_gaps_max", "Trous de l'étudiant le plus touché", ".1f"),
     ("students_with_gaps", "Étudiants avec au moins un trou", ".0%"),
@@ -212,6 +223,8 @@ ROWS: list[tuple[str, str, str]] = [  # field, label, format
     ("teacher_gap", "Critère TEACHER_GAP (nombre)", ".1f"),
     ("teacher_day", "Critère TEACHER_DAY (nombre)", ".1f"),
     ("lesson_spread", "Critère LESSON_SPREAD (nombre)", ".1f"),
+    ("late_slot", "Critère LATE_SLOT (nombre)", ".1f"),
+    ("saturday_periods", "Critère SATURDAY (nombre)", ".1f"),
 ]
 assert {r[0] for r in ROWS} == {f.name for f in fields(Metrics)}
 

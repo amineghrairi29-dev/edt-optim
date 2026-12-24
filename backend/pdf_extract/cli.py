@@ -13,6 +13,7 @@ import sys
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from pdf_extract.anonymize import Pseudonyms
 from pdf_extract.build import Built, Exclusion, build
@@ -97,7 +98,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"  {name} {seconds} s: {result.status}, score {_per_week(result)}", file=sys.stderr
             )
 
-    _write(out / "rapport-comparaison.md", report(built, careful, results, args.pdf.name))
+    calibration = out / "calibration.jsonl"
+    trials = (
+        [json.loads(line) for line in calibration.read_text("utf-8").splitlines() if line]
+        if calibration.exists()
+        else []
+    )
+    _write(out / "rapport-comparaison.md", report(built, careful, results, args.pdf.name, trials))
     print(f"report: {out / 'rapport-comparaison.md'}", file=sys.stderr)
     return 0
 
@@ -111,7 +118,15 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text + "\n", "utf-8", newline="\n")
 
 
-def report(built: Built, careful: Instance, results: dict[str, SolveResult], source: str) -> str:
+def report(
+    built: Built,
+    careful: Instance,
+    results: dict[str, SolveResult],
+    source: str,
+    trials: list[dict[str, Any]] | None = None,
+) -> str:
+    """The local report. ``trials``: calibration runs of the late-slot and Saturday weights
+    (one dict per run, see ``calibration_table``), shown when given."""
     instance, current = built.instance, list(built.current)
     columns: dict[str, Metrics] = {"EDT actuel": metrics(instance, current)}
     for name, result in results.items():
@@ -171,6 +186,8 @@ def report(built: Built, careful: Instance, results: dict[str, SolveResult], sou
         "",
         "Libre : contraintes connues seulement. Prudent : chaque enseignant n'enseigne que les "
         "jours où il enseigne aujourd'hui. Valeurs par semaine (moyenne des semaines A et B).",
+        f"Samedi après-midi fermé (contrainte dure). Poids : créneau tardif "
+        f"{instance.weights.late_slot}, samedi {instance.weights.saturday} (par période).",
         "",
         comparison_table(columns),
         "",
@@ -191,6 +208,8 @@ def report(built: Built, careful: Instance, results: dict[str, SolveResult], sou
         if alerts
         else ["Aucun EDT généré n'est moins bon que l'actuel sur ces points."]
     )
+    if trials:
+        lines += ["", "### Calibrage des poids", "", calibration_table(trials)]
     lines += ["", "## 4. Solveur", ""]
     lines.append("| Scénario | Statut | Temps (s) | Score / sem. | Borne / sem. | Écart | Repli |")
     lines.append("|---|---|---|---|---|---|---|")
@@ -220,6 +239,32 @@ def report(built: Built, careful: Instance, results: dict[str, SolveResult], sou
                 "",
             ]
     return "\n".join(lines)
+
+
+CALIBRATION = [  # key of a trial, header, format
+    ("late_w", "Poids tardif", "d"),
+    ("sat_w", "Poids samedi", "d"),
+    ("scenario", "Scénario", "s"),
+    ("seconds", "Durée (s)", ".0f"),
+    ("late", "Tardifs", ".1f"),
+    ("saturday", "Samedi", ".1f"),
+    ("student_gaps", "Trous / étudiant", ".2f"),
+    ("student_days", "Jours étudiant", ".2f"),
+    ("teacher_days", "Jours enseignant", ".2f"),
+    ("teacher_gaps", "Trous enseignant", ".2f"),
+    ("score_base", "Score hors tardif/samedi", ".0f"),
+    ("gap", "Écart à la borne", ".0%"),
+]
+
+
+def calibration_table(trials: list[dict[str, Any]]) -> str:
+    """One line per run; ``gap`` is computed from ``objective`` and ``bound``."""
+    rows = ["| " + " | ".join(h for _, h, _ in CALIBRATION) + " |"]
+    rows.append("|---" * len(CALIBRATION) + "|")
+    for t in trials:
+        t = {**t, "gap": (t["objective"] - t["bound"]) / t["objective"] if t["objective"] else 0}
+        rows.append("| " + " | ".join(format(t[k], f) for k, _, f in CALIBRATION) + " |")
+    return "\n".join(rows)
 
 
 def _seconds(name: str) -> int:
