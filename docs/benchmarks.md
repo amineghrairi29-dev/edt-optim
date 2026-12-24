@@ -232,3 +232,47 @@ conditions (120 s, auto) :
   semaine est un peu plus basse (1650 à 1800 contre 1900), le solveur ayant deux semaines à
   prouver. À 300 s il revient à 25,6 %.
 - Aucun repli sur le modèle direct, 0 violation au vérificateur sur tous les runs.
+
+## Données réelles : EDT publié de l'école étudiée (phase B)
+
+EDT du semestre 1 publié en PDF (une page par groupe), relu par `python -m pdf_extract`
+(`docs/decisions.md`, phase B). Les données, le rapport détaillé et la table des pseudonymes
+restent hors du dépôt ; seuls des chiffres agrégés figurent ici. Même machine que ci-dessus,
+8 workers, mode auto.
+
+**Extraction.** 85 pages, 961 séances distinctes (une séance commune à plusieurs groupes compte
+une fois). 54 séances exclues (**5,6 %**) de l'instance **et** de l'EDT actuel : 31 hors de la
+grille de six créneaux, 23 suivies par une partie de section ou par plusieurs sections.
+Restent 907 séances (dont 22 par quinzaine), 794 cours, 185 enseignants, 43 salles,
+47 sections, 85 groupes, 24 sous-groupes. 5 morceaux de cellule non lus. Non reconstruit :
+effectifs (30 par groupe, 15 par sous-groupe), capacités (le plus grand public accueilli
+aujourd'hui), indisponibilités, semaine A/B des séances Q.
+
+**EDT actuel.** `verify()` : 2 conflits de salle (deux séances dans une même salle au même
+créneau, comptés en semaine A et B). Score : 6236 par semaine.
+
+**Comparaison** (par semaine ; Libre : contraintes connues ; Prudent : chaque enseignant
+n'enseigne que les jours où il enseigne aujourd'hui) :
+
+| Indicateur | Actuel | Libre 300 s | Prudent 300 s | Libre 600 s | Prudent 600 s |
+|---|---|---|---|---|---|
+| Score | 6236 | 2635 | 2466 | 2434 | 2376 |
+| Trous par étudiant (moyenne) | 2,98 | 0 | 0 | 0 | 0 |
+| Étudiants avec au moins un trou | 92 % | 0 % | 0 % | 0 % | 0 % |
+| Jours de présence par étudiant | 5,64 | 5,69 | 5,39 | 5,58 | 5,51 |
+| Jours de présence par enseignant | 2,07 | 1,79 | 1,59 | 1,67 | 1,55 |
+| Trous par enseignant (moyenne) | 0,21 | 0,01 | 0,03 | 0,01 | 0 |
+| Occupation des salles | 60,7 % | 60,9 % | 60,9 % | 60,9 % | 60,9 % |
+| Périodes en créneau tardif (16h30–18h) | 54 | 95 | 95,5 | 96,5 | 91,5 |
+| Périodes le samedi | 81 | 160 | 112 | 155 | 98 |
+| dont samedi après-midi | 0 | 88 | 60 | 88 | 49 |
+| Écart à la borne | – | 19 % | 7 % | 12 % | 4 % |
+
+- Les trois EDT portent sur les mêmes 942 périodes de séance par semaine ; tous les EDT générés
+  passent le vérificateur (0 violation), sans repli.
+- Le score baisse de 58 à 62 % : plus aucun trou d'étudiant, des enseignants présents 0,3 à
+  0,5 jour de moins par semaine.
+- **Limite à lever avant toute présentation** : les EDT générés utilisent davantage le créneau
+  de 16h30 et le samedi, en particulier le samedi après-midi, que l'école n'utilise jamais. Ni
+  l'un ni l'autre n'est pénalisé par le score aujourd'hui : il faut des critères souples (ou
+  une fermeture du samedi après-midi) avant de comparer à nouveau.
