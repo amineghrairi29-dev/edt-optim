@@ -178,6 +178,8 @@ const WEIGHT_KEYS = [
   "teacher_day",
   "teacher_avoid",
   "lesson_spread",
+  "late_slot",
+  "saturday",
 ] as const;
 
 const SESSION_KINDS = ["C", "TD", "TP", "CI"] as const;

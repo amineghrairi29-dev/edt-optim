@@ -52,7 +52,7 @@ def test_grid_round_trip(client: TestClient) -> None:
     stored = client.get(f"/establishments/{eid}/grid").json()
     assert stored["days"] == grid["days"]
     assert len(stored["periods"]) == len(grid["periods"])
-    assert stored["closed"] == [{"day": "MON", "period": 2}, {"day": "FRI", "period": 3}]
+    assert sorted(stored["closed"], key=str) == sorted(grid["closed"], key=str)
 
 
 def test_invalid_grid_is_refused(client: TestClient) -> None:

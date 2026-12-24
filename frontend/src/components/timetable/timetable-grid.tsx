@@ -127,21 +127,26 @@ export function TimetableGrid({
       {grid.days.flatMap((day, column) =>
         [...lines].map(([period, line]) => {
           const pointed = highlight?.slot?.day === day && highlight.slot.period === period;
+          const closed = grid.closed?.some((s) => s.day === day && s.period === period);
           return (
             <div
               key={`cell-${day}-${period}`}
               data-slot-cell={`${day}-${period}`}
+              data-closed={closed || undefined}
               aria-hidden={!pointed}
               className={cn(
                 "rounded-md border border-dashed border-border",
+                closed && "flex items-center justify-center border-transparent bg-muted",
                 pointed && "flex items-center justify-center border-2 border-primary bg-primary/10",
               )}
               style={{ gridColumn: column + 2, gridRow: line }}
             >
-              {pointed && (
+              {pointed ? (
                 <span className="label-caps text-primary" role="note">
                   {t("gap")}
                 </span>
+              ) : (
+                closed && <span className="label-caps text-muted-foreground">{t("closed")}</span>
               )}
             </div>
           );

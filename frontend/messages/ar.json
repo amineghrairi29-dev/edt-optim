@@ -65,7 +65,8 @@
       "roomPending": "القاعة قيد الانتظار",
       "roomsAtEnd": "تُسنَد القاعات في نهاية الإعداد.",
       "noSession": "لا توجد حصص لهذا الاختيار.",
-      "gap": "فراغ"
+      "gap": "فراغ",
+      "closed": "مغلق"
     },
     "status": {
       "queued": "في قائمة الانتظار",
@@ -123,7 +124,9 @@
         "TEACHER_GAP": "ساعات الفراغ للأساتذة",
         "TEACHER_DAY": "أيام حضور الأساتذة",
         "TEACHER_AVOID": "رغبات الأساتذة",
-        "LESSON_SPREAD": "حصص في أيام متتالية"
+        "LESSON_SPREAD": "حصص في أيام متتالية",
+        "LATE_SLOT": "حصص في الفترة الأخيرة",
+        "SATURDAY": "حصص يوم السبت"
       },
       "penalties": "العقوبات",
       "none": "لا توجد أيّ عقوبة.",
@@ -134,7 +137,9 @@
         "TEACHER_GAP": "{teacher}: فراغ، {day} {time}",
         "TEACHER_DAY": "{teacher}: يوم حضور، {day}",
         "TEACHER_AVOID": "{teacher}: فترة يُفضَّل تجنّبها، {day} {time}",
-        "LESSON_SPREAD": "{lesson}: يومان متتاليان، {day} و{nextDay}"
+        "LESSON_SPREAD": "{lesson}: يومان متتاليان، {day} و{nextDay}",
+        "LATE_SLOT": "{lesson}: الفترة الأخيرة، {day} {time}",
+        "SATURDAY": "{lesson}: السبت، {time}"
       },
       "perWeek": "في الأسبوع: {total}",
       "weeksDetail": "الأسبوع أ: {a} · الأسبوع ب: {b}",
@@ -340,6 +345,10 @@
     "teacher_day": "أيام حضور الأساتذة",
     "teacher_avoid": "رغبات الأساتذة (فترات يُفضَّل تجنّبها)",
     "lesson_spread": "حصص الدرس الواحد في أيام متتالية",
+    "late_slot": "حصص في الفترة الأخيرة من اليوم",
+    "saturday": "حصص يوم السبت (لكل فترة)",
+    "closed": "فترات مغلقة",
+    "closedIntro": "فترات لا يدرس فيها أحد (مثلًا السبت بعد الظهر). اضغط على فترة لإغلاقها أو إعادة فتحها.",
     "exchange": "استيراد / تصدير",
     "exchangeIntro": "تبادل كلّ البيانات بصيغة Instance JSON (نفس صيغة data/samples).",
     "import": "استيراد ملف JSON",

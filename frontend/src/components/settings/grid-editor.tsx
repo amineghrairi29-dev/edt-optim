@@ -6,10 +6,10 @@ import { useTranslations } from "next-intl";
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import type { ApiProblem, Day, TimeGrid } from "@/api/client";
+import type { ApiProblem, Day, TimeGrid, TimeSlot } from "@/api/client";
 import { settings } from "@/api/endpoints";
 import { useInvalidateEstablishment } from "@/api/queries";
-import { hhmm } from "@/components/slot-grid";
+import { hhmm, SlotGrid } from "@/components/slot-grid";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ const SUGGESTED: TimeGrid = {
     { start: "14:00", end: "15:30", starts_block: true },
     { start: "15:45", end: "17:15", starts_block: false },
   ],
+  closed: [],
 };
 
 export function GridEditor({
@@ -56,6 +57,7 @@ export function GridEditor({
       starts_block: Boolean(p.starts_block),
     })),
   );
+  const [closed, setClosed] = useState<TimeSlot[]>([...(initial.closed ?? [])]);
 
   const save = useMutation<TimeGrid, ApiProblem, TimeGrid>({
     mutationFn: (body) => settings.putGrid(e, body),
@@ -67,7 +69,12 @@ export function GridEditor({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate({ days: ALL_DAYS.filter((d) => days.includes(d)), periods });
+    save.mutate({
+      days: ALL_DAYS.filter((d) => days.includes(d)),
+      periods,
+      // Slots of a day or a period removed meanwhile are dropped, not refused.
+      closed: closed.filter((s) => days.includes(s.day) && s.period < periods.length),
+    });
   };
 
   const items = save.error?.problem.errors ?? [];
@@ -214,6 +221,25 @@ export function GridEditor({
           {t("addPeriod")}
         </Button>
       </fieldset>
+
+      {days.length > 0 && periods.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend id={`${formId}-closed`} className="label-caps mb-2">
+            {t("closed")}
+          </legend>
+          <p id={`${formId}-closed-intro`} className="text-[13px] text-muted-foreground">
+            {t("closedIntro")}
+          </p>
+          <SlotGrid
+            grid={{ days: ALL_DAYS.filter((d) => days.includes(d)), periods, closed: [] }}
+            states={["unavailable"]}
+            value={{ unavailable: closed }}
+            onChange={(value) => setClosed(value.unavailable ?? [])}
+            labelledBy={`${formId}-closed`}
+            describedBy={`${formId}-closed-intro`}
+          />
+        </fieldset>
+      )}
 
       <Button type="submit" disabled={save.isPending} className="self-start">
         {tc("save")}

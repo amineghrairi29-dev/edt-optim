@@ -65,7 +65,8 @@
       "roomPending": "salle en attente",
       "roomsAtEnd": "Les salles sont attribuées à la fin de la génération.",
       "noSession": "Aucune séance pour cette sélection.",
-      "gap": "Trou"
+      "gap": "Trou",
+      "closed": "Fermé"
     },
     "status": {
       "queued": "En file d'attente",
@@ -123,7 +124,9 @@
         "TEACHER_GAP": "Trous des enseignants",
         "TEACHER_DAY": "Jours de présence des enseignants",
         "TEACHER_AVOID": "Vœux des enseignants",
-        "LESSON_SPREAD": "Séances sur des jours consécutifs"
+        "LESSON_SPREAD": "Séances sur des jours consécutifs",
+        "LATE_SLOT": "Séances sur le dernier créneau",
+        "SATURDAY": "Séances le samedi"
       },
       "penalties": "Pénalités",
       "none": "Aucune pénalité.",
@@ -134,7 +137,9 @@
         "TEACHER_GAP": "{teacher} : trou, {day} {time}",
         "TEACHER_DAY": "{teacher} : jour de présence, {day}",
         "TEACHER_AVOID": "{teacher} : créneau à éviter, {day} {time}",
-        "LESSON_SPREAD": "{lesson} : jours consécutifs, {day} et {nextDay}"
+        "LESSON_SPREAD": "{lesson} : jours consécutifs, {day} et {nextDay}",
+        "LATE_SLOT": "{lesson} : dernier créneau, {day} {time}",
+        "SATURDAY": "{lesson} : samedi, {time}"
       },
       "perWeek": "Par semaine : {total}",
       "weeksDetail": "Semaine A : {a} · semaine B : {b}",
@@ -340,6 +345,10 @@
     "teacher_day": "Jours de présence des enseignants",
     "teacher_avoid": "Vœux des enseignants (créneaux à éviter)",
     "lesson_spread": "Séances d'un cours sur des jours consécutifs",
+    "late_slot": "Séances sur le dernier créneau de la journée",
+    "saturday": "Séances le samedi (par créneau)",
+    "closed": "Créneaux fermés",
+    "closedIntro": "Créneaux où personne n'a cours (ex. samedi après-midi). Cliquez un créneau pour le fermer ou le rouvrir.",
     "exchange": "Import / export",
     "exchangeIntro": "Échangez toutes les données au format Instance JSON (même format que data/samples).",
     "import": "Importer un fichier JSON",

@@ -1413,7 +1413,7 @@ export interface components {
          * @description Complete solver input.
          */
         Instance: {
-            grid: components["schemas"]["TimeGrid-Output"];
+            grid: components["schemas"]["TimeGrid"];
             /** Groups */
             groups: components["schemas"]["Group"][];
             /** Lessons */
@@ -2522,30 +2522,12 @@ export interface components {
          *     ``closed``: slots where the establishment holds no session at all (e.g. Saturday
          *     afternoon), a hard rule for every lesson.
          */
-        "TimeGrid-Input": {
+        TimeGrid: {
             /**
              * Closed
              * @default []
              */
             closed: components["schemas"]["TimeSlot"][];
-            /** Days */
-            days: components["schemas"]["Day"][];
-            /** Periods */
-            periods: components["schemas"]["Period"][];
-        };
-        /**
-         * TimeGrid
-         * @description The weekly grid: which days are worked and the periods of each day.
-         *
-         *     Periods are split into blocks (e.g. morning / afternoon). A multi-period session
-         *     must fit inside one block so it never spans a break.
-         *
-         *     ``closed``: slots where the establishment holds no session at all (e.g. Saturday
-         *     afternoon), a hard rule for every lesson.
-         */
-        "TimeGrid-Output": {
-            /** Closed */
-            closed?: components["schemas"]["TimeSlot"][];
             /** Days */
             days: components["schemas"]["Day"][];
             /** Periods */
@@ -3849,7 +3831,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeGrid-Output"];
+                    "application/json": components["schemas"]["TimeGrid"];
                 };
             };
             /** @description Not signed in, or the session expired */
@@ -3910,7 +3892,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TimeGrid-Input"];
+                "application/json": components["schemas"]["TimeGrid"];
             };
         };
         responses: {
@@ -3920,7 +3902,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeGrid-Output"];
+                    "application/json": components["schemas"]["TimeGrid"];
                 };
             };
             /** @description Not signed in, or the session expired */
