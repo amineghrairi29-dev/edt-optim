@@ -275,4 +275,56 @@ n'enseigne que les jours où il enseigne aujourd'hui) :
 - **Limite à lever avant toute présentation** : les EDT générés utilisent davantage le créneau
   de 16h30 et le samedi, en particulier le samedi après-midi, que l'école n'utilise jamais. Ni
   l'un ni l'autre n'est pénalisé par le score aujourd'hui : il faut des critères souples (ou
-  une fermeture du samedi après-midi) avant de comparer à nouveau.
+  une fermeture du samedi après-midi) avant de comparer à nouveau. Levée : voir ci-dessous.
+
+### Avec samedi après-midi fermé et critères tardif et samedi
+
+Samedi après-midi fermé (contrainte dure, `TimeGrid.closed`), critères `late_slot` et
+`saturday` de poids 1 et 1 (`docs/decisions.md`). Mêmes séances, même machine, 8 workers.
+
+**Calibrage des poids** (Libre, 300 s, un run par ligne ; cible : au plus 54 périodes en
+créneau tardif et 81 le samedi, comme l'EDT actuel) :
+
+| Poids tardif / samedi | Tardif | Samedi | Jours enseignant | Jours étudiant | Trous / étudiant | Score hors tardif et samedi | Écart à la borne |
+|---|---|---|---|---|---|---|---|
+| 0 / 0 | 73,5 | 93 | 1,71 | 5,53 | 0 | 2506 | 15 % |
+| 1 / 0 | 23 | 82 | 1,74 | 5,58 | 0 | 2526 | 16 % |
+| 0 / 1 | 96,5 | 19,5 | 1,76 | 5,19 | 0 | 2578 | 18 % |
+| **1 / 1** | **25,5** | **30** | **1,81** | **5,33** | **0** | **2642** | **21 %** |
+| 2 / 1 | 31 | 35 | 1,78 | 5,32 | 0 | 2614 | 21 % |
+| 1 / 2 | 33 | 24 | 1,79 | 5,29 | 0 | 2636 | 21 % |
+| 2 / 2 | 26,5 | 27 | 1,87 | 5,38 | 0 | 2728 | 25 % |
+| 4 / 4 | 27 | 18 | 1,86 | 5,29 | 0,02 | 2758 | 27 % |
+| 8 / 8 | 12 | 7 | 1,95 | 5,12 | 0,01 | 2908 | 33 % |
+| 16 / 16 | 3 | 2 | 2,01 | 4,98 | 0,07 | 3113 | 36 % |
+
+- La fermeture seule ne suffit pas (73,5 périodes tardives). Un seul des deux critères ne tient
+  pas l'autre cible. **1 / 1** : les plus petits poids qui tiennent les deux, avec de la marge.
+- Au-delà, le gain sur ces deux points coûte des jours de présence aux enseignants et laisse
+  le solveur plus loin de sa borne en 300 s. Entre 1 / 1, 2 / 1 et 1 / 2, les écarts sont de
+  l'ordre de la variation d'un run à l'autre.
+
+**Comparaison** (par semaine ; le score total inclut désormais les deux critères, la ligne
+« hors tardif et samedi » se compare au tableau précédent) :
+
+| Indicateur | Actuel | Libre 300 s | Prudent 300 s | Libre 600 s | Prudent 600 s |
+|---|---|---|---|---|---|
+| Score total | 6371 | 2722 | 2634,5 | 2591,5 | 2578,5 |
+| dont hors tardif et samedi | 6236 | 2660 | 2553 | 2532 | 2514 |
+| Trous par étudiant (moyenne) | 2,98 | 0 | 0,01 | 0 | 0 |
+| Étudiants avec au moins un trou | 92 % | 0 % | 1 % | 0 % | 0 % |
+| Jours de présence par étudiant | 5,64 | 5,44 | 5,33 | 5,32 | 5,14 |
+| Jours de présence par enseignant | 2,07 | 1,81 | 1,64 | 1,74 | 1,62 |
+| Trous par enseignant (moyenne) | 0,21 | 0,01 | 0,03 | 0,01 | 0,02 |
+| Occupation des salles | 60,7 % | 60,9 % | 60,9 % | 60,9 % | 60,9 % |
+| Périodes en créneau tardif (16h30–18h) | 54 | 33 | 41,5 | 31,5 | 40,5 |
+| Périodes le samedi | 81 | 29 | 40 | 28 | 24 |
+| dont samedi après-midi | 0 | 0 | 0 | 0 | 0 |
+| Écart à la borne | – | 22 % | 11 % | 18 % | 9 % |
+
+- **Les quatre EDT générés font mieux que l'EDT actuel en créneau tardif et le samedi**, et
+  aucun ne place de séance le samedi après-midi. Tous passent le vérificateur, sans repli.
+- Prix de ces deux points : score hors tardif et samedi de 2434 à 2532 (Libre 600 s) et de
+  2376 à 2514 (Prudent 600 s), soit 4 à 6 % ; 0,07 jour de présence de plus par enseignant.
+  Le gain sur l'EDT actuel reste de 57 à 60 % du score hors ces deux critères (59 à 60 %
+  à 600 s), sans trou d'étudiant.

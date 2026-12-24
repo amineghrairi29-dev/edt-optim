@@ -1227,3 +1227,42 @@ dépôt.
 - Créneaux tardifs (16h30–18h) et samedi : **métriques du rapport, pas encore des critères
   souples**. Le rapport signale tout EDT généré moins bon que l'actuel sur ces points ; dans
   ce cas, des critères souples seront ajoutés avant toute présentation.
+
+## 2026-12-24 — Créneaux fermés, critères tardif et samedi (phase B, suite)
+
+Le premier rapport de comparaison a montré des EDT générés moins bons que l'EDT publié sur
+deux points : plus de séances sur le dernier créneau, et des séances le samedi après-midi,
+où l'école n'en tient jamais.
+
+### Créneaux fermés : contrainte dure, dans la grille
+- `TimeGrid.closed` : les créneaux où **personne** n'a cours (samedi après-midi pour l'école
+  étudiée). Ce n'est pas une préférence : retirés des candidats de chaque cours (aucune
+  variable), revérifiés par `verify()` (`CLOSED_SLOT`), comme une indisponibilité.
+- Stockés avec la grille (colonne JSONB `time_grid.closed`), saisis dans l'éditeur de grille,
+  dans le classeur Excel en lignes « Établissement » sans identifiant de la feuille
+  « Indisponibilités et vœux ». Une case fermée est affichée avec le mot « Fermé ».
+
+### Critères souples `LATE_SLOT` et `SATURDAY`
+- `late_slot` : par séance qui occupe le **dernier créneau de la grille** (16h30–18h à
+  l'école étudiée). `saturday` : par **période** de séance le samedi. Mêmes unités que les
+  métriques du rapport, pour comparer directement avec l'EDT publié.
+- Termes linéaires sur les placements, comme `teacher_avoid` : pas de variable nouvelle.
+  Recomptés indépendamment par `score()` ; objectif = score à l'optimum (tests aléatoires,
+  qui activent désormais tous les critères).
+- **Poids par défaut 0** : rien ne change pour les établissements existants ni pour les
+  benchmarks. L'école étudiée reçoit des poids calibrés (`pdf_extract.build.WEIGHTS`) :
+  les plus petits qui gardent l'EDT généré au niveau de l'EDT publié ou mieux sur ces deux
+  points, en perdant le moins possible sur les trous et les jours de présence
+  (essais : `docs/benchmarks.md`).
+
+### Tests d'équivalence des deux modes, calibrés sur 2 cœurs
+- Cause des échecs intermittents : ces tests exigeaient que le mode DIRECT **prouve** son
+  optimum avant une limite de temps réel, et ce temps de preuve dépend des cœurs. Mesuré en
+  épinglant 2 cœurs (le runner d'un dépôt privé) : 36 s à plus de 120 s pour le cas réaliste
+  S seed 2 (10 s sur 16 cœurs). Moins de workers, ou les coupes de capacité de Hall ajoutées
+  au mode DIRECT, rendent la preuve plus lente, pas plus rapide.
+- Correction, sans relance ni limite élargie pour la CI des push : des cas mesurés sur 2 cœurs
+  avec une marge d'environ 25 fois la limite (cas emboîté seed 5 ; quinzaine seeds 0, 2, 3).
+  Les cas difficiles (réaliste S seed 2, quinzaine seeds 1 et 5) passent dans le run de nuit,
+  mêmes assertions, limite large (un solve s'arrête dès que son optimum est prouvé). Aucun cas
+  retiré.
