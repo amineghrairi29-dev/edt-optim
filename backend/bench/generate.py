@@ -1,6 +1,9 @@
 """Write a realistic instance as JSON.
 
-python -m bench.generate --size M --seed 1 -o ../data/samples/m.json
+python -m bench.generate --size M --seed 1 -o instance.json
+
+data/samples/m.json was written this way, by an earlier generator: it is a fixed test
+document now, not regenerated (the generator has changed since).
 """
 
 import argparse
