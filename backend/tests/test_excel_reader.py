@@ -30,6 +30,7 @@ SUBJECTS, LESSONS, SLOTS, WEIGHTS = (
     layout.SLOTS.name,
     layout.WEIGHTS.name,
 )
+RHYTHMS = layout.RHYTHMS.name
 
 
 def preview(content: bytes) -> ExcelPreview:
@@ -87,6 +88,54 @@ def test_nested_instance_round_trip(seed: int) -> None:
     )
 
 
+def test_fortnightly_sessions_and_volumes_round_trip() -> None:
+    data = json.loads((SAMPLES_DIR / "mini.json").read_text(encoding="utf-8"))
+    data["lessons"][0] |= {"sessions_per_week": 1, "fortnightly_sessions": 1}
+    data["lessons"][1] |= {"sessions_per_week": 0, "fortnightly_sessions": 1}
+    del data["lessons"][2]["sessions_per_week"]
+    data["lessons"][2]["volume_h"] = 42  # duration 2: the 21 h line, once a week
+
+    content = exported(data)
+    result = preview(content)
+
+    assert result.errors == [] and result.warnings == []
+    assert result.instance == Instance.model_validate(data)
+    ws = load_workbook(io.BytesIO(content))[LESSONS]
+    assert [ws[f"G{r}"].value for r in (3, 4, 5)] == ["1+Q", "Q", None]
+    assert ws["H5"].value == 42
+
+
+def test_rhythm_column_accepts_its_old_name(mini: bytes) -> None:
+    result = preview(edit(mini, LESSONS, {"G1": "Séances par semaine", "G3": "1+Q"}))
+
+    assert result.instance is not None
+    assert (
+        result.instance.lessons[0].sessions_per_week,
+        result.instance.lessons[0].fortnightly_sessions,
+    ) == (1, 1)
+
+
+def test_rhythms_sheet(mini: bytes) -> None:
+    # Rows 3-9: the built-in table, 7 h ... 63 h. 25 h becomes the 21 h line's rhythm.
+    result = preview(edit(edit(mini, RHYTHMS, {"A6": 25}), LESSONS, {"G3": None, "H3": 25}))
+
+    assert result.errors == []
+    assert result.instance is not None
+    assert result.instance.lessons[0].sessions_per_week == 1
+    assert [r.volume_h for r in result.instance.semester.rhythms][3] == 25
+    assert [r.to_confirm for r in result.instance.semester.rhythms][:3] == [False, True, False]
+
+    twice = preview(edit(mini, RHYTHMS, {"A4": 7}))
+    assert [(e.code, e.sheet) for e in twice.errors] == [("duplicate_volume", RHYTHMS)]
+
+    without = preview(remove_sheet(mini, RHYTHMS))
+    assert without.instance is not None and without.instance.semester.rhythms == (
+        Instance.model_validate(
+            json.loads((SAMPLES_DIR / "mini.json").read_text())
+        ).semester.rhythms
+    )
+
+
 def test_session_kinds_sheet(mini: bytes) -> None:
     sheet = layout.SESSION_KINDS.name
     # Rows 2-5: C, TD, TP, CI (no example row; mini.json has no CI lesson).
@@ -141,7 +190,7 @@ def test_template_lists_never_refuse_a_value_typed_by_hand() -> None:
 
     validations = [v for ws in wb.worksheets for v in ws.data_validations.dataValidation]
 
-    assert len(validations) == 24
+    assert len(validations) == 27
     assert all(v.type == "list" and v.showErrorMessage is False for v in validations)
     assert all(v.allow_blank for v in validations)
     slots = wb[SLOTS].data_validations.dataValidation
@@ -190,7 +239,9 @@ def test_example_row_typed_over_is_data() -> None:
     content = edit(content, layout.SUBGROUPS.name, {f"{c}2": None for c in "ABCD"})
     content = edit(content, SUBJECTS, {"A2": "MATH", "B2": "Mathématiques", "C2": None})
     content = edit(content, LESSONS, {"A2": "C1", "B2": None, "C2": "G1", "D2": None})
-    content = edit(content, LESSONS, {"E2": "MATH", "F2": "T1", "G2": 2, "H2": 1, "I2": "TD"})
+    content = edit(
+        content, LESSONS, {"E2": "MATH", "F2": "T1", "G2": 2, "H2": None, "I2": 1, "J2": "TD"}
+    )
     content = edit(content, SLOTS, {"A2": None, "B2": None, "C2": None, "D2": None, "E2": None})
 
     result = preview(content)
@@ -440,6 +491,12 @@ def test_ambiguous_case_is_not_corrected(mini: bytes) -> None:
             {"A3": "Salle", "B3": "R1", "E3": "À éviter"},
             ("excel_avoid_only_teacher", SLOTS, 3, "E"),
         ),
+        (LESSONS, {"G5": "2 fois"}, ("excel_invalid_rhythm", LESSONS, 5, "G")),
+        (LESSONS, {"G5": None}, ("excel_rhythm_required", LESSONS, 5, "G")),
+        (LESSONS, {"H5": 42}, ("excel_rhythm_and_volume", LESSONS, 5, "H")),
+        (LESSONS, {"G5": None, "H5": "beaucoup"}, ("excel_invalid_hours", LESSONS, 5, "H")),
+        (RHYTHMS, {"B3": "Q+1"}, ("excel_invalid_rhythm", RHYTHMS, 3, "B")),
+        (RHYTHMS, {"C3": "peut-être"}, ("excel_invalid_bool", RHYTHMS, 3, "C")),
         (WEIGHTS, {"A3": "Trous des salles"}, ("excel_unknown_criterion", WEIGHTS, 3, "A")),
         (WEIGHTS, {"B4": "beaucoup"}, ("excel_invalid_number", WEIGHTS, 4, "B")),
     ],
@@ -461,6 +518,8 @@ def test_reader_errors(
         (GROUPS, {"D4": -5}, ("greater_than", GROUPS, 4, "D")),
         (ROOMS, {"A3": "R 1"}, ("string_pattern_mismatch", ROOMS, 3, "A")),
         (LESSONS, {"G5": 0}, ("greater_than", LESSONS, 5, "G")),
+        (LESSONS, {"G5": None, "H5": 10.3}, ("multiple_of", LESSONS, 5, "H")),
+        (RHYTHMS, {"B3": 0}, ("rhythm_no_session", RHYTHMS, 3, "B")),
         (WEIGHTS, {"B2": -1}, ("greater_than_equal", WEIGHTS, 2, "B")),
         (GRID, {"B3": "08:00"}, ("value_error", GRID, 3, "B")),  # ends before it starts
         (GRID, {"C3": "Non"}, ("value_error", GRID, 3, "C")),  # first period after a pause
@@ -483,7 +542,8 @@ def test_model_errors_are_located(
         (LESSONS, {"F6": "T9"}, [("unknown_teacher", LESSONS, 6, "F")]),
         (LESSONS, {"C3": "G7"}, [("unknown_group", LESSONS, 3, "C")]),
         (LESSONS, {"E4": "SPORT"}, [("unknown_subject", LESSONS, 4, "E")]),
-        (LESSONS, {"H3": 3}, [("duration_exceeds_block", LESSONS, 3, "H")]),
+        (LESSONS, {"I3": 3}, [("duration_exceeds_block", LESSONS, 3, "I")]),
+        (LESSONS, {"G3": None, "H3": 25}, [("volume_no_rhythm", LESSONS, 3, "H")]),
         (LESSONS, {"C3": None, "D3": "G1-A"}, [("unknown_subgroup", LESSONS, 3, "D")]),
         (GROUPS, {"C3": "L9"}, [("unknown_section", GROUPS, 3, "C")]),
         (GROUPS, {"D3": None}, [("group_size_missing", GROUPS, 3, "D")]),
@@ -534,7 +594,7 @@ def test_missing_sheet_and_column(mini: bytes) -> None:
 
 def test_optional_sheets_and_columns(mini: bytes) -> None:
     content = remove_sheet(remove_sheet(mini, WEIGHTS), SLOTS)
-    content = edit(content, LESSONS, {"H1": None, "H5": None, "H8": None})
+    content = edit(content, LESSONS, {"I1": None, "I5": None, "I8": None})
 
     instance = preview(content).instance
 

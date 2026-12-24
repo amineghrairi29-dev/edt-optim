@@ -119,3 +119,52 @@ def test_text_and_keys() -> None:
     assert vals.room_kind(" Électronique ") == "electronique"
     assert vals.room_kind("lab-info") == "lab_info"
     assert vals.is_blank("   ") and vals.is_blank(None) and not vals.is_blank(0)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (2, (2, 0)),
+        (2.0, (2, 0)),
+        ("3", (3, 0)),
+        ("Q", (0, 1)),
+        ("q", (0, 1)),
+        ("1+Q", (1, 1)),
+        (" 1 + q ", (1, 1)),
+        ("2Q", (0, 2)),
+        ("1+2Q", (1, 2)),
+    ],
+)
+def test_rhythm(raw: Any, expected: tuple[int, int]) -> None:
+    assert vals.rhythm(raw) == expected
+    assert vals.rhythm(vals.format_rhythm(*expected)) == expected
+
+
+@pytest.mark.parametrize("raw", ["deux", "1+", "Q+1", "+Q", "1Q2", True])
+def test_invalid_rhythm(raw: Any) -> None:
+    with pytest.raises(vals.CellError) as exc:
+        vals.rhythm(raw)
+    assert exc.value.code == "excel_invalid_rhythm"
+
+
+def test_format_rhythm_keeps_a_plain_number_without_q() -> None:
+    assert [vals.format_rhythm(*r) for r in [(2, 0), (0, 1), (1, 1), (0, 2)]] == [
+        2,
+        "Q",
+        "1+Q",
+        "2Q",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [(42, 42.0), (10.5, 10.5), ("10,5", 10.5), ("31.5 h", 31.5)]
+)
+def test_hours(raw: Any, expected: float) -> None:
+    assert vals.hours(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["beaucoup", "10,5,0", True])
+def test_invalid_hours(raw: Any) -> None:
+    with pytest.raises(vals.CellError) as exc:
+        vals.hours(raw)
+    assert exc.value.code == "excel_invalid_hours"

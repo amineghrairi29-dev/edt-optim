@@ -135,6 +135,7 @@ def start_export(
                 day=r.day,
                 start_period=r.start_period,
                 room_id=r.room_id,
+                week=r.week,
             )
             for r in rows
         ],

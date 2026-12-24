@@ -14,12 +14,13 @@ schema only stores them.
 
 import enum
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -27,6 +28,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     String,
     Text,
     Time,
@@ -37,7 +39,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.export.tiles import TileName
-from solver.models import Day, SessionKind
+from solver.models import Day, SessionKind, Week
 from solver.result import SolveMode, SolveReason, SolveStatus
 
 NAMING = {
@@ -202,6 +204,10 @@ class Establishment(Base):
     session_room_kinds: Mapped[dict[str, Any]] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
+    # solver Semester (weeks, period length, rhythm table); NULL: the built-in one.
+    semester: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # First day of the semester: tells which real week is week A (step A2).
+    semester_start: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -440,7 +446,18 @@ class Lesson(BusinessEntity, Base):
         Index("ix_lesson_subgroup", "establishment_id", "subgroup_id"),
         Index("ix_lesson_subject", "establishment_id", "subject_id"),
         Index("ix_lesson_teacher", "establishment_id", "teacher_id"),
-        CheckConstraint("sessions_per_week > 0", name="sessions_positive"),
+        # Either a semester volume (sessions resolved from the rhythm table) or a rhythm
+        # given in sessions, with at least one session.
+        CheckConstraint(
+            "(volume_h IS NULL) <> (sessions_per_week IS NULL)", name="volume_or_sessions"
+        ),
+        CheckConstraint(
+            "volume_h IS NOT NULL OR sessions_per_week + fortnightly_sessions > 0",
+            name="sessions_positive",
+        ),
+        CheckConstraint("sessions_per_week >= 0", name="sessions_non_negative"),
+        CheckConstraint("fortnightly_sessions >= 0", name="fortnightly_non_negative"),
+        CheckConstraint("volume_h > 0", name="volume_positive"),
         CheckConstraint("duration > 0", name="duration_positive"),
         CheckConstraint("num_nonnulls(section_id, group_id, subgroup_id) = 1", name="one_audience"),
     )
@@ -455,7 +472,9 @@ class Lesson(BusinessEntity, Base):
     room_kind: Mapped[str | None] = mapped_column(String(ID_LENGTH))  # overrides the subject
     subject_id: Mapped[str] = mapped_column(String(ID_LENGTH))
     teacher_id: Mapped[str] = mapped_column(String(ID_LENGTH))
-    sessions_per_week: Mapped[int]
+    sessions_per_week: Mapped[int | None]  # NULL when the lesson is given in volume_h
+    fortnightly_sessions: Mapped[int] = mapped_column(default=0, server_default="0")
+    volume_h: Mapped[float | None] = mapped_column(Numeric(6, 2, asdecimal=False))
     duration: Mapped[int]
 
 
@@ -520,3 +539,4 @@ class Assignment(Base):
     day: Mapped[Day] = mapped_column(_str_enum(Day, "day"))
     start_period: Mapped[int]
     room_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    week: Mapped[Week | None] = mapped_column(_str_enum(Week, "week"))  # NULL: every week

@@ -1148,7 +1148,7 @@
       },
       "LessonUpdate": {
         "additionalProperties": false,
-        "description": "Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the\naudience (the other two are cleared). ``room_kind: null`` removes the override.",
+        "description": "Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the\naudience (the other two are cleared). ``room_kind: null`` removes the override.\n\nThe rhythm is given either in sessions (``sessions_per_week``, ``fortnightly_sessions``)\nor as a semester volume (``volume_h``): giving one replaces the other.\n``volume_h: null`` goes back to sessions (give them in the same request).",
         "examples": [
           {
             "sessions_per_week": 3
@@ -1166,6 +1166,18 @@
               }
             ],
             "title": "Duration"
+          },
+          "fortnightly_sessions": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fortnightly Sessions"
           },
           "group_id": {
             "anyOf": [
@@ -1222,7 +1234,7 @@
           "sessions_per_week": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -1272,6 +1284,20 @@
               }
             ],
             "title": "Teacher Id"
+          },
+          "volume_h": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2000.0,
+                "multipleOf": 0.25,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume H"
           }
         },
         "title": "LessonUpdate",
@@ -2133,6 +2159,94 @@
           }
         },
         "title": "Semester",
+        "type": "object"
+      },
+      "SemesterSettings": {
+        "additionalProperties": false,
+        "description": "The semester (its weeks, period length and rhythm table) and its first day.\n\n``start`` tells which real week is week A: the week holding it, then every other week.\nNull while unknown (the timetable then shows weeks A and B without dates).",
+        "properties": {
+          "period_hours": {
+            "default": 1.5,
+            "exclusiveMinimum": 0.0,
+            "maximum": 12.0,
+            "multipleOf": 0.25,
+            "title": "Period Hours",
+            "type": "number"
+          },
+          "rhythms": {
+            "default": [
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 0,
+                "to_confirm": false,
+                "volume_h": 7.0
+              },
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 0,
+                "to_confirm": true,
+                "volume_h": 10.5
+              },
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 0,
+                "to_confirm": false,
+                "volume_h": 14.0
+              },
+              {
+                "fortnightly_sessions": 0,
+                "sessions_per_week": 1,
+                "to_confirm": false,
+                "volume_h": 21.0
+              },
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 1,
+                "to_confirm": true,
+                "volume_h": 31.5
+              },
+              {
+                "fortnightly_sessions": 0,
+                "sessions_per_week": 2,
+                "to_confirm": false,
+                "volume_h": 42.0
+              },
+              {
+                "fortnightly_sessions": 0,
+                "sessions_per_week": 3,
+                "to_confirm": true,
+                "volume_h": 63.0
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Rhythm"
+            },
+            "title": "Rhythms",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "2027-02-01"
+            ],
+            "title": "Start"
+          },
+          "weeks": {
+            "default": 14,
+            "exclusiveMinimum": 0.0,
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "title": "SemesterSettings",
         "type": "object"
       },
       "SessionKind": {
@@ -7778,6 +7892,181 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/semester": {
+      "get": {
+        "operationId": "get_semester_establishments__establishment_id__semester_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemesterSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Get the semester: rhythm table and first day",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "The rhythm table turns the semester volume of a lesson (in hours) into sessions: weekly ones and fortnightly ones (held on week A or week B). A volume the table does not hold is reported by the validation, lesson by lesson.",
+        "operationId": "put_semester_establishments__establishment_id__semester_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemesterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemesterSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Replace the semester: rhythm table and first day",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/session-room-kinds": {
       "get": {
         "operationId": "get_session_room_kinds_establishments__establishment_id__session_room_kinds_get",
@@ -8137,7 +8426,7 @@
     },
     "/establishments/{establishment_id}/solves/durations": {
       "get": {
-        "description": "Three durations and a default, chosen by the size of the current data (sessions a week): small instances get short ones, large ones longer ones. Threshold and durations come from the server's configuration.",
+        "description": "Three durations and a default, chosen by the size of the current data (sessions of the two-week cycle: weekly ones, plus those held every other week; a lesson given in hours counts the sessions of its rhythm): small instances get short ones, large ones longer ones. Threshold and durations come from the server's configuration.",
         "operationId": "get_solve_durations_establishments__establishment_id__solves_durations_get",
         "parameters": [
           {
@@ -8505,7 +8794,7 @@
     },
     "/establishments/{establishment_id}/solves/{run_id}/events": {
       "get": {
-        "description": "Event stream (`text/event-stream`):\n\n- `state`: sent first, the run as stored, with the last progress (`progress`, or null);\n- `status`: the run started;\n- `progress`: an improving solution (`objective_value`, `best_bound`, `gap_pct`, `mode`,\n  `elapsed_s`...). At most twice a second it carries `assignments`, compact arrays\n  `[lesson_id, session_index, day, start_period, room_id | null]`;\n- `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.\n\nEvery event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after\nit, without loss or repeat. The `last_event_id` query parameter does the same, for a client\nthat opens a new EventSource (which cannot set headers); the header wins if both are set.",
+        "description": "Event stream (`text/event-stream`):\n\n- `state`: sent first, the run as stored, with the last progress (`progress`, or null);\n- `status`: the run started;\n- `progress`: an improving solution (`objective_value`, `best_bound`, `gap_pct`, `mode`,\n  `elapsed_s`...). At most twice a second it carries `assignments`, compact arrays\n  `[lesson_id, session_index, day, start_period, room_id | null, week | null]` (week `A`\n  or `B` for a session held every other week);\n- `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.\n\nEvery event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after\nit, without loss or repeat. The `last_event_id` query parameter does the same, for a client\nthat opens a new EventSource (which cannot set headers); the header wins if both are set.",
         "operationId": "follow_solve_establishments__establishment_id__solves__run_id__events_get",
         "parameters": [
           {

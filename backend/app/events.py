@@ -7,8 +7,9 @@ so a client reconnecting with ``Last-Event-ID`` resumes exactly where it stopped
 ``solve:{id}:cancel`` is the cancellation flag read by the worker.
 
 Assignments in progress events are compact arrays, in this order:
-``[lesson_id, session_index, day, start_period, room_id | null]`` (room null during the
-slot phase). About 6 KB per event on an M instance (~190 sessions).
+``[lesson_id, session_index, day, start_period, room_id | null, week | null]`` (room null
+during the slot phase, week null for a session held every week). About 6 KB per event on
+an M instance (~190 sessions).
 """
 
 import json
@@ -55,7 +56,7 @@ def progress_data(progress: Progress) -> dict[str, Any]:
     }
     if progress.assignments is not None:
         data["assignments"] = [
-            [a.lesson_id, a.session_index, a.day.value, a.start_period, a.room_id]
+            [a.lesson_id, a.session_index, a.day.value, a.start_period, a.room_id, a.week]
             for a in progress.assignments
         ]
     return data

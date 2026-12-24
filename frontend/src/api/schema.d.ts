@@ -587,6 +587,27 @@ export interface paths {
         patch: operations["update_section_establishments__establishment_id__sections__section_id__patch"];
         trace?: never;
     };
+    "/establishments/{establishment_id}/semester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the semester: rhythm table and first day */
+        get: operations["get_semester_establishments__establishment_id__semester_get"];
+        /**
+         * Replace the semester: rhythm table and first day
+         * @description The rhythm table turns the semester volume of a lesson (in hours) into sessions: weekly ones and fortnightly ones (held on week A or week B). A volume the table does not hold is reported by the validation, lesson by lesson.
+         */
+        put: operations["put_semester_establishments__establishment_id__semester_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/session-room-kinds": {
         parameters: {
             query?: never;
@@ -638,7 +659,7 @@ export interface paths {
         };
         /**
          * Durations offered for a solve
-         * @description Three durations and a default, chosen by the size of the current data (sessions a week): small instances get short ones, large ones longer ones. Threshold and durations come from the server's configuration.
+         * @description Three durations and a default, chosen by the size of the current data (sessions of the two-week cycle: weekly ones, plus those held every other week; a lesson given in hours counts the sessions of its rhythm): small instances get short ones, large ones longer ones. Threshold and durations come from the server's configuration.
          */
         get: operations["get_solve_durations_establishments__establishment_id__solves_durations_get"];
         put?: never;
@@ -718,7 +739,8 @@ export interface paths {
          *     - `status`: the run started;
          *     - `progress`: an improving solution (`objective_value`, `best_bound`, `gap_pct`, `mode`,
          *       `elapsed_s`...). At most twice a second it carries `assignments`, compact arrays
-         *       `[lesson_id, session_index, day, start_period, room_id | null]`;
+         *       `[lesson_id, session_index, day, start_period, room_id | null, week | null]` (week `A`
+         *       or `B` for a session held every other week);
          *     - `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.
          *
          *     Every event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after
@@ -1570,6 +1592,10 @@ export interface components {
          * LessonUpdate
          * @description Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the
          *     audience (the other two are cleared). ``room_kind: null`` removes the override.
+         *
+         *     The rhythm is given either in sessions (``sessions_per_week``, ``fortnightly_sessions``)
+         *     or as a semester volume (``volume_h``): giving one replaces the other.
+         *     ``volume_h: null`` goes back to sessions (give them in the same request).
          * @example {
          *       "sessions_per_week": 3
          *     }
@@ -1577,6 +1603,8 @@ export interface components {
         LessonUpdate: {
             /** Duration */
             duration?: number | null;
+            /** Fortnightly Sessions */
+            fortnightly_sessions?: number | null;
             /** Group Id */
             group_id?: string | null;
             kind?: components["schemas"]["SessionKind"] | null;
@@ -1592,6 +1620,8 @@ export interface components {
             subject_id?: string | null;
             /** Teacher Id */
             teacher_id?: string | null;
+            /** Volume H */
+            volume_h?: number | null;
         };
         /** LinkAccept */
         LinkAccept: {
@@ -1983,6 +2013,78 @@ export interface components {
              *     ]
              */
             rhythms: components["schemas"]["Rhythm"][];
+            /**
+             * Weeks
+             * @default 14
+             */
+            weeks: number;
+        };
+        /**
+         * SemesterSettings
+         * @description The semester (its weeks, period length and rhythm table) and its first day.
+         *
+         *     ``start`` tells which real week is week A: the week holding it, then every other week.
+         *     Null while unknown (the timetable then shows weeks A and B without dates).
+         */
+        SemesterSettings: {
+            /**
+             * Period Hours
+             * @default 1.5
+             */
+            period_hours: number;
+            /**
+             * Rhythms
+             * @default [
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 0,
+             *         "to_confirm": false,
+             *         "volume_h": 7
+             *       },
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 0,
+             *         "to_confirm": true,
+             *         "volume_h": 10.5
+             *       },
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 0,
+             *         "to_confirm": false,
+             *         "volume_h": 14
+             *       },
+             *       {
+             *         "fortnightly_sessions": 0,
+             *         "sessions_per_week": 1,
+             *         "to_confirm": false,
+             *         "volume_h": 21
+             *       },
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 1,
+             *         "to_confirm": true,
+             *         "volume_h": 31.5
+             *       },
+             *       {
+             *         "fortnightly_sessions": 0,
+             *         "sessions_per_week": 2,
+             *         "to_confirm": false,
+             *         "volume_h": 42
+             *       },
+             *       {
+             *         "fortnightly_sessions": 0,
+             *         "sessions_per_week": 3,
+             *         "to_confirm": true,
+             *         "volume_h": 63
+             *       }
+             *     ]
+             */
+            rhythms: components["schemas"]["Rhythm"][];
+            /**
+             * Start
+             * @example 2027-02-01
+             */
+            start?: string | null;
             /**
              * Weeks
              * @default 14
@@ -5762,6 +5864,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Section"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_semester_establishments__establishment_id__semester_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterSettings"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_semester_establishments__establishment_id__semester_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemesterSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterSettings"];
                 };
             };
             /** @description Not signed in, or the session expired */

@@ -150,6 +150,7 @@ def _store_result(sessions: SessionFactory, run_id: uuid.UUID, result: SolveResu
                         "day": a.day,
                         "start_period": a.start_period,
                         "room_id": a.room_id,
+                        "week": a.week,
                     }
                     for a in result.assignments
                 ],

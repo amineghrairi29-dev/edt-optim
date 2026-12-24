@@ -63,6 +63,10 @@ class Sheet:
 
 _ID_NOTE = "Lettres, chiffres, - et _ (sans espace). Unique dans la feuille."
 _AUDIENCE_NOTE = "Public du cours : remplir une seule colonne parmi Section, Groupe et Sous-groupe."
+_RHYTHM_NOTE = (
+    "Séances par semaine : 2 (chaque semaine), Q (une semaine sur deux, semaine A ou B), "
+    "1+Q (une chaque semaine et une une semaine sur deux)."
+)
 _KIND_NOTE = (
     "Type de salle : « standard » si vide. Une matière va dans une salle du même type, "
     "assez grande pour le groupe. Exemples : standard, labo_info, atelier."
@@ -242,10 +246,21 @@ LESSONS = Sheet(
             is_id=True,
         ),
         Column(
-            "sessions_per_week",
-            "Séances par semaine",
-            20,
-            aliases=("Séances", "Séances/semaine"),
+            "rhythm",
+            "Rythme",
+            12,
+            required=False,
+            note=_RHYTHM_NOTE + " Vide si Volume (h) est rempli.",
+            aliases=("Séances par semaine", "Séances", "Séances/semaine"),
+        ),
+        Column(
+            "volume_h",
+            "Volume (h)",
+            12,
+            required=False,
+            note="Volume du semestre en heures (42, 10,5...), traduit en rythme par la "
+            "feuille Rythmes. Remplir Rythme ou Volume (h), pas les deux.",
+            aliases=("Volume", "Volume horaire", "Volume semestriel"),
         ),
         Column(
             "duration",
@@ -272,7 +287,7 @@ LESSONS = Sheet(
             "celui de la matière.",
         ),
     ),
-    example=("C1", None, "G1", None, "MATH", "T1", 2, 1, "TD", None),
+    example=("C1", None, "G1", None, "MATH", "T1", 2, None, 1, "TD", None),
     collection="lessons",
     entity="lesson",
 )
@@ -364,6 +379,32 @@ SESSION_KINDS = Sheet(
     optional=True,  # absent: C amphi, TD standard, TP lab_info, CI standard
 )
 
+RHYTHMS = Sheet(
+    name="Rythmes",
+    columns=(
+        Column(
+            "volume_h",
+            "Volume (h)",
+            12,
+            note="Volume du semestre en heures, pour des séances d'un créneau. Une séance "
+            "de 2 créneaux compte double : 84 h avec le rythme de 42 h.",
+            aliases=("Volume",),
+        ),
+        Column("rhythm", "Rythme", 12, note=_RHYTHM_NOTE),
+        Column(
+            "to_confirm",
+            "À confirmer",
+            14,
+            required=False,
+            note="Oui pour une ligne calculée qui reste à confirmer par l'établissement. "
+            "Vide : Non.",
+        ),
+    ),
+    example=(42, 2, "Non"),
+    entity="semester",
+    optional=True,  # absent: the built-in table (7 h Q ... 63 h 3 a week)
+)
+
 SHEETS = (
     GRID,
     TEACHERS,
@@ -375,11 +416,12 @@ SHEETS = (
     LESSONS,
     SLOTS,
     SESSION_KINDS,
+    RHYTHMS,
     WEIGHTS,
 )
 ENTITY_SHEETS = (TEACHERS, ROOMS, SECTIONS, GROUPS, SUBGROUPS, SUBJECTS, LESSONS)
 SHEET_OF_COLLECTION = {s.collection: s for s in ENTITY_SHEETS}
-SHEET_OF_ENTITY = {s.entity: s for s in (*ENTITY_SHEETS, GRID, SESSION_KINDS, WEIGHTS)}
+SHEET_OF_ENTITY = {s.entity: s for s in (*ENTITY_SHEETS, GRID, SESSION_KINDS, RHYTHMS, WEIGHTS)}
 
 README_TITLE = "Lisez-moi"
 README = (
@@ -397,6 +439,9 @@ README = (
     "Publics : une section réunit des groupes (cours magistraux communs) ; un groupe peut "
     "être divisé en sous-groupes (TP). Un cours vise une section, un groupe ou un "
     "sous-groupe. Un groupe sans section forme seul sa propre section.",
+    "Rythme d'un cours : 2 (chaque semaine), Q (une semaine sur deux : semaine A ou B, "
+    "choisie par la génération), 1+Q. Ou bien son volume du semestre en heures, traduit "
+    "par la feuille Rythmes (les lignes « À confirmer » sont calculées).",
     "Rien n'est enregistré avant la confirmation : l'aperçu signale chaque erreur avec sa "
     "feuille, sa ligne et sa colonne.",
 )

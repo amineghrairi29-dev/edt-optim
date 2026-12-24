@@ -151,11 +151,14 @@ _LESSON_COLUMN = {
     IssueCode.UNKNOWN_TEACHER: "teacher_id",
     IssueCode.DURATION_EXCEEDS_BLOCK: "duration",
     IssueCode.NO_COMPATIBLE_ROOM: "subject_id",
+    IssueCode.VOLUME_NO_RHYTHM: "volume_h",
 }
+# Model fields read from one cell: the column of their errors.
+_FIELD_COLUMN = {"sessions_per_week": "rhythm", "fortnightly_sessions": "rhythm"}
 _PARSERS: dict[str, Callable[[Any], Any]] = {
     "capacity": vals.integer,
     "size": vals.integer,
-    "sessions_per_week": vals.integer,
+    "volume_h": vals.hours,
     "duration": vals.integer,
     "kind": lambda value: _session_kind(value),  # lessons (a room's kind is read apart)
 }
@@ -255,6 +258,7 @@ class _Reader:
         self._references()
         self._slot_sheet(sheets[layout.SLOTS.name])
         self._session_kinds(sheets[layout.SESSION_KINDS.name])
+        self._rhythms(sheets[layout.RHYTHMS.name])
         self._weights(sheets[layout.WEIGHTS.name])
         instance = self._validate()
         order = [self.titles.get(s.name, s.name) for s in layout.SHEETS]
@@ -373,6 +377,9 @@ class _Reader:
                         else:
                             item[key] = kind
                     continue
+                if key == "rhythm":
+                    self._lesson_rhythm(at, raw, loc, item)
+                    continue
                 parse = _PARSERS.get(key, vals.identifier)
                 value = (
                     self.cell(at, raw, key, parse, (*loc, key))
@@ -383,7 +390,40 @@ class _Reader:
                     item[key] = value
                     if column.is_id:
                         self._number_id(at, key, raw[key])
+            if spec is layout.LESSONS:
+                self._rhythm_or_volume(at, raw, loc)
             items.append(item)
+
+    def _lesson_rhythm(
+        self, at: _Row, raw: dict[str, Any], loc: tuple[str | int, ...], item: dict[str, Any]
+    ) -> None:
+        rhythm = self.optional(at, raw, "rhythm", vals.rhythm, (*loc, "sessions_per_week"))
+        if rhythm is not None:
+            item["sessions_per_week"], item["fortnightly_sessions"] = rhythm
+        elif not vals.is_blank(raw.get("rhythm")):
+            self.failed.append((*loc, "fortnightly_sessions"))
+
+    def _rhythm_or_volume(self, at: _Row, raw: dict[str, Any], loc: tuple[str | int, ...]) -> None:
+        """A lesson gives its rhythm or its volume: one of the two cells, not both."""
+        rhythm, volume = (vals.is_blank(raw.get(k)) for k in ("rhythm", "volume_h"))
+        if rhythm and volume:
+            self.error(
+                "excel_rhythm_required",
+                "Rythme or Volume (h): one value required",
+                at,
+                "rhythm" if "rhythm" in at.cols or "volume_h" not in at.cols else "volume_h",
+            )
+        elif not rhythm and not volume:
+            self.error(
+                "excel_rhythm_and_volume",
+                "fill Rythme or Volume (h), not both",
+                at,
+                "volume_h",
+                value=vals.text(raw["volume_h"]),
+            )
+        elif (*loc, "volume_h") not in self.failed:
+            return
+        self.failed += [(*loc, k) for k in ("sessions_per_week", "fortnightly_sessions")]
 
     def _number_id(self, at: _Row, key: str, raw: Any) -> None:
         """An id read from a number cell: Excel already dropped any leading zero (007 -> 7)."""
@@ -568,6 +608,28 @@ class _Reader:
                 kinds[kind] = self._room_kind(at, "room_kind", raw["room_kind"])
         self.data["session_room_kinds"] = kinds
 
+    def _rhythms(self, ws: ReadOnlyWorksheet | None) -> None:
+        if ws is None:
+            return
+        rhythms: list[dict[str, Any]] = []
+        for at, raw in self._read(layout.RHYTHMS, ws):
+            loc: tuple[str | int, ...] = ("semester", "rhythms", len(rhythms))
+            self.rows[loc] = at
+            line: dict[str, Any] = {}
+            volume = self.cell(at, raw, "volume_h", vals.hours, (*loc, "volume_h"))
+            rhythm = self.cell(at, raw, "rhythm", vals.rhythm, (*loc, "sessions_per_week"))
+            if rhythm is None:
+                self.failed.append((*loc, "fortnightly_sessions"))
+            confirm = self.optional(at, raw, "to_confirm", vals.yes_no, (*loc, "to_confirm"))
+            if volume is not None:
+                line["volume_h"] = volume
+            if rhythm is not None:
+                line["sessions_per_week"], line["fortnightly_sessions"] = rhythm
+            line["to_confirm"] = bool(confirm)
+            rhythms.append(line)
+        if rhythms:  # an empty sheet keeps the built-in table
+            self.data["semester"] = {"rhythms": rhythms}
+
     def _weights(self, ws: ReadOnlyWorksheet | None) -> None:
         if ws is None:
             return
@@ -624,10 +686,14 @@ class _Reader:
             sheet, key = layout.WEIGHTS, "weight"
         elif loc[:1] == ("session_room_kinds",):
             sheet, key = layout.SESSION_KINDS, "room_kind"
+        elif loc[:1] == ("semester",):
+            at, sheet = self.rows.get(loc[:3]), layout.RHYTHMS
+            key = str(loc[3]) if len(loc) > 3 else "rhythm"
         elif len(loc) > 3 and loc[2] == "room_kinds":
             key = f"room_kinds.{loc[3]}"
         elif len(loc) > 2 and isinstance(loc[2], str):
             key = loc[2]
+        key = _FIELD_COLUMN.get(key, key) if key else None
         if at is not None:
             known = key if key in at.cols else None
             self.error(code, message, at, known, value=value)

@@ -309,6 +309,16 @@ class Semester(FrozenModel):
         """Volumes the table accepts for sessions of ``duration`` periods."""
         return sorted(r.volume_h * duration for r in self.rhythms)
 
+    def no_rhythm(self, volume_h: float, duration: int) -> str | None:
+        """Why the table cannot convert ``volume_h`` (None when it can)."""
+        if self.rhythm(volume_h, duration) is not None:
+            return None
+        accepted = ", ".join(f"{v:g}" for v in self.volumes(duration))
+        return (
+            f"no rhythm for {volume_h:g} h per semester in sessions of {duration} period(s); "
+            f"the rhythm table accepts {accepted} h"
+        )
+
 
 class Lesson(FrozenModel):
     """Teaching need: an audience studies a subject with a teacher.
@@ -668,18 +678,10 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
                 f"{where}: duration {lesson.duration} exceeds the largest block "
                 f"({max_block} periods); a session cannot span a break",
             )
-        if (
-            lesson.volume_h is not None
-            and instance.semester.rhythm(lesson.volume_h, lesson.duration) is None
+        if lesson.volume_h is not None and (
+            reason := instance.semester.no_rhythm(lesson.volume_h, lesson.duration)
         ):
-            accepted = ", ".join(f"{v:g}" for v in instance.semester.volumes(lesson.duration))
-            add(
-                IssueCode.VOLUME_NO_RHYTHM,
-                "lesson",
-                lesson.id,
-                f"{where}: no rhythm for {lesson.volume_h:g} h per semester in sessions of "
-                f"{lesson.duration} period(s); the rhythm table accepts {accepted} h",
-            )
+            add(IssueCode.VOLUME_NO_RHYTHM, "lesson", lesson.id, f"{where}: {reason}")
         if audience is not None and audience.atoms and subject is not None:
             kind = lesson_room_kind(instance, lesson, subject)
             if not any(

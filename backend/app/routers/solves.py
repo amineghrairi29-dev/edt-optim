@@ -49,7 +49,7 @@ from app.routers.deps import CurrentUserDep, EstablishmentDep, SessionDep, membe
 from app.schemas import SolveDurations, SolveRequest, SolveRunRead, SolveRunSummary
 from app.solves import TERMINAL, final_data, reap_stale_runs
 from app.worker_presence import SOLVE_QUEUE, presence_cache
-from solver.models import Instance
+from solver.models import Instance, Semester
 from solver.render import gap_pct
 from solver.result import Assignment
 
@@ -271,23 +271,41 @@ def _already_active(run_id: uuid.UUID | None, job_status: db.JobStatus) -> ApiEr
     "/durations",
     summary="Durations offered for a solve",
     description="Three durations and a default, chosen by the size of the current data "
-    "(sessions a week): small instances get short ones, large ones longer ones. Threshold "
-    "and durations come from the server's configuration.",
+    "(sessions of the two-week cycle: weekly ones, plus those held every other week; a "
+    "lesson given in hours counts the sessions of its rhythm): small instances get short "
+    "ones, large ones longer ones. Threshold and durations come from the server's "
+    "configuration.",
 )
 def get_solve_durations(establishment: EstablishmentDep, session: SessionDep) -> SolveDurations:
-    sessions = session.scalar(
-        select(func.coalesce(func.sum(db.Lesson.sessions_per_week), 0)).where(
-            db.Lesson.establishment_id == establishment.id
-        )
-    )
+    sessions = _session_count(session, establishment)
     settings = get_settings()
-    durations, default = settings.solve_durations(int(sessions or 0))
+    durations, default = settings.solve_durations(sessions)
     return SolveDurations(
-        sessions=int(sessions or 0),
-        large=int(sessions or 0) >= settings.solve_large_sessions,
+        sessions=sessions,
+        large=sessions >= settings.solve_large_sessions,
         durations=list(durations),
         default=default,
     )
+
+
+def _session_count(session: Session, establishment: db.Establishment) -> int:
+    """Sessions to place, volumes resolved by the rhythm table (unknown volume: none)."""
+    semester = Semester.model_validate(establishment.semester or {})
+    rows = session.execute(
+        select(
+            db.Lesson.sessions_per_week,
+            db.Lesson.fortnightly_sessions,
+            db.Lesson.volume_h,
+            db.Lesson.duration,
+        ).where(db.Lesson.establishment_id == establishment.id)
+    )
+    total = 0
+    for weekly, fortnightly, volume, duration in rows:
+        if volume is None:
+            total += (weekly or 0) + fortnightly
+        elif (rhythm := semester.rhythm(volume, duration)) is not None:
+            total += rhythm.sessions_per_week + rhythm.fortnightly_sessions
+    return total
 
 
 @router.get("", summary="List solves (newest first)")
@@ -326,6 +344,7 @@ def get_assignments(
             day=r.day,
             start_period=r.start_period,
             room_id=r.room_id,
+            week=r.week,
         )
         for r in rows
     ]
@@ -387,7 +406,8 @@ def cancel_solve(
 - `status`: the run started;
 - `progress`: an improving solution (`objective_value`, `best_bound`, `gap_pct`, `mode`,
   `elapsed_s`...). At most twice a second it carries `assignments`, compact arrays
-  `[lesson_id, session_index, day, start_period, room_id | null]`;
+  `[lesson_id, session_index, day, start_period, room_id | null, week | null]` (week `A`
+  or `B` for a session held every other week);
 - `final`: the run ended (`job_status`, `status`, `reason`, ...); the stream then closes.
 
 Every event but `state` has an `id`: reconnecting with `Last-Event-ID` resumes right after

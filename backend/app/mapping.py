@@ -12,7 +12,6 @@ from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.db import models as db
-from app.errors import ErrorItem, unprocessable
 from solver import models as sm
 
 WEEK = list(sm.Day)
@@ -98,7 +97,14 @@ def lesson_data(row: db.Lesson) -> dict[str, Any]:
     data |= {
         "subject_id": row.subject_id,
         "teacher_id": row.teacher_id,
-        "sessions_per_week": row.sessions_per_week,
+    }
+    if row.volume_h is not None:  # sessions come from the rhythm table
+        data["volume_h"] = row.volume_h
+    else:
+        data["sessions_per_week"] = row.sessions_per_week
+        if row.fortnightly_sessions:
+            data["fortnightly_sessions"] = row.fortnightly_sessions
+    data |= {
         "duration": row.duration,
         "kind": row.kind.value,
     }
@@ -176,35 +182,21 @@ def write_subject(_: Session, row: db.Subject, subject: sm.Subject) -> None:
         setattr(row, column, getattr(subject.room_kinds, kind.value))
 
 
-NOT_SUPPORTED_YET = "not_supported_yet"
-
-
-def _not_supported_yet(what: str, entity: str | None = None, entity_id: str | None = None) -> None:
-    # The solver handles fortnightly sessions and volumes (step A2); the database stores
-    # them in a later commit. Refuse clearly rather than drop them.
-    where = f"{entity} '{entity_id}': " if entity else ""
-    message = f"{where}{what} cannot be saved yet"
-    raise unprocessable(
-        message, [ErrorItem(code=NOT_SUPPORTED_YET, message=message, entity=entity, id=entity_id)]
-    )
-
-
-def _check_lesson_storable(lesson: sm.Lesson) -> None:
-    if lesson.volume_h is not None:
-        _not_supported_yet("a volume per semester", "lesson", lesson.id)
-    if lesson.fortnightly_sessions:
-        _not_supported_yet("fortnightly sessions", "lesson", lesson.id)
-
-
 def write_lesson(_: Session, row: db.Lesson, lesson: sm.Lesson) -> None:
-    _check_lesson_storable(lesson)
     row.section_id, row.group_id, row.subgroup_id = (
         lesson.section_id,
         lesson.group_id,
         lesson.subgroup_id,
     )
     row.subject_id, row.teacher_id = lesson.subject_id, lesson.teacher_id
-    row.sessions_per_week, row.duration = lesson.sessions_per_week, lesson.duration
+    # A lesson given in hours keeps only its volume: its sessions follow the rhythm table.
+    if lesson.volume_h is not None:
+        row.volume_h, row.sessions_per_week, row.fortnightly_sessions = lesson.volume_h, None, 0
+    else:
+        row.volume_h = None
+        row.sessions_per_week = lesson.sessions_per_week
+        row.fortnightly_sessions = lesson.fortnightly_sessions
+    row.duration = lesson.duration
     row.kind, row.room_kind = lesson.kind, lesson.room_kind
 
 
@@ -267,7 +259,14 @@ def instance_data(session: Session, establishment: db.Establishment) -> dict[str
     data["lessons"] = [lesson_data(r) for r in _rows(session, db.Lesson, eid)]
     data["weights"] = dict(establishment.weights)
     data["session_room_kinds"] = dict(establishment.session_room_kinds)
+    if establishment.semester is not None:
+        data["semester"] = dict(establishment.semester)
     return data
+
+
+def semester_json(semester: sm.Semester) -> dict[str, Any] | None:
+    """What ``establishment.semester`` stores: NULL for the built-in semester."""
+    return None if semester == sm.Semester() else semester.model_dump(mode="json")
 
 
 def load_instance(session: Session, establishment: db.Establishment) -> sm.Instance:
@@ -320,14 +319,11 @@ def store_instance(
     session: Session, establishment: db.Establishment, instance: sm.Instance
 ) -> None:
     """Write a validated Instance into an empty establishment, keeping its order."""
-    if instance.semester != sm.Semester():
-        _not_supported_yet("a semester and rhythm table")
-    for lesson in instance.lessons:  # before writing anything
-        _check_lesson_storable(lesson)
     eid = establishment.id
     write_grid(session, eid, instance.grid)
     establishment.weights = instance.weights.model_dump()
     establishment.session_room_kinds = instance.session_room_kinds.model_dump()
+    establishment.semester = semester_json(instance.semester)
     for position, teacher in enumerate(instance.teachers):
         t_row = db.Teacher(establishment_id=eid, id=teacher.id, position=position)
         write_teacher(session, t_row, teacher)

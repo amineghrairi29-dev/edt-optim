@@ -7,10 +7,15 @@ from sqlalchemy import select
 
 from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, ApiError, forbidden
-from app.mapping import grid_data, write_grid
+from app.mapping import grid_data, semester_json, write_grid
 from app.routers.deps import CurrentUserDep, EstablishmentDep, MembershipDep, SessionDep
-from app.schemas import EstablishmentCreate, EstablishmentRead, EstablishmentUpdate
-from solver.models import SessionRoomKinds, TimeGrid, Weights
+from app.schemas import (
+    EstablishmentCreate,
+    EstablishmentRead,
+    EstablishmentUpdate,
+    SemesterSettings,
+)
+from solver.models import Semester, SessionRoomKinds, TimeGrid, Weights
 
 router = APIRouter(prefix="/establishments", responses=PROBLEM_RESPONSES)
 
@@ -135,6 +140,36 @@ def put_weights(weights: Weights, establishment: EstablishmentDep, session: Sess
     establishment.weights = weights.model_dump()
     session.commit()
     return weights
+
+
+@router.get(
+    "/{establishment_id}/semester",
+    tags=["settings"],
+    summary="Get the semester: rhythm table and first day",
+)
+def get_semester(establishment: EstablishmentDep) -> SemesterSettings:
+    return SemesterSettings.model_validate(
+        (establishment.semester or {}) | {"start": establishment.semester_start}
+    )
+
+
+@router.put(
+    "/{establishment_id}/semester",
+    tags=["settings"],
+    summary="Replace the semester: rhythm table and first day",
+    description="The rhythm table turns the semester volume of a lesson (in hours) into "
+    "sessions: weekly ones and fortnightly ones (held on week A or week B). A volume the "
+    "table does not hold is reported by the validation, lesson by lesson.",
+)
+def put_semester(
+    settings: SemesterSettings, establishment: EstablishmentDep, session: SessionDep
+) -> SemesterSettings:
+    establishment.semester = semester_json(
+        Semester.model_validate(settings.model_dump(exclude={"start"}))
+    )
+    establishment.semester_start = settings.start
+    session.commit()
+    return settings
 
 
 @router.get(

@@ -152,6 +152,46 @@ def integer(value: CellValue) -> int:
     raise CellError("excel_invalid_number", f"whole number expected, got '{text(value)}'")
 
 
+def hours(value: CellValue) -> float:
+    """42, 10.5, "10,5", "10,5 h". The allowed steps (quarter hours) stay on the models."""
+    if isinstance(value, bool):
+        raise CellError("excel_invalid_hours", f"number of hours expected, got '{text(value)}'")
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return float(value)
+    raw = text(value).replace(" ", "").casefold().removesuffix("h")
+    if re.fullmatch(r"\d+(?:[.,]\d+)?", raw):
+        return float(raw.replace(",", "."))
+    raise CellError("excel_invalid_hours", f"number of hours expected, got '{text(value)}'")
+
+
+_RHYTHM = re.compile(r"(?:(\d+)\+)?(\d*)Q|(\d+)")
+
+
+def rhythm(value: CellValue) -> tuple[int, int]:
+    """Weekly and fortnightly sessions: 2 -> (2, 0), Q -> (0, 1), 1+Q -> (1, 1),
+    2Q -> (0, 2). Q is a session held every other week (week A or week B)."""
+    if isinstance(value, bool):
+        raise CellError("excel_invalid_rhythm", f"rhythm expected (2, Q, 1+Q), got '{text(value)}'")
+    if isinstance(value, (int, float)):
+        return integer(value), 0
+    raw = text(value).replace(" ", "").upper()
+    match = _RHYTHM.fullmatch(raw.removesuffix(".0"))
+    if match is None:
+        raise CellError("excel_invalid_rhythm", f"rhythm expected (2, Q, 1+Q), got '{text(value)}'")
+    weekly, fortnightly, alone = match.groups()
+    if alone is not None:
+        return int(alone), 0
+    return int(weekly or 0), int(fortnightly or 1)
+
+
+def format_rhythm(weekly: int, fortnightly: int) -> int | str:
+    """The cell of a rhythm: a plain number without fortnightly sessions (as before)."""
+    if not fortnightly:
+        return weekly
+    q = "Q" if fortnightly == 1 else f"{fortnightly}Q"
+    return f"{weekly}+{q}" if weekly else q
+
+
 _YES = {"oui", "o", "x", "1", "vrai", "true", "yes", "y", "نعم"}
 _NO = {"non", "n", "0", "faux", "false", "no", "لا"}
 

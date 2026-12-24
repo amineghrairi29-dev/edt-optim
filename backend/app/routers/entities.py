@@ -140,6 +140,22 @@ def _check(session: Session, establishment: db.Establishment, item: BaseModel) -
                     )
                 ],
             )
+    if isinstance(item, sm.Lesson) and item.volume_h is not None:
+        semester = sm.Semester.model_validate(establishment.semester or {})
+        reason = semester.no_rhythm(item.volume_h, item.duration)
+        if reason:
+            message = f"lesson '{item.id}': {reason}"
+            raise unprocessable(
+                message,
+                [
+                    ErrorItem(
+                        code=IssueCode.VOLUME_NO_RHYTHM.value,
+                        message=message,
+                        entity="lesson",
+                        id=item.id,
+                    )
+                ],
+            )
     references: list[tuple[IssueCode, str, type[db.BusinessEntity], str]] = []
     if isinstance(item, sm.Group):
         references.append((IssueCode.UNKNOWN_SECTION, "section", db.Section, item.section_id))

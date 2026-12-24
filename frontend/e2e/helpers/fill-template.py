@@ -28,10 +28,10 @@ rows = {
     "Sections": [("L1", "1re année")],
     "Groupes": [("G1", "1re année A", "L1", 24)],
     "Matières": [("MATH", "Mathématiques", None), ("INFO", "Informatique", "labo_info")],
-    # id, section, group, subgroup, subject, teacher, sessions, duration
+    # id, section, group, subgroup, subject, teacher, rhythm, volume (h), duration
     "Cours": [
-        ("C1", None, "G1", None, "MATH", "t1", 2, 1),
-        ("C2", None, "G1", None, "INFO", "T2", 1, 2),
+        ("C1", None, "G1", None, "MATH", "t1", 2, None, 1),
+        ("C2", None, "G1", None, "INFO", "T2", 1, None, 2),
     ],
     "Indisponibilités et vœux": [
         ("Enseignant", "T1", "Mercredi", None, "Indisponible"),

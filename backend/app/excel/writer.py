@@ -19,8 +19,8 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.worksheet import Worksheet
 
 from app.excel import layout
-from app.excel.values import DAY_NAMES_FR, format_clock
-from solver.models import Day, Period, SessionKind, SessionRoomKinds, Weights
+from app.excel.values import DAY_NAMES_FR, format_clock, format_rhythm
+from solver.models import Day, Period, Semester, SessionKind, SessionRoomKinds, Weights
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -61,6 +61,7 @@ def _workbook(data: dict[str, Any] | None) -> bytes:
     if data is None:
         rows[layout.WEIGHTS.name] = _weight_rows(Weights().model_dump())
         rows[layout.SESSION_KINDS.name] = _session_kind_rows(SessionRoomKinds().model_dump())
+        rows[layout.RHYTHMS.name] = _rhythm_rows({})
     for spec in layout.SHEETS:
         ws = sheets[spec.name]
         for c, value in enumerate(spec.example_row, start=1):
@@ -175,6 +176,9 @@ def _validations(wb: Workbook, sheets: dict[str, Worksheet]) -> None:
     add(layout.SLOTS, "day", f'"{days}"')
     add(layout.SLOTS, "period", _range(layout.GRID, "start"))
     add(layout.SLOTS, "nature", f'"{natures}"')
+    add(layout.LESSONS, "rhythm", '"1,2,3,Q,1+Q"')
+    add(layout.RHYTHMS, "rhythm", '"1,2,3,Q,1+Q"')
+    add(layout.RHYTHMS, "to_confirm", '"Oui,Non"')
     add(layout.WEIGHTS, "criterion", f'"{",".join(layout.WEIGHT_LABELS.values())}"')
 
 
@@ -240,7 +244,10 @@ def _rows(data: dict[str, Any]) -> dict[str, list[Sequence[Any]]]:
                 x.get("subgroup_id"),
                 x["subject_id"],
                 x["teacher_id"],
-                x["sessions_per_week"],
+                None
+                if x.get("volume_h") is not None
+                else format_rhythm(x.get("sessions_per_week", 0), x.get("fortnightly_sessions", 0)),
+                x.get("volume_h"),
                 x.get("duration", 1),
                 x.get("kind", SessionKind.TD.value),
                 x.get("room_kind"),
@@ -260,8 +267,20 @@ def _rows(data: dict[str, Any]) -> dict[str, list[Sequence[Any]]]:
         layout.SESSION_KINDS.name: _session_kind_rows(
             SessionRoomKinds.model_validate(data.get("session_room_kinds") or {}).model_dump()
         ),
+        layout.RHYTHMS.name: _rhythm_rows(data.get("semester") or {}),
         layout.WEIGHTS.name: _weight_rows(data.get("weights") or Weights().model_dump()),
     }
+
+
+def _rhythm_rows(semester: dict[str, Any]) -> list[Sequence[Any]]:
+    return [
+        (
+            r.volume_h,
+            format_rhythm(r.sessions_per_week, r.fortnightly_sessions),
+            "Oui" if r.to_confirm else "Non",
+        )
+        for r in Semester.model_validate(semester).rhythms
+    ]
 
 
 def _session_kind_rows(kinds: dict[str, str]) -> list[Sequence[Any]]:

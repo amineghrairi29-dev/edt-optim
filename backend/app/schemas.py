@@ -7,7 +7,7 @@ validated again by the solver model. Cross-entity rules stay on ``Instance``.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, ClassVar, Self
 
 from pydantic import (
@@ -24,7 +24,16 @@ from app.auth.passwords import MAX_LENGTH as PASSWORD_MAX_LENGTH
 from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind
 from app.errors import ErrorItem
 from app.export.tiles import TileName
-from solver.models import Id, Name, RoomKind, SessionKind, SubjectRoomKinds, TimeSlot
+from solver.models import (
+    Hours,
+    Id,
+    Name,
+    RoomKind,
+    Semester,
+    SessionKind,
+    SubjectRoomKinds,
+    TimeSlot,
+)
 from solver.result import ModelStats, ScoreReport, SolveMode, SolveReason, SolveStatus
 
 
@@ -247,21 +256,28 @@ class SubjectUpdate(_Update):
 
 
 _AUDIENCE = ("section_id", "group_id", "subgroup_id")
+_RHYTHM = ("sessions_per_week", "fortnightly_sessions")
 
 
 class LessonUpdate(_Update):
     """Giving one of ``section_id``, ``group_id`` and ``subgroup_id`` replaces the
-    audience (the other two are cleared). ``room_kind: null`` removes the override."""
+    audience (the other two are cleared). ``room_kind: null`` removes the override.
+
+    The rhythm is given either in sessions (``sessions_per_week``, ``fortnightly_sessions``)
+    or as a semester volume (``volume_h``): giving one replaces the other.
+    ``volume_h: null`` goes back to sessions (give them in the same request)."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [{"sessions_per_week": 3}]})
-    nullable = frozenset({"room_kind"})
+    nullable = frozenset({"room_kind", "volume_h"})
 
     section_id: Id | None = None
     group_id: Id | None = None
     subgroup_id: Id | None = None
     subject_id: Id | None = None
     teacher_id: Id | None = None
-    sessions_per_week: PositiveInt | None = None
+    sessions_per_week: NonNegativeInt | None = None
+    fortnightly_sessions: NonNegativeInt | None = None
+    volume_h: Hours | None = None
     duration: PositiveInt | None = None
     kind: SessionKind | None = None
     room_kind: RoomKind | None = None
@@ -270,7 +286,20 @@ class LessonUpdate(_Update):
         changes = super().changes()
         if any(key in changes for key in _AUDIENCE):
             changes = {key: None for key in _AUDIENCE} | changes
+        if changes.get("volume_h") is not None:
+            changes = {"sessions_per_week": 0, "fortnightly_sessions": 0} | changes
+        elif any(key in changes for key in _RHYTHM):
+            changes = {"volume_h": None} | changes
         return changes
+
+
+class SemesterSettings(Semester):
+    """The semester (its weeks, period length and rhythm table) and its first day.
+
+    ``start`` tells which real week is week A: the week holding it, then every other week.
+    Null while unknown (the timetable then shows weeks A and B without dates)."""
+
+    start: date | None = Field(default=None, examples=["2027-02-01"])
 
 
 class ValidationReport(BaseModel):

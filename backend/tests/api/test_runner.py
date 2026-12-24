@@ -72,6 +72,7 @@ def _assignments(session: Session, run_id: uuid.UUID) -> list[Assignment]:
             day=r.day,
             start_period=r.start_period,
             room_id=r.room_id,
+            week=r.week,
         )
         for r in rows
     ]
@@ -100,6 +101,29 @@ def test_run_succeeds_and_stores_a_verified_result(client: TestClient, session: 
     first = events.of(EventType.PROGRESS)[0]
     assert len(first["assignments"]) == 10  # compact snapshot of the first solution
     assert first["assignments"][0][4] is None  # no room during the slot phase
+    assert first["assignments"][0][5] is None  # every week: no fortnightly session
+
+
+def test_fortnightly_sessions_are_stored_on_their_week(
+    client: TestClient, session: Session
+) -> None:
+    eid = imported(client)
+    snapshot = sample("mini.json")
+    snapshot["lessons"][0] |= {"sessions_per_week": 1, "fortnightly_sessions": 1}
+    run_id = _queued_run(session, eid, snapshot)
+
+    status, events = _run(session, run_id)
+
+    assert status is db.JobStatus.SUCCEEDED
+    assignments = _assignments(session, run_id)
+    assert sorted(str(a.week) for a in assignments if a.lesson_id == "L1") == [
+        "A",
+        "None",
+    ]  # symmetry: first Q on A
+    assert verify(Instance.model_validate(snapshot), assignments) == []
+    shown = [e["assignments"] for e in events.of(EventType.PROGRESS) if "assignments" in e]
+    weeks = {a[5] for a in shown[-1] if a[0] == "L1"}
+    assert weeks == {None, "A"}
 
 
 def test_infeasible_snapshot_is_a_succeeded_job(client: TestClient, session: Session) -> None:
