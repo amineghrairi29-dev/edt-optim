@@ -74,7 +74,7 @@ docker compose up -d --wait --build  # PostgreSQL (5434) + Redis (6379) + worker
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,pdf]"             # pdf : extraction de la phase B (pdfplumber)
 alembic upgrade head                 # schéma de la base
 python -m app.cli create-user --email admin@centre.tn --name "Admin" --superadmin   # premier compte
 python -m app.cli create-establishment --name "Centre" --admin admin@centre.tn      # (ou depuis l'UI)
@@ -87,7 +87,7 @@ pytest                               # tests API ignorés si PostgreSQL / Redis 
 $env:EDT_FULL_TESTS=1; pytest -m slow   # tests lourds (marqueur slow) sur tous leurs cas, comme la CI de nuit
 docker compose --profile test run --rm backend-test   # tests PDF (Pango) dans le conteneur
 docker compose up -d --build exporter                  # après un changement dans app/export
-ruff format --check .. && ruff check .. && mypy solver app worker tests bench   # ruff : tout le dépôt
+ruff format --check .. && ruff check .. && mypy solver app worker tests bench pdf_extract   # ruff : tout le dépôt
 
 cd frontend                          # Node 24+
 npm ci
