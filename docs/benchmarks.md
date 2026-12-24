@@ -368,14 +368,14 @@ l'autre. La même commande régénère ces tableaux dans le rapport privé (sect
 | Poids | Tardif | Samedi | Jours enseignant | Jours étudiant | Trous / étudiant | Trous enseignant | Score hors tardif/samedi | Écart à la borne |
 |---|---|---|---|---|---|---|---|---|
 | 1 / 1 | 36,0 (33,0–39,0) | 27,3 (21,0–32,0) | 1,79 (1,77–1,81) | 5,36 (5,28–5,44) | 0,00 (0,00–0,00) | 0,01 (0,01–0,02) | 2624 (2588–2660) | 21 % (19 %–22 %) |
-| 2 / 1 | 25,2 (22,0–31,0) | 39,7 (35,0–48,0) | 1,78 (1,75–1,81) | 5,42 (5,32–5,58) | 0,00 (0,00–0,00) | 0,01 (0,01–0,02) | 2607 (2560–2646) | 21 % (19 %–22 %) |
-| 1 / 2 | 32,3 (26,5–37,5) | 27,7 (24,0–32,0) | 1,79 (1,78–1,81) | 5,32 (5,27–5,41) | 0,00 (0,00–0,00) | 0,03 (0,02–0,05) | 2648 (2612–2695) | 22 % (21 %–24 %) |
+| 2 / 1 | 24,3 (22,0–28,5) | 39,7 (35,0–48,0) | 1,79 (1,75–1,82) | 5,43 (5,35–5,58) | 0,00 (0,00–0,00) | 0,01 (0,01–0,01) | 2620 (2560–2654) | 21 % (19 %–22 %) |
+| 1 / 2 | 32,3 (26,5–37,5) | 26,7 (21,0–32,0) | 1,81 (1,78–1,85) | 5,32 (5,27–5,41) | 0,00 (0,00–0,00) | 0,02 (0,00–0,05) | 2666 (2612–2695) | 22 % (21 %–24 %) |
 
 - Sur le coût (jours de présence, trous, score hors tardif et samedi), les étendues des trois
   réglages se recouvrent : leurs écarts sont du bruit.
 - Le rapport des poids déplace seulement le compromis entre les deux critères : 2 / 1 donne
   moins de périodes tardives et plus de samedi que 1 / 1, avec des étendues disjointes
-  (tardif 22–31 contre 33–39, samedi 35–48 contre 21–32). 1 / 2 et 1 / 1 ne se distinguent
+  (tardif 22–28,5 contre 33–39, samedi 35–48 contre 21–32). 1 / 2 et 1 / 1 ne se distinguent
   sur aucun indicateur.
 - **1 / 1 est retenu** : même coût, les deux cibles tenues avec de la marge dans chaque run,
   pas de préférence entre les deux critères. 2 / 1 reste un réglage valable si l'école tient
