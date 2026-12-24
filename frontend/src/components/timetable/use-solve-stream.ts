@@ -12,7 +12,7 @@ import {
 
 const EVENTS = ["state", "status", "progress", "worker", "final"] as const;
 /** Delays before opening a new EventSource after the browser gave up (HTTP error). */
-export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
 
 /**
  * Follows a generation over SSE until its `final` event.

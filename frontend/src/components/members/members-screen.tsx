@@ -43,7 +43,7 @@ import { useErrorText } from "@/lib/use-error-text";
 const ROLES: Role[] = ["admin", "reader"];
 
 /** Full URL of a single-use link: the token goes in the fragment (never sent to a server). */
-export function linkUrl(link: LinkCreated, origin: string) {
+function linkUrl(link: LinkCreated, origin: string) {
   const page = link.kind === "invite" ? "/invite" : "/reset";
   return `${origin}${page}#${link.token}`;
 }

@@ -1,7 +1,7 @@
 /** Solve runs as the timetable screen sees them (pure helpers, tested on their own). */
 import type { JobStatus, SolveRun, SolveStatus } from "@/api/client";
 
-export const ACTIVE: readonly JobStatus[] = ["queued", "running"];
+const ACTIVE: readonly JobStatus[] = ["queued", "running"];
 
 export const isActive = (run: Pick<SolveRun, "job_status">) => ACTIVE.includes(run.job_status);
 

@@ -7,9 +7,9 @@ import type { ExportJob } from "@/api/client";
 export type ExportOutcome =
   { kind: "done"; job: ExportJob } | { kind: "failed"; job: ExportJob } | { kind: "timeout" };
 
-export const POLL_MS = 400;
+const POLL_MS = 400;
 /** Past this, the export worker is most likely not running. */
-export const TIMEOUT_MS = 90_000;
+const TIMEOUT_MS = 90_000;
 
 export async function waitForExport(
   first: ExportJob,

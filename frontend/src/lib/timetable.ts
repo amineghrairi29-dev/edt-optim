@@ -102,7 +102,7 @@ export function resolveView(instance: Instance, view: View | null): View | null 
   return defaultView(instance);
 }
 
-export function lessonsById(instance: Instance): Map<string, Lesson> {
+function lessonsById(instance: Instance): Map<string, Lesson> {
   return new Map(instance.lessons.map((lesson) => [lesson.id, lesson]));
 }
 
@@ -119,7 +119,7 @@ export type TimetableIndex = ReturnType<typeof timetableIndex>;
 
 /** Whether a lesson's audience includes group `groupId`: the group itself, its section,
  * or one of its subgroups. */
-export function coversGroup(index: TimetableIndex, lesson: Lesson, groupId: string): boolean {
+function coversGroup(index: TimetableIndex, lesson: Lesson, groupId: string): boolean {
   if (lesson.group_id) return lesson.group_id === groupId;
   if (lesson.section_id) return index.sectionOf.get(groupId) === lesson.section_id;
   return !!lesson.subgroup_id && index.groupOf.get(lesson.subgroup_id) === groupId;

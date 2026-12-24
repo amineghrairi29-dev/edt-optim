@@ -11,7 +11,7 @@ import type { JobStatus, SolveRun, SolveStatus } from "@/api/client";
 
 import { fromCompact, type CompactAssignment, type Placement } from "./timetable";
 
-export type ProgressEvent = {
+type ProgressEvent = {
   mode: string;
   elapsed_s: number;
   objective_value: number;
@@ -30,7 +30,7 @@ export type FinalEvent = {
   error: string | null;
 };
 
-export type Connection = "connecting" | "open" | "reconnecting" | "closed";
+type Connection = "connecting" | "open" | "reconnecting" | "closed";
 
 export type StreamState = {
   connection: Connection;

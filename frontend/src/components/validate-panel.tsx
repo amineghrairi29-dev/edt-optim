@@ -21,7 +21,7 @@ import { hrefOfError } from "@/lib/routes";
 import { useErrorText } from "@/lib/use-error-text";
 
 /** Same entity, id and text: one line with a count (four slots outside the grid, etc.). */
-export function groupErrors(items: readonly ErrorItem[], textOf: (item: ErrorItem) => string) {
+function groupErrors(items: readonly ErrorItem[], textOf: (item: ErrorItem) => string) {
   const groups = new Map<string, { item: ErrorItem; text: string; count: number }>();
   for (const item of items) {
     const line = textOf(item);

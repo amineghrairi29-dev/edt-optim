@@ -83,7 +83,7 @@ export function safeNext(next: string | null | undefined): string {
 }
 
 /** The session expired or was revoked: go to the login page, then come back here. */
-export function redirectToLogin() {
+function redirectToLogin() {
   if (typeof window === "undefined" || window.location.pathname === "/login") return;
   const here = window.location.pathname + window.location.search + window.location.hash;
   // A full load, not the router: nothing of the expired session stays in memory.

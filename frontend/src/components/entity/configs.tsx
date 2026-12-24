@@ -20,7 +20,7 @@ import { completeColours, type TileName } from "@/lib/tiles";
 
 import type { FieldSpec, FormValues } from "./entity-form";
 
-export interface Column<R> {
+interface Column<R> {
   /** Key of the header label in the "fields" messages. */
   header:
     | "id"
