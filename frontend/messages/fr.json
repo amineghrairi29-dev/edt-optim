@@ -11,13 +11,11 @@
     "create": "Créer",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "add": "Ajouter",
     "remove": "Retirer",
     "actions": "Actions",
     "loading": "Chargement…",
     "retry": "Réessayer",
-    "saved": "Enregistré",
-    "required": "obligatoire"
+    "saved": "Enregistré"
   },
   "nav": {
     "label": "Navigation principale",
@@ -174,7 +172,6 @@
   "entities": {
     "teachers": {
       "title": "Enseignants",
-      "singular": "enseignant",
       "new": "Nouvel enseignant",
       "editTitle": "Modifier l'enseignant {id}",
       "empty": "Aucun enseignant. Ajoutez le premier.",
@@ -182,7 +179,6 @@
     },
     "rooms": {
       "title": "Salles",
-      "singular": "salle",
       "new": "Nouvelle salle",
       "editTitle": "Modifier la salle {id}",
       "empty": "Aucune salle. Ajoutez la première.",
@@ -190,7 +186,6 @@
     },
     "sections": {
       "title": "Sections",
-      "singular": "section",
       "new": "Nouvelle section",
       "editTitle": "Modifier la section {id}",
       "empty": "Aucune section. Ajoutez la première : une section réunit les groupes qui suivent les mêmes cours magistraux.",
@@ -198,7 +193,6 @@
     },
     "groups": {
       "title": "Groupes",
-      "singular": "groupe",
       "new": "Nouveau groupe",
       "editTitle": "Modifier le groupe {id}",
       "empty": "Aucun groupe. Ajoutez le premier.",
@@ -206,7 +200,6 @@
     },
     "subgroups": {
       "title": "Sous-groupes",
-      "singular": "sous-groupe",
       "new": "Nouveau sous-groupe",
       "editTitle": "Modifier le sous-groupe {id}",
       "empty": "Aucun sous-groupe. Divisez un groupe (A, B…) pour ses TP.",
@@ -214,7 +207,6 @@
     },
     "subjects": {
       "title": "Matières",
-      "singular": "matière",
       "new": "Nouvelle matière",
       "editTitle": "Modifier la matière {id}",
       "empty": "Aucune matière. Ajoutez la première.",
@@ -222,7 +214,6 @@
     },
     "lessons": {
       "title": "Cours",
-      "singular": "cours",
       "new": "Nouveau cours",
       "editTitle": "Modifier le cours {id}",
       "empty": "Aucun cours. Ajoutez le premier.",
@@ -261,7 +252,6 @@
     "optionalKindHint": "Vide : valeur par défaut.",
     "none": "Aucun",
     "groupsCount": "Groupes",
-    "subgroupsOf": "Sous-groupes",
     "subject_id": "Matière",
     "teacher_id": "Enseignant",
     "sessions_per_week": "Séances par semaine",
@@ -325,7 +315,6 @@
     "invalid": "{count, plural, one {# problème à corriger} other {# problèmes à corriger}}",
     "notRun": "Lancez la vérification pour voir les problèmes.",
     "goTo": "Aller à la ligne",
-    "stale": "Les données ont changé depuis la dernière vérification.",
     "times": "{count, plural, other {× #}}"
   },
   "settings": {
@@ -617,7 +606,6 @@
     "noLine": "hors table",
     "week": "Q · sem. {week}",
     "weekLong": "semaine {week}",
-    "bothWeeks": "semaines A et B",
     "letter": {
       "A": "A",
       "B": "B"

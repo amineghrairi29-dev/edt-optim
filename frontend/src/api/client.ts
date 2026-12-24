@@ -33,7 +33,6 @@ export type ExportJob = Schemas["ExportJob"];
 export type Me = Schemas["Me"];
 export type Role = Schemas["Role"];
 export type Member = Schemas["MemberRead"];
-export type Invitation = Schemas["InvitationRead"];
 export type LinkCreated = Schemas["LinkCreated"];
 export type LinkInfo = Schemas["LinkInfo"];
 
