@@ -5,9 +5,10 @@
 Three groups of one cohort, invented subjects, teachers (Arabic, written with escapes) and
 rooms. It holds every case the extraction handles: a lecture shared by the three groups,
 practicals of subgroups A and B in one cell, a fortnightly practical alternating between A
-and B (wrapped badges, then a label alone in the row below), a fortnightly tutorial, a
-session off the grid, a 3-hour block, Saturday, the last period, a whole-group label, a cell
-without a teacher line and the header written without spaces (``1Tst 12``).
+and B (wrapped badges, then a label alone in the row below), a fortnightly tutorial printed
+alike on two of the three pages (one session of part of the section), a session off the
+grid, a 3-hour block, Saturday, the last period, a whole-group label, a cell without a
+teacher line and the header written without spaces (``1Tst 12``).
 """
 
 import sys
