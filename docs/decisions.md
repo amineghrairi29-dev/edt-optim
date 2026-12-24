@@ -347,8 +347,9 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   données de développement ne sont jamais touchées.
 
 ### Points ouverts
-- Sous Windows, Vitest échoue (« failed to find the current suite ») si le terminal est dans
-  `c:\…` en minuscule : lancer les tests depuis `C:\…`.
+- ~~Sous Windows, Vitest échoue (« failed to find the current suite ») si le terminal est dans
+  `c:\…` en minuscule~~ : corrigé, `npm test` passe par `frontend/scripts/vitest.mjs` (le CLI
+  chargé depuis `c:/…` et `vitest` résolu en `C:/…` dans les tests faisaient deux runners).
 - Le sélecteur de fichier d'import garde le texte natif du navigateur.
 
 ## 2026-12-12 — Traduction arabe de l'interface (V1, étape 7a)
