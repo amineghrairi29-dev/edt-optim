@@ -5,7 +5,17 @@ from typing import Any
 
 from solver.models import Instance, Weights
 
-NO_SOFT = Weights(group_gap=0, teacher_gap=0, teacher_day=0, teacher_avoid=0, lesson_spread=0)
+NO_SOFT = Weights(
+    group_gap=0,
+    teacher_gap=0,
+    teacher_day=0,
+    teacher_avoid=0,
+    lesson_spread=0,
+    late_slot=0,
+    saturday=0,
+)
+# Every criterion on: the defaults, plus the criteria that are off by default.
+ALL_SOFT = Weights(late_slot=3, saturday=2)
 
 
 def only(**weights: int) -> Weights:

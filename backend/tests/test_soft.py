@@ -10,7 +10,7 @@ from solver.cpsat import solve
 from solver.models import Day, Instance, Weights
 from solver.result import Assignment, Criterion, SolveResult, SolveStatus
 from solver.verify import verify
-from tests.builders import NO_SOFT, only, slots, tiny
+from tests.builders import ALL_SOFT, NO_SOFT, only, slots, tiny
 
 
 def _solve(instance: Instance) -> SolveResult:
@@ -98,6 +98,41 @@ def test_sessions_are_spread_over_non_consecutive_days() -> None:
     assert result.objective_value == 0
 
 
+def test_last_period_is_left_free() -> None:
+    instance = tiny(lessons=[("A", "G", "T", 1)], blocks=(1, 1), weights=only(late_slot=1))
+
+    result = _solve(instance)
+
+    assert _placed(result, "A")[0].start_period == 0
+    assert result.objective_value == 0
+
+
+def test_saturday_is_left_free() -> None:
+    instance = tiny(lessons=[("A", "G", "T", 1)], days=("SAT", "MON"), weights=only(saturday=1))
+
+    result = _solve(instance)
+
+    assert _placed(result, "A")[0].day is Day.MON
+    assert result.objective_value == 0
+
+
+def test_late_and_saturday_penalties_add_up() -> None:
+    # Two double sessions, Saturday only, periods 0-1 and 2-3 of one block: one of them
+    # ends the day. 2 x 2 Saturday periods x 3, plus one late session x 5.
+    instance = tiny(
+        lessons=[("A", "G", "T", 1, 2), ("B", "G", "T", 1, 2)],
+        days=("SAT",),
+        blocks=(4,),
+        weights=only(late_slot=5, saturday=3),
+    )
+
+    result = _solve(instance)
+
+    assert result.objective_value == result.best_bound == 4 * 3 + 5
+    assert result.score is not None
+    assert result.score.total == 17
+
+
 def test_unavoidable_penalty_is_paid_and_reported() -> None:
     # Two sessions on two days: they can only be consecutive.
     instance = tiny(
@@ -118,7 +153,7 @@ def test_unavoidable_penalty_is_paid_and_reported() -> None:
 
 
 def test_mini_objective_matches_score(mini_instance: Instance) -> None:
-    result = _solve(mini_instance)
+    result = _solve(mini_instance.model_copy(update={"weights": ALL_SOFT}))
 
     assert result.best_bound == result.objective_value
     assert result.score is not None
@@ -139,6 +174,8 @@ _SINGLE = {
     Criterion.TEACHER_DAY: "teacher_day",
     Criterion.TEACHER_AVOID: "teacher_avoid",
     Criterion.LESSON_SPREAD: "lesson_spread",
+    Criterion.LATE_SLOT: "late_slot",
+    Criterion.SATURDAY: "saturday",
 }
 
 
@@ -146,7 +183,7 @@ _SINGLE = {
 def test_zero_weight_criterion_is_absent_from_report(
     mini_instance: Instance, criterion: Criterion
 ) -> None:
-    weights = Weights().model_copy(update={_SINGLE[criterion]: 0})
+    weights = ALL_SOFT.model_copy(update={_SINGLE[criterion]: 0})
 
     result = _solve(mini_instance.model_copy(update={"weights": weights}))
 
@@ -164,7 +201,7 @@ def test_zero_weight_criteria_create_nothing(mini_instance: Instance) -> None:
 
     base = size(NO_SOFT)
     added = [size(only(**{field: 1})) for field in _SINGLE.values()]
-    full = size(Weights())
+    full = size(ALL_SOFT)
 
     assert full[0] - base[0] == sum(a[0] - base[0] for a in added)
     assert full[1] - base[1] == sum(a[1] - base[1] for a in added)

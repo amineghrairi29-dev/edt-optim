@@ -125,6 +125,34 @@ def test_double_session_avoid_counts_each_period() -> None:
     assert report.total == 6
 
 
+def test_late_slot_and_saturday_are_counted() -> None:
+    # Grid: one block of 3 periods. A (double) ends the day on SAT, B is on MON period 2.
+    instance = tiny(
+        lessons=[("A", "G", "T", 1, 2), ("B", "G2", "T2", 1)],
+        days=("MON", "SAT"),
+        weights=only(late_slot=5, saturday=3),
+    )
+
+    report = score(instance, [_a("A", 0, "SAT", 1), _a("B", 0, "MON", 2, "R1")])
+
+    counts = {c.criterion: c.count for c in report.criteria}
+    assert counts == {Criterion.LATE_SLOT: 2, Criterion.SATURDAY: 2}
+    assert report.total == 2 * 5 + 2 * 3
+    assert [p.message for p in report.penalties] == [
+        "A#0 is held in the last period of SAT",
+        "B#0 is held in the last period of MON",
+        "A#0 is held on Saturday period 1",
+        "A#0 is held on Saturday period 2",
+    ]
+    late = report.penalties[0]
+    assert (late.lesson_id, late.day, late.period, late.sessions) == (
+        "A",
+        Day.SAT,
+        2,
+        (_ref("A", 0),),
+    )
+
+
 def test_non_adjacent_week_days_are_not_consecutive() -> None:
     instance = tiny(
         lessons=[("A", "G", "T", 2)],

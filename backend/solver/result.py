@@ -55,6 +55,8 @@ class Criterion(StrEnum):
     TEACHER_DAY = "TEACHER_DAY"
     TEACHER_AVOID = "TEACHER_AVOID"
     LESSON_SPREAD = "LESSON_SPREAD"
+    LATE_SLOT = "LATE_SLOT"
+    SATURDAY = "SATURDAY"
 
 
 class SessionRef(FrozenModel):
@@ -73,7 +75,10 @@ class Penalty(FrozenModel):
       without subgroups;
     - TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;
     - TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;
-    - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.
+    - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days;
+    - LATE_SLOT: ``lesson_id``, ``day``, the last ``period`` of the day and the session;
+    - SATURDAY: ``lesson_id``, ``day`` (Saturday), one ``period`` of the session and the
+      session (one penalty per period).
     """
 
     criterion: Criterion

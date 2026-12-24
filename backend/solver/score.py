@@ -51,7 +51,10 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
         Criterion.TEACHER_DAY: instance.weights.teacher_day,
         Criterion.TEACHER_AVOID: instance.weights.teacher_avoid,
         Criterion.LESSON_SPREAD: instance.weights.lesson_spread,
+        Criterion.LATE_SLOT: instance.weights.late_slot,
+        Criterion.SATURDAY: instance.weights.saturday,
     }
+    last_period = len(instance.grid.periods) - 1
     lessons = {lesson.id: lesson for lesson in instance.lessons}
     teachers = {t.id: t for t in instance.teachers}
     lesson_order = {lesson.id: i for i, lesson in enumerate(instance.lessons)}
@@ -97,6 +100,30 @@ def score(instance: Instance, assignments: Iterable[Assignment]) -> ScoreReport:
                 busy[key][a.day].update(periods)
                 held[key][a.day].append(_Held(a.start_period, periods.stop, ref))
             lesson_sessions[a.lesson_id][a.day].append(ref)
+            if last_period in periods:
+                found[Criterion.LATE_SLOT].append(
+                    Penalty(
+                        criterion=Criterion.LATE_SLOT,
+                        message=f"{a.lesson_id}#{a.session_index} is held in the last period "
+                        f"of {a.day}",
+                        lesson_id=a.lesson_id,
+                        day=a.day,
+                        period=last_period,
+                        sessions=(ref,),
+                    )
+                )
+            if a.day == Day.SAT:
+                found[Criterion.SATURDAY].extend(
+                    Penalty(
+                        criterion=Criterion.SATURDAY,
+                        message=f"{a.lesson_id}#{a.session_index} is held on Saturday period {p}",
+                        lesson_id=a.lesson_id,
+                        day=a.day,
+                        period=p,
+                        sessions=(ref,),
+                    )
+                    for p in periods
+                )
             for p in periods:
                 if TimeSlot(day=a.day, period=p) in teacher.avoid:
                     found[Criterion.TEACHER_AVOID].append(

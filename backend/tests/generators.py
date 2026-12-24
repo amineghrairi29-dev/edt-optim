@@ -12,6 +12,7 @@ from typing import Any
 
 from solver.models import Day, Instance, Week
 from solver.result import Assignment
+from tests.builders import ALL_SOFT
 
 _WEEK = list(Day)
 
@@ -152,6 +153,8 @@ def planted_case(seed: int) -> PlantedCase:
             "groups": [{**g, "section_id": g["id"]} for g in groups],
             "subjects": subjects,
             "lessons": lessons,
+            # Every criterion on, those off by default too (no random draw involved).
+            "weights": ALL_SOFT.model_dump(),
         }
     )
     solution = tuple(

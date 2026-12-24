@@ -440,6 +440,9 @@ class Weights(FrozenModel):
     teacher_day: NonNegativeInt = 8  # per day a teacher has at least one session
     teacher_avoid: NonNegativeInt = 4  # per session period on a slot the teacher avoids
     lesson_spread: NonNegativeInt = 2  # per pair of sessions of a lesson on consecutive days
+    # Off by default: an establishment turns them on.
+    late_slot: NonNegativeInt = 0  # per session held in the last period of the day
+    saturday: NonNegativeInt = 0  # per session period on Saturday
 
 
 class Instance(FrozenModel):

@@ -85,6 +85,8 @@ def build_objective(model: cp_model.CpModel, instance: Instance, index: ModelInd
         _add_avoid(instance, index, objective, w.teacher_avoid)
     if w.lesson_spread:
         _add_spread(model, instance, index, objective, w.lesson_spread)
+    if w.late_slot or w.saturday:
+        _add_late_and_saturday(instance, index, objective, w.late_slot, w.saturday)
     return objective
 
 
@@ -179,6 +181,20 @@ def _add_avoid(instance: Instance, index: ModelIndex, objective: Objective, weig
         hits = sum(TimeSlot(day=candidate.day, period=p) in slots for p in candidate.periods)
         if hits:
             objective.add(var, weight * hits * len(candidate.weeks(index.cycle)))
+
+
+def _add_late_and_saturday(
+    instance: Instance, index: ModelIndex, objective: Objective, late: int, saturday: int
+) -> None:
+    """No new variable: a placement costs ``late`` if it covers the last period of the
+    day, plus ``saturday`` per period on Saturday, times the weeks it is held in."""
+    last = len(instance.grid.periods) - 1
+    for candidate, var in index.choices:
+        cost = late * (last in candidate.periods)
+        if candidate.day is Day.SAT:
+            cost += saturday * len(candidate.periods)
+        if cost:
+            objective.add(var, cost * len(candidate.weeks(index.cycle)))
 
 
 def _add_spread(
