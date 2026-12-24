@@ -61,7 +61,7 @@ jobs:
       - name: Pango (WeasyPrint)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
 
-      - name: Install (U: the extraction of phase B and its tests)
+      - name: Install (with the pdf extra, for the extraction of phase B)
         run: pip install -e ".[dev,pdf]"
 
       # Every Python file of the repository (frontend/e2e/helpers too, with ../ruff.toml).
