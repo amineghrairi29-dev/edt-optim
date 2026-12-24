@@ -178,7 +178,21 @@ def test_broken_solution_is_detected(
 
 
 def test_every_violation_kind_is_covered() -> None:
-    assert {kind for _, _, kind, _ in BROKEN} == set(ViolationKind)
+    # CLOSED_SLOT needs a grid with closed slots: see test_closed_slot_is_detected.
+    covered = {kind for _, _, kind, _ in BROKEN} | {ViolationKind.CLOSED_SLOT}
+    assert covered == set(ViolationKind)
+
+
+def test_closed_slot_is_detected(mini_data: dict[str, Any]) -> None:
+    # VALID uses MON periods 0-3; closing MON 3 hits L5#0, closing FRI hits nothing.
+    mini_data["grid"]["closed"] = [{"day": "MON", "period": 3}, {"day": "FRI", "period": 0}]
+    instance = Instance.model_validate(mini_data)
+
+    violations = verify(instance, VALID)
+
+    assert [(v.kind, v.message) for v in violations] == [
+        (ViolationKind.CLOSED_SLOT, "L5#0: the establishment is closed on MON period 3")
+    ]
 
 
 def test_room_too_small_is_detected(mini_data: dict[str, Any]) -> None:

@@ -28,6 +28,7 @@ class ViolationKind(StrEnum):
     CROSSES_BREAK = "CROSSES_BREAK"
     ROOM_INCOMPATIBLE = "ROOM_INCOMPATIBLE"
     UNAVAILABLE = "UNAVAILABLE"
+    CLOSED_SLOT = "CLOSED_SLOT"
     TEACHER_CONFLICT = "TEACHER_CONFLICT"
     GROUP_CONFLICT = "GROUP_CONFLICT"
     ROOM_CONFLICT = "ROOM_CONFLICT"
@@ -231,6 +232,11 @@ def verify(instance: Instance, assignments: Iterable[Assignment]) -> list[Violat
 
         for p in periods:
             slot = TimeSlot(day=a.day, period=p)
+            if slot in instance.grid.closed:
+                report(
+                    ViolationKind.CLOSED_SLOT,
+                    f"{label}: the establishment is closed on {a.day} period {p}",
+                )
             for (level, res_id), unavailable in (
                 (("teacher", teacher.id), teacher.unavailable),
                 (("room", room.id), room.unavailable),

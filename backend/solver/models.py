@@ -77,6 +77,7 @@ class Period(FrozenModel):
 GRID_DUPLICATE_DAY = "duplicate_day"
 GRID_FIRST_NOT_BLOCK = "first_period_not_block"
 GRID_OVERLAP = "period_overlap"
+GRID_CLOSED_OUTSIDE = "closed_outside_grid"
 
 
 class TimeGrid(FrozenModel):
@@ -84,10 +85,14 @@ class TimeGrid(FrozenModel):
 
     Periods are split into blocks (e.g. morning / afternoon). A multi-period session
     must fit inside one block so it never spans a break.
+
+    ``closed``: slots where the establishment holds no session at all (e.g. Saturday
+    afternoon), a hard rule for every lesson.
     """
 
     days: tuple[Day, ...] = Field(min_length=1)
     periods: tuple[Period, ...] = Field(min_length=1)
+    closed: frozenset[TimeSlot] = frozenset()
 
     @model_validator(mode="after")
     def _check_grid(self) -> Self:
@@ -105,6 +110,12 @@ class TimeGrid(FrozenModel):
             if nxt.start < prev.end:
                 errors.append(f"period {i + 1} starts before period {i} ends")
                 problems.append({"kind": GRID_OVERLAP, "period": i + 1})
+        for slot in _sorted_slots(self.closed):
+            if not self.contains(slot):
+                errors.append(f"closed slot {slot.day} period {slot.period} is not in the grid")
+                problems.append(
+                    {"kind": GRID_CLOSED_OUTSIDE, "day": str(slot.day), "period": slot.period}
+                )
         if errors:
             # Same type and message as a plain ValueError ("value_error", "Value error, ...").
             raise PydanticCustomError(

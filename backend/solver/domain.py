@@ -6,7 +6,8 @@ size, its one room kind, and the slots where its teacher or one of its atoms is 
 A candidate is a (day, start period, room) where one session of the lesson can go
 (and, for a fortnightly session, a week of the cycle):
 the session fits inside one block, the room has the lesson's room kind and holds its
-whole audience, and no covered slot is off for the teacher, an atom or the room.
+whole audience, and no covered slot is closed (grid) or off for the teacher, an atom or
+the room.
 
 Without rooms (slot phase of the two-phase solve), a candidate is a (day, start period)
 kept only if at least one compatible room is free on every covered slot; its ``room_id``
@@ -55,7 +56,7 @@ class Need:
     atoms: tuple[Atom, ...]
     size: int  # students of the whole audience
     room_kind: RoomKind
-    blocked: frozenset[TimeSlot]  # off for the teacher or for one of the atoms
+    blocked: frozenset[TimeSlot]  # closed, or off for the teacher or for one of the atoms
 
 
 def resolve_needs(instance: Instance) -> dict[str, Need]:
@@ -72,7 +73,9 @@ def resolve_needs(instance: Instance) -> dict[str, Need]:
             atoms=audience.atoms,
             size=audience.size,
             room_kind=lesson_room_kind(instance, lesson, subjects[lesson.subject_id]),
-            blocked=teachers[lesson.teacher_id].unavailable | audience.unavailable,
+            blocked=instance.grid.closed
+            | teachers[lesson.teacher_id].unavailable
+            | audience.unavailable,
         )
     return needs
 

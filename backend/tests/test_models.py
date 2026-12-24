@@ -67,6 +67,20 @@ def test_grid_blocks(mini_data: Data) -> None:
     assert grid.max_block_size == 2
 
 
+def test_closed_slots_must_be_in_the_grid(mini_data: Data) -> None:
+    mini_data["grid"]["closed"] = [{"day": "SAT", "period": 0}, {"day": "MON", "period": 4}]
+
+    with pytest.raises(ValidationError) as caught:
+        TimeGrid.model_validate(mini_data["grid"])
+
+    error = caught.value.errors()[0]
+    assert "closed slot MON period 4 is not in the grid" in error["msg"]
+    assert error["ctx"]["grid_problems"] == [
+        {"kind": "closed_outside_grid", "day": "MON", "period": 4},
+        {"kind": "closed_outside_grid", "day": "SAT", "period": 0},
+    ]
+
+
 def test_sunday_is_allowed(mini_data: Data) -> None:
     mini_data["grid"]["days"].append("SUN")
 

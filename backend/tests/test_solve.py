@@ -65,6 +65,21 @@ def test_lesson_without_any_candidate_is_infeasible(mini_data: Data) -> None:
     assert solve(instance, time_limit_s=10).status is SolveStatus.INFEASIBLE
 
 
+def test_closed_slots_are_never_used(mini_data: Data) -> None:
+    # Every afternoon closed (periods 2-3): the 10 sessions still fit in the mornings.
+    days = mini_data["grid"]["days"]
+    mini_data["grid"]["closed"] = [{"day": d, "period": p} for d in days for p in (2, 3)]
+    instance = Instance.model_validate(mini_data)
+
+    result = solve(instance, time_limit_s=10)
+
+    assert result.status is SolveStatus.OPTIMAL
+    assert verify(instance, result.assignments) == []
+    assert all(
+        c.periods[-1] < 2 for candidates in build_domains(instance).values() for c in candidates
+    )
+
+
 def test_same_seed_single_worker_is_deterministic(mini_instance: Instance) -> None:
     first = solve(mini_instance, time_limit_s=10, seed=42, num_workers=1)
     second = solve(mini_instance, time_limit_s=10, seed=42, num_workers=1)
