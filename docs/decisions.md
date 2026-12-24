@@ -668,9 +668,11 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
   endpoints sur Redis et PostgreSQL ; Playwright télécharge un PDF, un classeur, puis un PDF en
   arabe. Le worker d'export de bout en bout tourne dans le conteneur sous Windows (base Redis
   14, retiré à la fin), sur la machine en CI.
-- **Vitest** : un objet exporté nommé `exports` cassait toutes les suites (« failed to find the
-  current suite »), même après renommage, tant que `node_modules/.vite` n'était pas vidé. Il
-  s'appelle `exportJobs`.
+- **Vitest** : toutes les suites échouaient (« failed to find the current suite »). La cause
+  n'était pas l'objet exporté nommé `exports` (renommé `exportJobs`, ce nom marche aussi) ni
+  le cache `node_modules/.vite`, mais un terminal ouvert dans `c:\…` (lettre minuscule) :
+  deux copies de Vitest chargées. Corrigé par `frontend/scripts/vitest.mjs` (voir l'étape 7a,
+  points ouverts).
 
 ### Points ouverts
 - Après une modification de `backend/app/export`, reconstruire le conteneur :
