@@ -544,3 +544,132 @@ class Assignment(Base):
     start_period: Mapped[int]
     room_id: Mapped[str] = mapped_column(String(ID_LENGTH))
     week: Mapped[Week | None] = mapped_column(_str_enum(Week, "week"))  # NULL: every week
+
+
+class VersionStatus(enum.StrEnum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    ARCHIVED = "archived"
+
+
+class EditKind(enum.StrEnum):
+    MOVE = "move"  # day, start, week (and room if needed)
+    ROOM = "room"
+    TEACHER = "teacher"  # the lesson's teacher, all its sessions
+
+
+class Term(Base):
+    """A semester of an establishment: its timetable versions belong to it."""
+
+    __tablename__ = "term"
+    __table_args__ = (Index("uq_term_label", "establishment_id", "label", unique=True),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), index=True
+    )
+    label: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TimetableVersion(Base):
+    """A timetable of a term: draft, then published (one per term), then archived.
+
+    It keeps its own copy of the Instance (a teacher change edits it) and of its sessions:
+    it stays readable whatever happens to the live data or to the solve it came from.
+    ``revision`` counts the edits of a draft (optimistic concurrency).
+    """
+
+    __tablename__ = "timetable_version"
+    __table_args__ = (
+        # One published version per term (race-free 409).
+        Index(
+            "uq_timetable_version_one_published",
+            "term_id",
+            unique=True,
+            postgresql_where=text("status = 'published'"),
+        ),
+        Index("uq_timetable_version_number", "term_id", "number", unique=True),
+        CheckConstraint("status = 'draft' OR published_at IS NOT NULL", name="published_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), index=True
+    )
+    term_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("term.id", ondelete="CASCADE"))
+    number: Mapped[int]
+    status: Mapped[VersionStatus] = mapped_column(
+        _str_enum(VersionStatus, "version_status"), default=VersionStatus.DRAFT
+    )
+    revision: Mapped[int] = mapped_column(default=0, server_default="0")
+    source_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("solve_run.id", ondelete="SET NULL")
+    )
+    parent_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("timetable_version.id", ondelete="SET NULL")
+    )
+    instance_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    score: Mapped[dict[str, Any]] = mapped_column(JSONB)  # ScoreReport of its sessions
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    published_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    creator: Mapped[User | None] = relationship(foreign_keys=[created_by], lazy="joined")
+    publisher: Mapped[User | None] = relationship(foreign_keys=[published_by], lazy="joined")
+
+
+class VersionAssignment(Base):
+    """A placed session of a version (no foreign key: it belongs to the version's snapshot)."""
+
+    __tablename__ = "version_assignment"
+
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("timetable_version.id", ondelete="CASCADE"), primary_key=True
+    )
+    lesson_id: Mapped[str] = mapped_column(String(ID_LENGTH), primary_key=True)
+    session_index: Mapped[int] = mapped_column(primary_key=True)
+    day: Mapped[Day] = mapped_column(_str_enum(Day, "day"))
+    start_period: Mapped[int]
+    room_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    week: Mapped[Week | None] = mapped_column(_str_enum(Week, "week"))  # NULL: every week
+
+
+class TimetableEdit(Base):
+    """A manual edit of a draft, kept for learning the users' preferences later: raw facts
+    only. It outlives its draft (``version_id`` set to NULL)."""
+
+    __tablename__ = "timetable_edit"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), index=True
+    )
+    version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("timetable_version.id", ondelete="SET NULL"), index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    kind: Mapped[EditKind] = mapped_column(_str_enum(EditKind, "edit_kind"))
+    lesson_id: Mapped[str] = mapped_column(String(ID_LENGTH))
+    session_index: Mapped[int]
+    before: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    after: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    after_publication: Mapped[bool]  # the draft revises a published version
+    revision: Mapped[int]  # the draft's revision this edit produced
+    score_before: Mapped[dict[str, Any]] = mapped_column(
+        JSONB
+    )  # {total, criteria: {name: penalty}}
+    score_after: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+    user: Mapped[User | None] = relationship(lazy="joined")
