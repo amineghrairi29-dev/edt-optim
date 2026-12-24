@@ -1,5 +1,6 @@
 """Two-phase solve: exact room capacity, room assignment, fallback and equivalence."""
 
+from collections.abc import Callable
 from itertools import pairwise
 from typing import Any
 
@@ -13,6 +14,8 @@ from solver.result import Progress, SolveMode, SolveReason, SolveStatus
 from solver.score import score
 from solver.verify import verify
 from tests.builders import NO_SOFT, only
+from tests.generators import nested_case
+from tests.seeds import FULL
 
 MODES = [SolveMode.TWO_PHASE, SolveMode.DIRECT]
 
@@ -215,14 +218,33 @@ def test_mini_has_same_optimum_in_both_modes(mini_instance: Instance) -> None:
     assert results[0].objective_value == results[1].objective_value
 
 
-@pytest.mark.slow
-def test_small_realistic_has_same_optimum_in_both_modes() -> None:
-    # Seed 2: the direct model proves its optimum in about 10 s, two-phase well under 1 s.
-    instance = generate(Size.S, seed=2).instance
+# Both modes must prove the same optimum. Proving it in DIRECT mode is the slow part, and its
+# time depends on the cores. Measured pinned to 2 cores (the CI runner of a private
+# repository), 3 runs each, default 8 workers:
+# - nested seed 5 (sections, subgroups, every session kind): under 2.5 s in both modes;
+# - realistic S seed 2: two-phase 4 s, DIRECT 36 s to over 120 s (10 s on 16 cores). Fewer
+#   workers is slower, and Hall's capacity cuts added to DIRECT make it slower too.
+# Pushes run the nested case (limit 60 s, 25 times its time). The realistic case runs in the
+# full (nightly) run, with a wide limit: a solve stops as soon as its optimum is proved.
+EQUIVALENCE: dict[str, tuple[Callable[[], Instance], float]] = {
+    "nested-5": (lambda: nested_case(5).instance, 60),
+    "realistic-S-2": (lambda: generate(Size.S, seed=2).instance, 600),
+}
 
-    results = [solve(instance, time_limit_s=60, mode=mode) for mode in MODES]
+
+@pytest.mark.slow
+@pytest.mark.parametrize("case", list(EQUIVALENCE) if FULL else ["nested-5"])
+def test_same_optimum_in_both_modes(case: str) -> None:
+    make, limit = EQUIVALENCE[case]
+    instance = make()
+
+    results = [solve(instance, time_limit_s=limit, mode=mode) for mode in MODES]
 
     assert [r.status for r in results] == [SolveStatus.OPTIMAL, SolveStatus.OPTIMAL]
     assert results[0].objective_value == results[1].objective_value
     assert all(verify(instance, r.assignments) == [] for r in results)
-    assert results[0].stats.num_variables < results[1].stats.num_variables
+    two, direct = (r.stats.num_variables for r in results)
+    # Fewer variables without rooms, as soon as a room kind has several rooms (realistic);
+    # the same with one room per kind (nested).
+    several = len({r.kind for r in instance.rooms}) < len(instance.rooms)
+    assert two < direct if several else two == direct
