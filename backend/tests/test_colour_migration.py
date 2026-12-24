@@ -8,12 +8,13 @@ from typing import Any
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-LEGACY = json.loads((ROOT / "data" / "tile-vectors.json").read_text("utf-8"))["legacy"]
+# backend/ is mounted at /app in the test container, with data/ at /data: go from backend/.
+BACKEND = Path(__file__).resolve().parents[1]
+LEGACY = json.loads((BACKEND.parent / "data" / "tile-vectors.json").read_text("utf-8"))["legacy"]
 
 
 def _migration() -> ModuleType:
-    [path] = (ROOT / "backend" / "alembic" / "versions").glob("*_subject_colour.py")
+    [path] = (BACKEND / "alembic" / "versions").glob("*_subject_colour.py")
     spec = importlib.util.spec_from_file_location("subject_colour_migration", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
