@@ -269,11 +269,6 @@ def semester_json(semester: sm.Semester) -> dict[str, Any] | None:
     return None if semester == sm.Semester() else semester.model_dump(mode="json")
 
 
-def load_instance(session: Session, establishment: db.Establishment) -> sm.Instance:
-    """Validated Instance; raises ``pydantic.ValidationError`` when the data is invalid."""
-    return sm.Instance.model_validate(instance_data(session, establishment))
-
-
 def is_empty(session: Session, establishment_id: uuid.UUID) -> bool:
     return not any(
         session.scalar(select(exists().where(t.establishment_id == establishment_id)))
