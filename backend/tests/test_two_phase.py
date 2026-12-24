@@ -215,6 +215,7 @@ def test_mini_has_same_optimum_in_both_modes(mini_instance: Instance) -> None:
     assert results[0].objective_value == results[1].objective_value
 
 
+@pytest.mark.slow
 def test_small_realistic_has_same_optimum_in_both_modes() -> None:
     # Seed 2: the direct model proves its optimum in about 10 s, two-phase well under 1 s.
     instance = generate(Size.S, seed=2).instance

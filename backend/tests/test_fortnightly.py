@@ -14,8 +14,10 @@ from solver.score import score
 from solver.verify import ViolationKind, verify
 from tests.builders import NO_SOFT, only
 from tests.generators import nested_case
+from tests.seeds import iterations, seeds
 
-SEEDS = range(20)
+SEEDS = range(20)  # instance generation only: quick
+SOLVED = seeds(SEEDS, quick=5)  # instances solved by CP-SAT
 
 
 def _instance(
@@ -238,8 +240,9 @@ def test_planted_fortnightly_solution_is_valid(seed: int) -> None:
     assert verify(case.instance, case.solution) == []
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("mode", [SolveMode.TWO_PHASE, SolveMode.DIRECT])
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("seed", SOLVED)
 def test_random_fortnightly_instance_is_solved_verified_and_scored(
     seed: int, mode: SolveMode
 ) -> None:
@@ -259,7 +262,8 @@ def test_random_fortnightly_instance_is_solved_verified_and_scored(
     assert result.objective_value <= score(case.instance, case.solution).total
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", SOLVED)
 def test_room_capacity_per_week_is_exact_for_single_period_sessions(seed: int) -> None:
     """Hall's condition per week and slot: phase 2 always finds rooms, a weekly session
     keeping one room in both weeks."""
@@ -272,9 +276,10 @@ def test_room_capacity_per_week_is_exact_for_single_period_sessions(seed: int) -
     assert verify(case.instance, result.assignments) == []
 
 
-# Seed 5 is left out: proving its optimum takes 6 to 8 s per mode (4 workers), too close to
-# the limit on a small CI machine.
-@pytest.mark.parametrize("seed", [0, 1, 2, 3, 4, 6, 7, 8])
+# Seed 5 runs only in the full (nightly) run: proving its optimum takes 6 to 8 s per mode
+# with 4 workers, close to the limit on a small CI machine.
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", seeds(range(8), quick=[0, 1, 2]))
 def test_two_phase_and_direct_reach_the_same_optimum_with_weeks(seed: int) -> None:
     case = nested_case(seed, fortnightly=True)
 
@@ -285,6 +290,7 @@ def test_two_phase_and_direct_reach_the_same_optimum_with_weeks(seed: int) -> No
     assert two.objective_value == direct.objective_value
 
 
+@pytest.mark.slow
 def test_per_week_hall_condition_is_exact_brute_force() -> None:
     """Rooms of one kind on one slot, weekly sessions W (one room for both weeks),
     fortnightly sessions A and B: Hall's condition in each week is enough."""
@@ -302,7 +308,8 @@ def test_per_week_hall_condition_is_exact_brute_force() -> None:
 
     rng = random.Random(0)
     checked = 0
-    for _ in range(20_000):
+    draws = iterations(full=20_000, quick=2_000)
+    for _ in range(draws):
         n = rng.randint(1, 5)
         rooms = [rng.choice([10, 20, 30, 40, 50]) for _ in range(n)]
         w, a, b = (
@@ -311,4 +318,4 @@ def test_per_week_hall_condition_is_exact_brute_force() -> None:
         if hall(rooms, w + a) and hall(rooms, w + b):
             checked += 1
             assert assignable(rooms, w, a, b), (rooms, w, a, b)
-    assert checked > 3_000
+    assert checked > draws // 7

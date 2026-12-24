@@ -81,6 +81,7 @@ uvicorn app.main:app --reload        # API : http://localhost:8000/docs (API_DOC
 celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
 pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés ; PDF ignorés sous Windows
+$env:EDT_FULL_TESTS=1; pytest -m slow   # tests lourds (marqueur slow) sur tous leurs cas, comme la CI de nuit
 docker compose --profile test run --rm backend-test   # tests PDF (Pango) dans le conteneur
 docker compose up -d --build exporter                  # après un changement dans app/export
 ruff format --check . && ruff check . && mypy solver app worker tests bench

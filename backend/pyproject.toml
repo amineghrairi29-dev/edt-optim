@@ -80,4 +80,5 @@ markers = [
     "db: needs a PostgreSQL database (DATABASE_URL_TEST)",
     "redis: needs a Redis server (REDIS_URL_TEST)",
     "pdf: needs WeasyPrint with Pango (Linux: the exporter image, or CI)",
+    "slow: heavy test; fewer cases unless EDT_FULL_TESTS=1 (see tests/seeds.py)",
 ]
