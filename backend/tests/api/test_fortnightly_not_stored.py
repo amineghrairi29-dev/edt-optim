@@ -1,4 +1,5 @@
-"""Fortnightly sessions are solved (step A2) but not stored yet: refused, never dropped."""
+"""Fortnightly sessions and volumes are solved (step A2) but not stored yet: refused,
+never dropped."""
 
 from fastapi.testclient import TestClient
 
@@ -35,3 +36,21 @@ def test_an_instance_with_fortnightly_sessions_is_refused(client: TestClient) ->
 
     assert [e["code"] for e in body["errors"]] == ["not_supported_yet"]
     assert client.get(f"/establishments/{eid}/lessons").json() == []
+
+
+def test_volumes_and_a_semester_are_refused(client: TestClient) -> None:
+    eid = new_establishment(client)
+    data = sample("mini.json")
+    del data["lessons"][0]["sessions_per_week"]
+    data["lessons"][0]["volume_h"] = 42
+
+    body = assert_problem(
+        client.post(f"/establishments/{eid}/import", json=data), 422, "invalid-data"
+    )
+    assert "volume per semester" in body["errors"][0]["message"]
+
+    data = sample("mini.json") | {"semester": {"weeks": 15}}
+    body = assert_problem(
+        client.post(f"/establishments/{eid}/import", json=data), 422, "invalid-data"
+    )
+    assert [e["code"] for e in body["errors"]] == ["not_supported_yet"]

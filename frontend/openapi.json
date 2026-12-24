@@ -846,6 +846,57 @@
             "title": "Sections",
             "type": "array"
           },
+          "semester": {
+            "$ref": "#/components/schemas/Semester",
+            "default": {
+              "period_hours": 1.5,
+              "rhythms": [
+                {
+                  "fortnightly_sessions": 1,
+                  "sessions_per_week": 0,
+                  "to_confirm": false,
+                  "volume_h": 7.0
+                },
+                {
+                  "fortnightly_sessions": 1,
+                  "sessions_per_week": 0,
+                  "to_confirm": true,
+                  "volume_h": 10.5
+                },
+                {
+                  "fortnightly_sessions": 1,
+                  "sessions_per_week": 0,
+                  "to_confirm": false,
+                  "volume_h": 14.0
+                },
+                {
+                  "fortnightly_sessions": 0,
+                  "sessions_per_week": 1,
+                  "to_confirm": false,
+                  "volume_h": 21.0
+                },
+                {
+                  "fortnightly_sessions": 1,
+                  "sessions_per_week": 1,
+                  "to_confirm": true,
+                  "volume_h": 31.5
+                },
+                {
+                  "fortnightly_sessions": 0,
+                  "sessions_per_week": 2,
+                  "to_confirm": false,
+                  "volume_h": 42.0
+                },
+                {
+                  "fortnightly_sessions": 0,
+                  "sessions_per_week": 3,
+                  "to_confirm": true,
+                  "volume_h": 63.0
+                }
+              ],
+              "weeks": 14
+            }
+          },
           "session_room_kinds": {
             "$ref": "#/components/schemas/SessionRoomKinds",
             "default": {
@@ -971,7 +1022,7 @@
       },
       "Lesson": {
         "additionalProperties": false,
-        "description": "Teaching need: an audience studies a subject with a teacher.\n\nThe audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.\n``duration`` is the number of consecutive periods of each session. ``room_kind``,\nwhen set, overrides the subject's and the establishment's room kind.\n\n``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more\n(\"Q\") are held once per two-week cycle, in week A or B. At least one session:\n``sessions_per_week`` may be 0 only with fortnightly sessions.",
+        "description": "Teaching need: an audience studies a subject with a teacher.\n\nThe audience is exactly one of ``section_id``, ``group_id`` and ``subgroup_id``.\n``duration`` is the number of consecutive periods of each session. ``room_kind``,\nwhen set, overrides the subject's and the establishment's room kind.\n\n``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more\n(\"Q\") are held once per two-week cycle, in week A or B. At least one session:\n``sessions_per_week`` may be 0 only with fortnightly sessions.\n\nOr ``volume_h``, hours per semester: both counts then come from the rhythm table of\nthe ``Instance`` (``Semester``) and any value given for them is replaced.",
         "properties": {
           "duration": {
             "default": 1,
@@ -1070,6 +1121,20 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Teacher Id",
             "type": "string"
+          },
+          "volume_h": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2000.0,
+                "multipleOf": 0.25,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume H"
           }
         },
         "required": [
@@ -1727,6 +1792,41 @@
         "title": "Problem",
         "type": "object"
       },
+      "Rhythm": {
+        "additionalProperties": false,
+        "description": "A line of the rhythm table: ``volume_h`` hours per semester, for sessions of one\nperiod, are held as ``sessions_per_week`` weekly sessions and ``fortnightly_sessions``\nfortnightly ones. ``to_confirm`` marks lines computed rather than observed.",
+        "properties": {
+          "fortnightly_sessions": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Fortnightly Sessions",
+            "type": "integer"
+          },
+          "sessions_per_week": {
+            "minimum": 0.0,
+            "title": "Sessions Per Week",
+            "type": "integer"
+          },
+          "to_confirm": {
+            "default": false,
+            "title": "To Confirm",
+            "type": "boolean"
+          },
+          "volume_h": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2000.0,
+            "multipleOf": 0.25,
+            "title": "Volume H",
+            "type": "number"
+          }
+        },
+        "required": [
+          "volume_h",
+          "sessions_per_week"
+        ],
+        "title": "Rhythm",
+        "type": "object"
+      },
       "Role": {
         "description": "Role of a user in an establishment: admin (everything), reader (view and export).",
         "enum": [
@@ -1960,6 +2060,79 @@
           }
         },
         "title": "SectionUpdate",
+        "type": "object"
+      },
+      "Semester": {
+        "additionalProperties": false,
+        "description": "How semester volumes become rhythms.\n\n``weeks`` and ``period_hours`` (length of one period) describe the semester; the\n``rhythms`` table is what converts a volume. A lesson of ``duration`` periods uses the\nline of ``volume_h / duration`` (42 h in blocks of two periods: the 21 h line).",
+        "properties": {
+          "period_hours": {
+            "default": 1.5,
+            "exclusiveMinimum": 0.0,
+            "maximum": 12.0,
+            "multipleOf": 0.25,
+            "title": "Period Hours",
+            "type": "number"
+          },
+          "rhythms": {
+            "default": [
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 0,
+                "to_confirm": false,
+                "volume_h": 7.0
+              },
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 0,
+                "to_confirm": true,
+                "volume_h": 10.5
+              },
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 0,
+                "to_confirm": false,
+                "volume_h": 14.0
+              },
+              {
+                "fortnightly_sessions": 0,
+                "sessions_per_week": 1,
+                "to_confirm": false,
+                "volume_h": 21.0
+              },
+              {
+                "fortnightly_sessions": 1,
+                "sessions_per_week": 1,
+                "to_confirm": true,
+                "volume_h": 31.5
+              },
+              {
+                "fortnightly_sessions": 0,
+                "sessions_per_week": 2,
+                "to_confirm": false,
+                "volume_h": 42.0
+              },
+              {
+                "fortnightly_sessions": 0,
+                "sessions_per_week": 3,
+                "to_confirm": true,
+                "volume_h": 63.0
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Rhythm"
+            },
+            "title": "Rhythms",
+            "type": "array"
+          },
+          "weeks": {
+            "default": 14,
+            "exclusiveMinimum": 0.0,
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "title": "Semester",
         "type": "object"
       },
       "SessionKind": {

@@ -1405,6 +1405,57 @@ export interface components {
             sections: components["schemas"]["Section"][];
             /**
              * @default {
+             *       "period_hours": 1.5,
+             *       "rhythms": [
+             *         {
+             *           "fortnightly_sessions": 1,
+             *           "sessions_per_week": 0,
+             *           "to_confirm": false,
+             *           "volume_h": 7
+             *         },
+             *         {
+             *           "fortnightly_sessions": 1,
+             *           "sessions_per_week": 0,
+             *           "to_confirm": true,
+             *           "volume_h": 10.5
+             *         },
+             *         {
+             *           "fortnightly_sessions": 1,
+             *           "sessions_per_week": 0,
+             *           "to_confirm": false,
+             *           "volume_h": 14
+             *         },
+             *         {
+             *           "fortnightly_sessions": 0,
+             *           "sessions_per_week": 1,
+             *           "to_confirm": false,
+             *           "volume_h": 21
+             *         },
+             *         {
+             *           "fortnightly_sessions": 1,
+             *           "sessions_per_week": 1,
+             *           "to_confirm": true,
+             *           "volume_h": 31.5
+             *         },
+             *         {
+             *           "fortnightly_sessions": 0,
+             *           "sessions_per_week": 2,
+             *           "to_confirm": false,
+             *           "volume_h": 42
+             *         },
+             *         {
+             *           "fortnightly_sessions": 0,
+             *           "sessions_per_week": 3,
+             *           "to_confirm": true,
+             *           "volume_h": 63
+             *         }
+             *       ],
+             *       "weeks": 14
+             *     }
+             */
+            semester: components["schemas"]["Semester"];
+            /**
+             * @default {
              *       "C": "amphi",
              *       "CI": "standard",
              *       "TD": "standard",
@@ -1479,6 +1530,9 @@ export interface components {
          *     ``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more
          *     ("Q") are held once per two-week cycle, in week A or B. At least one session:
          *     ``sessions_per_week`` may be 0 only with fortnightly sessions.
+         *
+         *     Or ``volume_h``, hours per semester: both counts then come from the rhythm table of
+         *     the ``Instance`` (``Semester``) and any value given for them is replaced.
          */
         Lesson: {
             /**
@@ -1509,6 +1563,8 @@ export interface components {
             subject_id: string;
             /** Teacher Id */
             teacher_id: string;
+            /** Volume H */
+            volume_h?: number | null;
         };
         /**
          * LessonUpdate
@@ -1757,6 +1813,28 @@ export interface components {
             type: string;
         };
         /**
+         * Rhythm
+         * @description A line of the rhythm table: ``volume_h`` hours per semester, for sessions of one
+         *     period, are held as ``sessions_per_week`` weekly sessions and ``fortnightly_sessions``
+         *     fortnightly ones. ``to_confirm`` marks lines computed rather than observed.
+         */
+        Rhythm: {
+            /**
+             * Fortnightly Sessions
+             * @default 0
+             */
+            fortnightly_sessions: number;
+            /** Sessions Per Week */
+            sessions_per_week: number;
+            /**
+             * To Confirm
+             * @default false
+             */
+            to_confirm: boolean;
+            /** Volume H */
+            volume_h: number;
+        };
+        /**
          * Role
          * @description Role of a user in an establishment: admin (everything), reader (view and export).
          * @enum {string}
@@ -1842,6 +1920,74 @@ export interface components {
             name?: string | null;
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
+        };
+        /**
+         * Semester
+         * @description How semester volumes become rhythms.
+         *
+         *     ``weeks`` and ``period_hours`` (length of one period) describe the semester; the
+         *     ``rhythms`` table is what converts a volume. A lesson of ``duration`` periods uses the
+         *     line of ``volume_h / duration`` (42 h in blocks of two periods: the 21 h line).
+         */
+        Semester: {
+            /**
+             * Period Hours
+             * @default 1.5
+             */
+            period_hours: number;
+            /**
+             * Rhythms
+             * @default [
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 0,
+             *         "to_confirm": false,
+             *         "volume_h": 7
+             *       },
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 0,
+             *         "to_confirm": true,
+             *         "volume_h": 10.5
+             *       },
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 0,
+             *         "to_confirm": false,
+             *         "volume_h": 14
+             *       },
+             *       {
+             *         "fortnightly_sessions": 0,
+             *         "sessions_per_week": 1,
+             *         "to_confirm": false,
+             *         "volume_h": 21
+             *       },
+             *       {
+             *         "fortnightly_sessions": 1,
+             *         "sessions_per_week": 1,
+             *         "to_confirm": true,
+             *         "volume_h": 31.5
+             *       },
+             *       {
+             *         "fortnightly_sessions": 0,
+             *         "sessions_per_week": 2,
+             *         "to_confirm": false,
+             *         "volume_h": 42
+             *       },
+             *       {
+             *         "fortnightly_sessions": 0,
+             *         "sessions_per_week": 3,
+             *         "to_confirm": true,
+             *         "volume_h": 63
+             *       }
+             *     ]
+             */
+            rhythms: components["schemas"]["Rhythm"][];
+            /**
+             * Weeks
+             * @default 14
+             */
+            weeks: number;
         };
         /**
          * SessionKind

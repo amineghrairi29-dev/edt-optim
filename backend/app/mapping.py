@@ -179,15 +179,25 @@ def write_subject(_: Session, row: db.Subject, subject: sm.Subject) -> None:
 NOT_SUPPORTED_YET = "not_supported_yet"
 
 
-def write_lesson(_: Session, row: db.Lesson, lesson: sm.Lesson) -> None:
+def _not_supported_yet(what: str, entity: str | None = None, entity_id: str | None = None) -> None:
+    # The solver handles fortnightly sessions and volumes (step A2); the database stores
+    # them in a later commit. Refuse clearly rather than drop them.
+    where = f"{entity} '{entity_id}': " if entity else ""
+    message = f"{where}{what} cannot be saved yet"
+    raise unprocessable(
+        message, [ErrorItem(code=NOT_SUPPORTED_YET, message=message, entity=entity, id=entity_id)]
+    )
+
+
+def _check_lesson_storable(lesson: sm.Lesson) -> None:
+    if lesson.volume_h is not None:
+        _not_supported_yet("a volume per semester", "lesson", lesson.id)
     if lesson.fortnightly_sessions:
-        # The solver handles them (step A2); the database stores them in a later commit.
-        # Refuse clearly rather than drop them.
-        message = f"lesson '{lesson.id}': fortnightly sessions cannot be saved yet"
-        raise unprocessable(
-            message,
-            [ErrorItem(code=NOT_SUPPORTED_YET, message=message, entity="lesson", id=lesson.id)],
-        )
+        _not_supported_yet("fortnightly sessions", "lesson", lesson.id)
+
+
+def write_lesson(_: Session, row: db.Lesson, lesson: sm.Lesson) -> None:
+    _check_lesson_storable(lesson)
     row.section_id, row.group_id, row.subgroup_id = (
         lesson.section_id,
         lesson.group_id,
@@ -310,6 +320,10 @@ def store_instance(
     session: Session, establishment: db.Establishment, instance: sm.Instance
 ) -> None:
     """Write a validated Instance into an empty establishment, keeping its order."""
+    if instance.semester != sm.Semester():
+        _not_supported_yet("a semester and rhythm table")
+    for lesson in instance.lessons:  # before writing anything
+        _check_lesson_storable(lesson)
     eid = establishment.id
     write_grid(session, eid, instance.grid)
     establishment.weights = instance.weights.model_dump()

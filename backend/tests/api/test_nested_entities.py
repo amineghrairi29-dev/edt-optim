@@ -88,6 +88,7 @@ def test_lesson_audiences_and_kinds(client: TestClient) -> None:
         "group_id": None,
         "subgroup_id": None,
         "fortnightly_sessions": 0,
+        "volume_h": None,
         "duration": 1,
     }
 

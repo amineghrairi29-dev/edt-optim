@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import time
 from enum import StrEnum
-from typing import Annotated, Literal, NamedTuple, Self
+from typing import Annotated, Any, Literal, NamedTuple, Self
 
 from pydantic import (
     BaseModel,
@@ -239,6 +239,77 @@ class Subject(FrozenModel):
 LESSON_AUDIENCE_ERROR = "lesson_audience"
 
 
+# Hours per semester: a quarter of an hour at most finely (sessions of 1h15, 1h30...).
+Hours = Annotated[float, Field(gt=0, le=2000, multiple_of=0.25)]
+
+
+class Rhythm(FrozenModel):
+    """A line of the rhythm table: ``volume_h`` hours per semester, for sessions of one
+    period, are held as ``sessions_per_week`` weekly sessions and ``fortnightly_sessions``
+    fortnightly ones. ``to_confirm`` marks lines computed rather than observed."""
+
+    volume_h: Hours
+    sessions_per_week: NonNegativeInt
+    fortnightly_sessions: NonNegativeInt = 0
+    to_confirm: bool = False
+
+    @model_validator(mode="after")
+    def _some_session(self) -> Self:
+        if self.sessions_per_week + self.fortnightly_sessions == 0:
+            raise PydanticCustomError(RHYTHM_NO_SESSION_ERROR, "a rhythm has at least one session")
+        return self
+
+
+RHYTHM_NO_SESSION_ERROR = "rhythm_no_session"
+DUPLICATE_VOLUME_ERROR = "duplicate_volume"
+
+# Defaults from a public management school (14-week semester, sessions of 1h30): 42 h
+# = 2 sessions a week, 21 h = 1, 14 h and 7 h = fortnightly. The other lines are computed
+# (volume = sessions a week x 14 x 1.5) and stay to be confirmed. See docs/decisions.md.
+DEFAULT_RHYTHMS: tuple[Rhythm, ...] = (
+    Rhythm(volume_h=7, sessions_per_week=0, fortnightly_sessions=1),
+    Rhythm(volume_h=10.5, sessions_per_week=0, fortnightly_sessions=1, to_confirm=True),
+    Rhythm(volume_h=14, sessions_per_week=0, fortnightly_sessions=1),
+    Rhythm(volume_h=21, sessions_per_week=1),
+    Rhythm(volume_h=31.5, sessions_per_week=1, fortnightly_sessions=1, to_confirm=True),
+    Rhythm(volume_h=42, sessions_per_week=2),
+    Rhythm(volume_h=63, sessions_per_week=3, to_confirm=True),
+)
+
+
+class Semester(FrozenModel):
+    """How semester volumes become rhythms.
+
+    ``weeks`` and ``period_hours`` (length of one period) describe the semester; the
+    ``rhythms`` table is what converts a volume. A lesson of ``duration`` periods uses the
+    line of ``volume_h / duration`` (42 h in blocks of two periods: the 21 h line).
+    """
+
+    weeks: PositiveInt = 14
+    period_hours: Annotated[float, Field(gt=0, le=12, multiple_of=0.25)] = 1.5
+    rhythms: tuple[Rhythm, ...] = DEFAULT_RHYTHMS
+
+    @model_validator(mode="after")
+    def _unique_volumes(self) -> Self:
+        volumes = [r.volume_h for r in self.rhythms]
+        repeated = sorted({v for v in volumes if volumes.count(v) > 1})
+        if repeated:
+            raise PydanticCustomError(
+                DUPLICATE_VOLUME_ERROR,
+                "the rhythm table has several lines for {volumes} h",
+                {"volumes": ", ".join(f"{v:g}" for v in repeated)},
+            )
+        return self
+
+    def rhythm(self, volume_h: float, duration: int) -> Rhythm | None:
+        key = round(volume_h / duration, 6)
+        return next((r for r in self.rhythms if round(r.volume_h, 6) == key), None)
+
+    def volumes(self, duration: int) -> list[float]:
+        """Volumes the table accepts for sessions of ``duration`` periods."""
+        return sorted(r.volume_h * duration for r in self.rhythms)
+
+
 class Lesson(FrozenModel):
     """Teaching need: an audience studies a subject with a teacher.
 
@@ -249,6 +320,9 @@ class Lesson(FrozenModel):
     ``sessions_per_week`` sessions are held every week; ``fortnightly_sessions`` more
     ("Q") are held once per two-week cycle, in week A or B. At least one session:
     ``sessions_per_week`` may be 0 only with fortnightly sessions.
+
+    Or ``volume_h``, hours per semester: both counts then come from the rhythm table of
+    the ``Instance`` (``Semester``) and any value given for them is replaced.
     """
 
     id: Id
@@ -259,13 +333,26 @@ class Lesson(FrozenModel):
     teacher_id: Id
     kind: SessionKind = SessionKind.TD
     room_kind: RoomKind | None = None
-    fortnightly_sessions: NonNegativeInt = 0  # declared first: sessions_per_week reads it
+    # Declared before sessions_per_week, whose validator reads them.
+    fortnightly_sessions: NonNegativeInt = 0
+    volume_h: Hours | None = None
     sessions_per_week: NonNegativeInt
     duration: PositiveInt = 1
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sessions_from_volume(cls, data: Any) -> Any:
+        """With a volume, the sessions come from the establishment's rhythm table: the
+        ``Instance`` fills them in. Alone, the lesson keeps 0 until then."""
+        if isinstance(data, dict) and data.get("volume_h") is not None:
+            data = {"sessions_per_week": 0, **data}
+        return data
 
     @field_validator("sessions_per_week")
     @classmethod
     def _some_session(cls, value: int, info: ValidationInfo) -> int:
+        if "volume_h" not in info.data or info.data["volume_h"] is not None:
+            return value  # derived from the volume (or the volume itself is invalid)
         if value == 0 and not info.data.get("fortnightly_sessions"):
             # Same error as before fortnightly sessions existed (PositiveInt).
             raise PydanticCustomError(
@@ -347,6 +434,33 @@ class Instance(FrozenModel):
     lessons: tuple[Lesson, ...]
     weights: Weights = Weights()
     session_room_kinds: SessionRoomKinds = SessionRoomKinds()
+    semester: Semester = Semester()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _rhythms_from_volumes(cls, data: Any) -> Any:
+        """Lessons given in hours per semester get their sessions from the rhythm table.
+        A volume the table does not know is reported by the consistency check."""
+        if not isinstance(data, dict) or not isinstance(data.get("lessons"), list | tuple):
+            return data
+        try:
+            semester = Semester.model_validate(data.get("semester", {}))
+        except ValidationError:
+            return data  # reported on the semester field
+        lessons = []
+        for lesson in data["lessons"]:
+            if isinstance(lesson, dict) and lesson.get("volume_h") is not None:
+                lesson = dict(lesson)
+                try:
+                    rhythm = semester.rhythm(
+                        float(lesson["volume_h"]), int(lesson.get("duration", 1))
+                    )
+                except TypeError, ValueError, ZeroDivisionError:
+                    rhythm = None  # reported on the lesson's fields
+                lesson["sessions_per_week"] = rhythm.sessions_per_week if rhythm else 0
+                lesson["fortnightly_sessions"] = rhythm.fortnightly_sessions if rhythm else 0
+            lessons.append(lesson)
+        return {**data, "lessons": lessons}
 
     @property
     def cycle(self) -> tuple[Week, ...]:
@@ -388,6 +502,7 @@ class IssueCode(StrEnum):
     UNKNOWN_TEACHER = "unknown_teacher"
     DURATION_EXCEEDS_BLOCK = "duration_exceeds_block"
     NO_COMPATIBLE_ROOM = "no_compatible_room"
+    VOLUME_NO_RHYTHM = "volume_no_rhythm"
 
 
 class Issue(FrozenModel):
@@ -552,6 +667,18 @@ def _consistency_issues(instance: Instance) -> list[Issue]:
                 lesson.id,
                 f"{where}: duration {lesson.duration} exceeds the largest block "
                 f"({max_block} periods); a session cannot span a break",
+            )
+        if (
+            lesson.volume_h is not None
+            and instance.semester.rhythm(lesson.volume_h, lesson.duration) is None
+        ):
+            accepted = ", ".join(f"{v:g}" for v in instance.semester.volumes(lesson.duration))
+            add(
+                IssueCode.VOLUME_NO_RHYTHM,
+                "lesson",
+                lesson.id,
+                f"{where}: no rhythm for {lesson.volume_h:g} h per semester in sessions of "
+                f"{lesson.duration} period(s); the rhythm table accepts {accepted} h",
             )
         if audience is not None and audience.atoms and subject is not None:
             kind = lesson_room_kind(instance, lesson, subject)
