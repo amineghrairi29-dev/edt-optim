@@ -1170,3 +1170,60 @@ Le refus temporaire des séances Q côté API (`not_supported_yet`) disparaît :
 ### Benchmark
 Voir « Taille U-Q » dans `docs/benchmarks.md` : à 120 s, le score par semaine reste du même
 ordre que sans Q, sans repli et sans violation.
+
+## 2026-12-24 — Données réelles : extraction de l'EDT publié et comparaison (phase B)
+
+Objectif : mesurer EDT-Optim sur l'emploi du temps réel de l'école de gestion publique étudiée
+(PDF publié du semestre 1, une page par groupe), sans qu'aucune donnée réelle n'entre dans le
+dépôt.
+
+### Données réelles hors du dépôt
+- Tout ce qui vient du PDF réel (extraction, instance, résultats, rapport, table des
+  pseudonymes) va dans `private/` à la racine, ignoré par git. Le dépôt contient l'outil
+  (`backend/pdf_extract`), ses tests sur un PDF **synthétique** aux noms inventés, et des
+  chiffres agrégés dans `docs/benchmarks.md`.
+- **Pseudonymes stables** : enseignants `ENS-001…`, salles `SAL-001…`. La table (nom réel →
+  pseudonyme) est relue et complétée d'une lecture à l'autre ; les nouveaux noms sont numérotés
+  après le plus grand numéro, dans l'ordre trié.
+- **Garde-fou** (`backend/tests/test_private_data.py`) : contrôle principal, là où la table
+  existe, chaque nom d'enseignant (dans les deux sens de lecture, l'arabe d'un PDF étant en
+  ordre visuel) est cherché dans tous les fichiers suivis et tous les messages de commit ; les
+  étiquettes de salle génériques (« Salle 09 », « Amphi 02 », « Labo ») ne désignent personne
+  et ne sont pas cherchées. Partout (CI comprise) : rien de suivi sous `private/`, aucun PDF
+  hors de la fixture, écriture arabe seulement dans une liste blanche explicite de fichiers.
+
+### Extraction (`pdf_extract.extract`)
+- **pdfplumber** (extra `pdf`, MIT ; PyMuPDF écarté pour sa licence AGPL) : les cellules sont
+  trouvées par les traits du tableau, donc l'étendue d'une séance vient de sa cellule.
+- Une cellule peut porter plusieurs séances (TP des sous-groupes A et B en parallèle). Cas lus :
+  badges et étiquettes coupés sur deux lignes, étiquette du groupe entier (masters), étiquette
+  de sous-groupe seule sous un TP par quinzaine d'un autre sous-groupe (A et B alternent). Le
+  reste est gardé comme « non lu », jamais deviné.
+
+### Construction (`pdf_extract.build`)
+- **Grille** : du lundi au samedi, les six créneaux de 1h30 publiés, deux blocs. Une séance qui
+  n'est ni un créneau ni deux créneaux consécutifs d'un bloc est **exclue de l'instance et de
+  l'EDT actuel** : les trois EDT comparés portent exactement sur les mêmes séances.
+- **Une séance imprimée sur plusieurs pages est lue une fois** (même jour, horaire, matière,
+  enseignant, salle, type, badge Q). Une séance Q imprimée à l'identique sur deux pages se lit
+  de même : le PDF ne distingue pas une séance commune de deux séances alternées.
+- **Sections** d'après les noms imprimés (`1 IAG 11` à `13` → `1 IAG 1x`, `3 Mkg 1` et `2` →
+  `3 Mkg`). Les groupes reliés par des séances communes donneraient moins de sections, plus
+  grandes, et environ trois fois plus d'exclusions. Une séance d'une partie de section ou de
+  plusieurs sections (un seul public par cours) est exclue.
+- **Cours** = public, matière, enseignant, type, durée, type de salle (celui des salles
+  utilisées aujourd'hui). Deux séances d'un même cours le même jour (interdit par le solveur)
+  deviennent deux cours.
+- **Non reconstruit, hypothèses** : effectifs (30 par groupe, 15 par sous-groupe) ; capacité
+  d'une salle = le plus grand public qu'elle accueille aujourd'hui ; aucune indisponibilité ;
+  semaine A/B des séances Q (A, sauf collision avec une séance Q déjà en A) ; identité d'un
+  enseignant par son nom imprimé.
+
+### Diagnostic et scénarios (`pdf_extract.compare`, `python -m pdf_extract`)
+- L'EDT actuel passe par `verify()` et `score()`.
+- **Libre** : contraintes connues seulement. **Prudent** : chaque enseignant n'enseigne que les
+  jours où il enseigne aujourd'hui (les indisponibilités réelles ne sont pas dans le PDF).
+  300 s et 600 s chacun, résultats vérifiés.
+- Créneaux tardifs (16h30–18h) et samedi : **métriques du rapport, pas encore des critères
+  souples**. Le rapport signale tout EDT généré moins bon que l'actuel sur ces points ; dans
+  ce cas, des critères souples seront ajoutés avant toute présentation.
