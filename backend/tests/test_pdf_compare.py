@@ -9,8 +9,17 @@ pytest.importorskip("pdfplumber")
 
 from pdf_extract.anonymize import Pseudonyms
 from pdf_extract.build import Built, build
-from pdf_extract.cli import calibration_table, main
-from pdf_extract.compare import metrics, prudent, worse_on_late_or_saturday, worst_atom
+from pdf_extract.cli import main
+from pdf_extract.compare import (
+    Run,
+    metrics,
+    prudent,
+    seeds_table,
+    spread,
+    weights_table,
+    worse_on_late_or_saturday,
+    worst_atom,
+)
 from pdf_extract.extract import extract
 from solver.models import Day
 
@@ -60,29 +69,47 @@ def test_worse_on_late_slots_or_saturday_is_flagged(built: Built) -> None:
     ]
 
 
-def test_calibration_table() -> None:
-    trial = {
-        "late_w": 4, "sat_w": 2, "scenario": "libre", "seconds": 300, "late": 27.0,
-        "saturday": 18.0, "student_gaps": 0.02, "student_days": 5.29, "teacher_days": 1.86,
-        "teacher_gaps": 0.02, "score_base": 2500.4, "objective": 5000, "bound": 4500,
-    }  # fmt: skip
-    lines = calibration_table([trial]).splitlines()
-    assert lines[0].startswith("| Poids tardif | Poids samedi | Scénario |")
-    assert (
-        lines[2] == "| 4 | 2 | libre | 300 | 27.0 | 18.0 | 0.02 | 5.29 | 1.86 | 0.02 | 2500 | 10% |"
+def test_spread_is_mean_min_and_max() -> None:
+    assert spread([1.0, 2.0, 6.0], ".1f") == "3.0 [1.0 - 6.0]"
+    assert spread([0.1, 0.3], ".0%") == "20% [10% - 30%]"
+
+
+def test_tables_over_several_runs(built: Built) -> None:
+    today = metrics(built.instance, list(built.current))
+    runs = [Run(today, 0.1), Run(dataclasses.replace(today, late=today.late + 2), 0.3)]
+    seeded = seeds_table({"Libre 1 s": runs, "Prudent 1 s": runs[:1]}).splitlines()
+    assert seeded[0] == "| Indicateur | Libre 1 s | Prudent 1 s |"
+    assert "| Écart à la borne | 20% [10% - 30%] | 10% [10% - 10%] |" in seeded
+    late = next(
+        line for line in seeded if line.startswith("| Périodes de séance en créneau tardif")
     )
+    assert f"{today.late + 1:.1f} [{today.late:.1f} - {today.late + 2:.1f}]" in late
+    weighed = weights_table({"1 / 1": runs}).splitlines()
+    assert weighed[0].startswith("| Poids | Tardif | Samedi |")
+    assert weighed[2].startswith(f"| 1 / 1 | {today.late + 1:.1f} [")
+    assert weighed[2].endswith("| 20% [10% - 30%] |")
 
 
 def test_the_cli_writes_everything_to_its_folder(tmp_path: Path) -> None:
-    (tmp_path / "calibration.jsonl").write_text("", "utf-8")
-    assert main([str(SAMPLE), "--out", str(tmp_path), "--times", "1", "--workers", "1"]) == 0
+    args = [str(SAMPLE), "--out", str(tmp_path), "--times", "1", "--workers", "1"]
+    assert main([*args, "--seeds", "0", "1", "--weights", "1:1", "2:1"]) == 0
     assert {p.name for p in tmp_path.iterdir()} == {
         "pseudonyms.json", "instance.json", "instance-prudent.json", "current.json",
-        "results", "rapport-comparaison.md", "calibration.jsonl",
+        "results", "rapport-comparaison.md",
     }  # fmt: skip
-    assert {p.name for p in (tmp_path / "results").iterdir()} == {"libre-1.json", "prudent-1.json"}
+    # The instance's own weights (1 / 1) are the Libre runs: no separate solve.
+    assert {p.name for p in (tmp_path / "results").iterdir()} == {
+        "libre-1-s0.json", "libre-1-s1.json", "prudent-1-s0.json", "prudent-1-s1.json",
+        "libre-1-w2-1-s0.json", "libre-1-w2-1-s1.json",
+    }  # fmt: skip
     report = (tmp_path / "rapport-comparaison.md").read_text("utf-8")
     assert "Séances exclues : 2 sur 10, soit 20.0%" in report
     assert "| Indicateur | EDT actuel | Libre 1 s | Prudent 1 s |" in report
     assert "### Créneaux tardifs et samedi" in report
     assert Day.SAT.value in report  # the example timetables
+    assert "## 6. Stabilité : 2 graines de solveur" in report
+    assert "| Indicateur | Libre 1 s | Prudent 1 s |" in report
+    assert "| 1 / 1 |" in report and "| 2 / 1 |" in report
+    # One seed: no stability section, and saved results are reused.
+    assert main([*args, "--seeds", "0", "--reuse"]) == 0
+    assert "## 6." not in (tmp_path / "rapport-comparaison.md").read_text("utf-8")

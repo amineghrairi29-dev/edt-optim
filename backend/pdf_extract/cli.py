@@ -1,10 +1,16 @@
 """Read the published timetable, diagnose it and compare it with generated ones.
 
-    python -m pdf_extract PDF [--out ../private/school] [--times 300,600] [--workers 8] [--reuse]
+    python -m pdf_extract PDF [--out ../private/school] [--times 300,600] [--seeds 0 1 2]
+                              [--weights 1:1 2:1 1:2] [--workers 8] [--reuse]
 
 Everything written goes to ``--out`` (``private/school`` at the repository root by default,
 ignored by git): table of pseudonyms, instance, current timetable, solver results and the
 comparison report. Only aggregated figures are printed.
+
+Each scenario (Libre, Prudent) is solved for every time limit with every solver seed; the
+first seed fills sections 3 to 5 of the report, all of them section 6 (mean, min and max).
+Section 6 also compares the late-slot / Saturday weight settings of ``--weights`` (Libre,
+shortest time limit, every seed); the instance's own setting is the Libre run itself.
 """
 
 import argparse
@@ -13,19 +19,21 @@ import sys
 from collections import Counter
 from datetime import date
 from pathlib import Path
-from typing import Any
 
 from pdf_extract.anonymize import Pseudonyms
 from pdf_extract.build import Built, Exclusion, build
 from pdf_extract.compare import (
     Metrics,
+    Run,
     busiest_teacher,
     comparison_table,
     criteria_lines,
     metrics,
     prudent,
+    seeds_table,
     timetable,
     violations_summary,
+    weights_table,
     worse_on_late_or_saturday,
     worst_atom,
 )
@@ -59,6 +67,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("pdf", type=Path)
     parser.add_argument("--out", type=Path, default=PRIVATE)
     parser.add_argument("--times", default="300,600", help="seconds, comma-separated")
+    parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2], help="solver seeds")
+    parser.add_argument(
+        "--weights",
+        nargs="+",
+        default=["1:1", "2:1", "1:2"],
+        help="late-slot:Saturday weight settings compared in section 6",
+    )
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--reuse", action="store_true", help="keep solver results already saved")
     args = parser.parse_args(argv)
@@ -81,30 +96,45 @@ def main(argv: list[str] | None = None) -> int:
         file=sys.stderr,
     )
 
-    results: dict[str, SolveResult] = {}
-    for seconds in (int(t) for t in args.times.split(",")):
-        for name, instance in (("Libre", built.instance), ("Prudent", careful)):
-            path = out / "results" / f"{name.lower()}-{seconds}.json"
-            if args.reuse and path.exists():
-                result = SolveResult.model_validate_json(path.read_text("utf-8"))
-            else:
-                print(f"{name} {seconds} s...", file=sys.stderr)
-                result = solve(instance, time_limit_s=seconds, num_workers=args.workers)
-                _write(path, result.model_dump_json(indent=2))
-            if verify(instance, result.assignments):
-                raise SystemExit(f"{name} {seconds} s: the verifier found conflicts")
-            results[f"{name} {seconds} s"] = result
-            print(
-                f"  {name} {seconds} s: {result.status}, score {_per_week(result)}", file=sys.stderr
-            )
+    times = [int(t) for t in args.times.split(",")]
+    seeds: list[int] = args.seeds
 
-    calibration = out / "calibration.jsonl"
-    trials = (
-        [json.loads(line) for line in calibration.read_text("utf-8").splitlines() if line]
-        if calibration.exists()
-        else []
+    def run(name: str, instance: Instance, seconds: int, seed: int, tag: str = "") -> SolveResult:
+        label = f"{name} {seconds} s{tag}, seed {seed}"
+        path = out / "results" / f"{name.lower()}-{seconds}{tag}-s{seed}.json"
+        if args.reuse and path.exists():
+            result = SolveResult.model_validate_json(path.read_text("utf-8"))
+        else:
+            print(f"{label}...", file=sys.stderr)
+            result = solve(instance, time_limit_s=seconds, seed=seed, num_workers=args.workers)
+            _write(path, result.model_dump_json(indent=2))
+        if verify(instance, result.assignments):
+            raise SystemExit(f"{label}: the verifier found conflicts")
+        print(f"  {label}: {result.status}, score {_per_week(result)}", file=sys.stderr)
+        return result
+
+    runs: dict[str, list[SolveResult]] = {}
+    for seconds in times:
+        for name, instance in (("Libre", built.instance), ("Prudent", careful)):
+            runs[f"{name} {seconds} s"] = [run(name, instance, seconds, s) for s in seeds]
+
+    own = built.instance.weights
+    settings: dict[str, list[SolveResult]] = {}
+    for setting in args.weights:
+        late, saturday = (int(w) for w in setting.split(":"))
+        key = f"{late} / {saturday}"
+        if (late, saturday) == (own.late_slot, own.saturday):
+            settings[key] = runs[f"Libre {times[0]} s"]
+            continue
+        weighed = built.instance.model_copy(
+            update={"weights": own.model_copy(update={"late_slot": late, "saturday": saturday})}
+        )
+        settings[key] = [run("Libre", weighed, times[0], s, f"-w{late}-{saturday}") for s in seeds]
+
+    _write(
+        out / "rapport-comparaison.md",
+        report(built, careful, runs, args.pdf.name, settings if len(seeds) > 1 else None),
     )
-    _write(out / "rapport-comparaison.md", report(built, careful, results, args.pdf.name, trials))
     print(f"report: {out / 'rapport-comparaison.md'}", file=sys.stderr)
     return 0
 
@@ -118,16 +148,23 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text + "\n", "utf-8", newline="\n")
 
 
+def _run(instance: Instance, result: SolveResult) -> Run:
+    objective, bound = result.objective_value or 0, result.best_bound or 0
+    gap = (objective - bound) / objective if objective else 0.0
+    return Run(metrics(instance, list(result.assignments)), gap)
+
+
 def report(
     built: Built,
     careful: Instance,
-    results: dict[str, SolveResult],
+    runs: dict[str, list[SolveResult]],
     source: str,
-    trials: list[dict[str, Any]] | None = None,
+    settings: dict[str, list[SolveResult]] | None = None,
 ) -> str:
-    """The local report. ``trials``: calibration runs of the late-slot and Saturday weights
-    (one dict per run, see ``calibration_table``), shown when given."""
+    """The local report. ``runs``: each scenario's solves, one per seed (the first fills
+    sections 3 to 5). Section 6, every seed and the weight ``settings``, when given."""
     instance, current = built.instance, list(built.current)
+    results = {name: solves[0] for name, solves in runs.items()}
     columns: dict[str, Metrics] = {"EDT actuel": metrics(instance, current)}
     for name, result in results.items():
         columns[name] = metrics(instance, list(result.assignments))
@@ -208,8 +245,6 @@ def report(
         if alerts
         else ["Aucun EDT généré n'est moins bon que l'actuel sur ces points."]
     )
-    if trials:
-        lines += ["", "### Calibrage des poids", "", calibration_table(trials)]
     lines += ["", "## 4. Solveur", ""]
     lines.append("| Scénario | Statut | Temps (s) | Score / sem. | Borne / sem. | Écart | Repli |")
     lines.append("|---|---|---|---|---|---|---|")
@@ -238,33 +273,43 @@ def report(
                 timetable(instance, list(best[name].assignments), **kw),
                 "",
             ]
+    if settings:
+        lines += _stability(instance, columns["EDT actuel"], runs, settings)
     return "\n".join(lines)
 
 
-CALIBRATION = [  # key of a trial, header, format
-    ("late_w", "Poids tardif", "d"),
-    ("sat_w", "Poids samedi", "d"),
-    ("scenario", "Scénario", "s"),
-    ("seconds", "Durée (s)", ".0f"),
-    ("late", "Tardifs", ".1f"),
-    ("saturday", "Samedi", ".1f"),
-    ("student_gaps", "Trous / étudiant", ".2f"),
-    ("student_days", "Jours étudiant", ".2f"),
-    ("teacher_days", "Jours enseignant", ".2f"),
-    ("teacher_gaps", "Trous enseignant", ".2f"),
-    ("score_base", "Score hors tardif/samedi", ".0f"),
-    ("gap", "Écart à la borne", ".0%"),
-]
-
-
-def calibration_table(trials: list[dict[str, Any]]) -> str:
-    """One line per run; ``gap`` is computed from ``objective`` and ``bound``."""
-    rows = ["| " + " | ".join(h for _, h, _ in CALIBRATION) + " |"]
-    rows.append("|---" * len(CALIBRATION) + "|")
-    for t in trials:
-        t = {**t, "gap": (t["objective"] - t["bound"]) / t["objective"] if t["objective"] else 0}
-        rows.append("| " + " | ".join(format(t[k], f) for k, _, f in CALIBRATION) + " |")
-    return "\n".join(rows)
+def _stability(
+    instance: Instance,
+    today: Metrics,
+    runs: dict[str, list[SolveResult]],
+    settings: dict[str, list[SolveResult]],
+) -> list[str]:
+    """Section 6: every seed of every scenario, and the weight settings."""
+    seeded = {name: [_run(instance, r) for r in solves] for name, solves in runs.items()}
+    weighed = {key: [_run(instance, r) for r in solves] for key, solves in settings.items()}
+    late = max(r.metrics.late for rs in seeded.values() for r in rs)
+    saturday = max(r.metrics.saturday for rs in seeded.values() for r in rs)
+    afternoon = max(r.metrics.saturday_afternoon for rs in seeded.values() for r in rs)
+    seeds = len(next(iter(runs.values())))
+    return [
+        "",
+        f"## 6. Stabilité : {seeds} graines de solveur",
+        "",
+        "Chaque scénario est relancé avec chaque graine (la première : sections 3 à 5). Chaque "
+        "case : moyenne [min - max] des runs.",
+        "",
+        "### Comparaison",
+        "",
+        seeds_table(seeded),
+        "",
+        f"Pire run : {late:.1f} périodes en créneau tardif (EDT actuel : {today.late:.1f}), "
+        f"{saturday:.1f} le samedi (actuel : {today.saturday:.1f}), {afternoon:.1f} le samedi "
+        "après-midi.",
+        "",
+        f"### Réglages des poids tardif / samedi (Libre, {_seconds(next(iter(runs)))} s)",
+        "",
+        weights_table(weighed),
+    ]
 
 
 def _seconds(name: str) -> int:

@@ -334,7 +334,9 @@ créneau tardif et 81 le samedi, comme l'EDT actuel) :
 Chaque configuration est relancée avec les graines 0, 1 et 2 (la graine 0 est le run des
 tableaux ci-dessus). Chaque case : moyenne (min–max) des trois runs. Avec 8 workers, deux runs
 de même graine ne sont pas identiques non plus : l'étendue mesure la variation d'un run à
-l'autre.
+l'autre. La même commande régénère ces tableaux dans le rapport privé (section 6) :
+`python -m pdf_extract PDF --seeds 0 1 2 --weights 1:1 2:1 1:2` (valeurs par défaut ;
+`--reuse` garde les runs déjà enregistrés).
 
 **Comparaison** (poids tardif 1, samedi 1 ; EDT actuel : score hors tardif et samedi 6236,
 54 périodes tardives, 81 le samedi, 2,07 jours de présence par enseignant) :

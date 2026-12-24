@@ -13,8 +13,9 @@ the day (16:30-18:00).
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
+from statistics import mean
 
 from solver.models import Day, Instance, TimeSlot, Week
 from solver.result import Assignment, ScoreReport
@@ -235,6 +236,61 @@ def comparison_table(columns: dict[str, Metrics]) -> str:
     for name, label, fmt in ROWS:
         values = " | ".join(format(getattr(m, name), fmt) for m in columns.values())
         rows.append(f"| {label} | {values} |")
+    return "\n".join(rows)
+
+
+@dataclass(frozen=True)
+class Run:
+    """One solve of a scenario: its metrics and its relative gap to the solver's bound."""
+
+    metrics: Metrics
+    gap: float  # (objective - bound) / objective
+
+
+def spread(values: Sequence[float], fmt: str) -> str:
+    """Mean [min - max] of the runs of one configuration."""
+    return f"{mean(values):{fmt}} [{min(values):{fmt}} - {max(values):{fmt}}]"
+
+
+def _value(run: Run, name: str) -> float:
+    return run.gap if name == "gap" else float(getattr(run.metrics, name))
+
+
+# The comparison over several seeds: every row but the controls, plus the gap to the bound.
+SEED_ROWS = [r for r in ROWS if r[0] not in ("session_periods", "rooms_used")] + [
+    ("gap", "Écart à la borne", ".0%")
+]
+WEIGHT_ROWS = [  # the calibration: what the weights trade
+    ("late", "Tardif", ".1f"),
+    ("saturday", "Samedi", ".1f"),
+    ("teacher_days", "Jours enseignant", ".2f"),
+    ("student_days", "Jours étudiant", ".2f"),
+    ("student_gaps", "Trous / étudiant", ".2f"),
+    ("teacher_gaps", "Trous enseignant", ".2f"),
+    ("score_base", "Score hors tardif/samedi", ".0f"),
+    ("gap", "Écart à la borne", ".0%"),
+]
+
+
+def seeds_table(columns: Mapping[str, Sequence[Run]]) -> str:
+    """Indicators in rows, scenarios in columns, each cell over the runs of its scenario."""
+    head = "| Indicateur | " + " | ".join(columns) + " |"
+    rows = [head, "|---" * (len(columns) + 1) + "|"]
+    for name, label, fmt in SEED_ROWS:
+        cells = " | ".join(
+            spread([_value(r, name) for r in runs], fmt) for runs in columns.values()
+        )
+        rows.append(f"| {label.strip()} | {cells} |")
+    return "\n".join(rows)
+
+
+def weights_table(settings: Mapping[str, Sequence[Run]]) -> str:
+    """One row per weight setting, each cell over its runs."""
+    rows = ["| Poids | " + " | ".join(h for _, h, _ in WEIGHT_ROWS) + " |"]
+    rows.append("|---" * (len(WEIGHT_ROWS) + 1) + "|")
+    for setting, runs in settings.items():
+        cells = " | ".join(spread([_value(r, n) for r in runs], f) for n, _, f in WEIGHT_ROWS)
+        rows.append(f"| {setting} | {cells} |")
     return "\n".join(rows)
 
 
