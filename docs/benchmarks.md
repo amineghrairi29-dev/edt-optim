@@ -328,3 +328,53 @@ créneau tardif et 81 le samedi, comme l'EDT actuel) :
   2376 à 2514 (Prudent 600 s), soit 4 à 6 % ; 0,07 jour de présence de plus par enseignant.
   Le gain sur l'EDT actuel reste de 57 à 60 % du score hors ces deux critères (59 à 60 %
   à 600 s), sans trou d'étudiant.
+
+### Stabilité : 3 graines de solveur
+
+Chaque configuration est relancée avec les graines 0, 1 et 2 (la graine 0 est le run des
+tableaux ci-dessus). Chaque case : moyenne (min–max) des trois runs. Avec 8 workers, deux runs
+de même graine ne sont pas identiques non plus : l'étendue mesure la variation d'un run à
+l'autre.
+
+**Comparaison** (poids tardif 1, samedi 1 ; EDT actuel : score hors tardif et samedi 6236,
+54 périodes tardives, 81 le samedi, 2,07 jours de présence par enseignant) :
+
+| Indicateur | Libre 300 s | Prudent 300 s | Libre 600 s | Prudent 600 s |
+|---|---|---|---|---|
+| Score total | 2687,3 (2648,0–2722,0) | 2649,7 (2610,5–2704,0) | 2574,8 (2551,5–2591,5) | 2586,5 (2578,5–2600,5) |
+| dont hors tardif et samedi | 2624,0 (2588,0–2660,0) | 2574,0 (2538,0–2631,0) | 2512,7 (2486,0–2532,0) | 2517,0 (2514,0–2520,0) |
+| Trous par étudiant | 0,00 (0,00–0,00) | 0,01 (0,00–0,03) | 0,00 (0,00–0,00) | 0,01 (0,00–0,02) |
+| Étudiants avec au moins un trou | 0 % (0 %–0 %) | 1 % (0 %–3 %) | 0 % (0 %–0 %) | 1 % (0 %–2 %) |
+| Jours de présence par étudiant | 5,36 (5,28–5,44) | 5,38 (5,27–5,53) | 5,35 (5,32–5,40) | 5,28 (5,14–5,46) |
+| Jours de présence par enseignant | 1,79 (1,77–1,81) | 1,65 (1,63–1,68) | 1,72 (1,70–1,74) | 1,62 (1,61–1,62) |
+| Trous par enseignant | 0,01 (0,01–0,02) | 0,03 (0,03–0,03) | 0,01 (0,01–0,02) | 0,02 (0,02–0,03) |
+| Occupation des salles | 60,9 % (60,9 %–60,9 %) | 60,9 % (60,9 %–60,9 %) | 60,9 % (60,9 %–60,9 %) | 60,9 % (60,9 %–60,9 %) |
+| Périodes en créneau tardif (16h30–18h) | 36,0 (33,0–39,0) | 36,3 (32,0–41,5) | 33,8 (31,5–35,5) | 38,2 (34,5–40,5) |
+| Périodes le samedi | 27,3 (21,0–32,0) | 39,3 (37,0–41,0) | 28,3 (26,0–31,0) | 31,3 (24,0–41,0) |
+| dont samedi après-midi | 0,0 (0,0–0,0) | 0,0 (0,0–0,0) | 0,0 (0,0–0,0) | 0,0 (0,0–0,0) |
+| Écart à la borne | 21 % (19 %–22 %) | 11 % (10 %–13 %) | 17 % (16 %–18 %) | 9 % (9 %–9 %) |
+
+- Les 12 runs passent le vérificateur, sans repli. **Chacun** fait mieux que l'EDT actuel sur
+  les deux points : au plus 41,5 périodes tardives (54 aujourd'hui) et 41 le samedi (81),
+  aucune le samedi après-midi.
+- Conclusions stables d'une graine à l'autre : (presque) aucun trou d'étudiant, enseignants
+  présents 1,61 à 1,81 jour par semaine (2,07 aujourd'hui), score hors tardif et samedi
+  inférieur de 58 à 60 % en moyenne à celui de l'EDT actuel.
+
+**Calibrage** (Libre, 300 s, 3 graines par ligne) :
+
+| Poids | Tardif | Samedi | Jours enseignant | Jours étudiant | Trous / étudiant | Trous enseignant | Score hors tardif/samedi | Écart à la borne |
+|---|---|---|---|---|---|---|---|---|
+| 1 / 1 | 36,0 (33,0–39,0) | 27,3 (21,0–32,0) | 1,79 (1,77–1,81) | 5,36 (5,28–5,44) | 0,00 (0,00–0,00) | 0,01 (0,01–0,02) | 2624 (2588–2660) | 21 % (19 %–22 %) |
+| 2 / 1 | 25,2 (22,0–31,0) | 39,7 (35,0–48,0) | 1,78 (1,75–1,81) | 5,42 (5,32–5,58) | 0,00 (0,00–0,00) | 0,01 (0,01–0,02) | 2607 (2560–2646) | 21 % (19 %–22 %) |
+| 1 / 2 | 32,3 (26,5–37,5) | 27,7 (24,0–32,0) | 1,79 (1,78–1,81) | 5,32 (5,27–5,41) | 0,00 (0,00–0,00) | 0,03 (0,02–0,05) | 2648 (2612–2695) | 22 % (21 %–24 %) |
+
+- Sur le coût (jours de présence, trous, score hors tardif et samedi), les étendues des trois
+  réglages se recouvrent : leurs écarts sont du bruit.
+- Le rapport des poids déplace seulement le compromis entre les deux critères : 2 / 1 donne
+  moins de périodes tardives et plus de samedi que 1 / 1, avec des étendues disjointes
+  (tardif 22–31 contre 33–39, samedi 35–48 contre 21–32). 1 / 2 et 1 / 1 ne se distinguent
+  sur aucun indicateur.
+- **1 / 1 est retenu** : même coût, les deux cibles tenues avec de la marge dans chaque run,
+  pas de préférence entre les deux critères. 2 / 1 reste un réglage valable si l'école tient
+  davantage à libérer la fin de journée que le samedi.
