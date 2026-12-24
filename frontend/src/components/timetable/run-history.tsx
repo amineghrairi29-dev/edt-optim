@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { perWeek } from "@/lib/rhythm";
 import { displayStatus, durationS } from "@/lib/runs";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +73,9 @@ export function RunHistory({
                   </TableCell>
                   <TableCell>{run.started_by ?? t("none")}</TableCell>
                   <TableCell className="text-end tabular-nums">
-                    {run.objective_value ?? t("none")}
+                    {run.objective_value === null || run.objective_value === undefined
+                      ? t("none")
+                      : perWeek(run.objective_value, run.weeks)}
                   </TableCell>
                   <TableCell className="text-end tabular-nums">
                     {seconds === null

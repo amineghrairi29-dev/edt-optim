@@ -103,6 +103,7 @@ describe("nested audiences", () => {
     day: "MON" as const,
     start: 0,
     roomId: null,
+    week: null,
   });
   const shown = (id: string) =>
     ["C", "TD", "TPA", "TPB"].filter((l) => inView(index, at(l), { kind: "group", id }));

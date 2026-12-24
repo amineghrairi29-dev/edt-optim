@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
-import type { Day, Instance, Lesson } from "@/api/client";
+import type { Day, Instance, Lesson, Week } from "@/api/client";
 import { completeColours, tileStyle, type StoredColours, type TileName } from "@/lib/tiles";
 import {
   durationOf,
@@ -166,6 +166,12 @@ export function TimetableGrid({
                 justifySelf: "start",
                 marginInlineStart: `calc(${lane.index} * (${share} + 0.25rem))`,
               }),
+              // Every other week: week A on the top half of its cells, week B below, so
+              // the two alternating sessions share the cell (as on a printed timetable).
+              ...(tile.week && {
+                height: "calc(50% - 0.125rem)",
+                alignSelf: tile.week === "A" ? "start" : "end",
+              }),
             };
             const first = grid.periods[tile.start];
             const last = grid.periods[tile.start + durationOf(lesson) - 1];
@@ -203,6 +209,12 @@ export function TimetableGrid({
 
 const sessionKeyOf = (tile: Placement) => `${tile.lessonId}#${tile.sessionIndex}`;
 
+/** A and B, or أ and ب in Arabic. */
+export function useWeekLetter() {
+  const t = useTranslations("rhythm.letter");
+  return (week: Week) => t(week);
+}
+
 function TileFace({
   tile,
   time,
@@ -226,7 +238,9 @@ function TileFace({
   highlighted: boolean;
 }) {
   const t = useTranslations("timetable.grid");
+  const tr = useTranslations("rhythm");
   const days = useTranslations("days");
+  const weekLetter = useWeekLetter();
   const subject = names.subject(lesson.subject_id);
   // Who is with whom: the side that is not the current view.
   const audience = names.audience(lesson);
@@ -236,7 +250,8 @@ function TileFace({
   // In a group view, a lecture of the section or a subgroup's session names its audience.
   const shared = view.kind === "group" && lesson.group_id !== view.id ? audience : null;
   const kind = lesson.kind ?? "TD";
-  const details = [kind, shared, left, right ?? t("roomPending")].filter(Boolean).join(", ");
+  const week = tile.week ? tr("week", { week: weekLetter(tile.week) }) : null;
+  const details = [kind, week, shared, left, right ?? t("roomPending")].filter(Boolean).join(", ");
 
   return (
     <article
@@ -250,7 +265,8 @@ function TileFace({
         details,
       })}
       className={cn(
-        "relative flex h-full min-h-[4.75rem] flex-col justify-between gap-1 rounded-md p-2.5 transition-opacity",
+        "relative flex h-full flex-col justify-between gap-1 rounded-md transition-opacity",
+        tile.week ? "min-h-[2.25rem] gap-0.5 p-1.5" : "min-h-[4.75rem] p-2.5",
         dimmed && "opacity-35",
         highlighted && "ring-[3px] ring-primary ring-offset-2 ring-offset-background",
       )}
@@ -262,6 +278,14 @@ function TileFace({
       </span>
       <span className="flex flex-wrap items-center gap-1 text-[12px] leading-tight">
         <span className="rounded-sm bg-black/10 px-1 font-bold tracking-wide">{kind}</span>
+        {week && (
+          <span
+            data-week={tile.week}
+            className="rounded-sm bg-black/80 px-1 font-bold tracking-wide whitespace-nowrap text-white"
+          >
+            {week}
+          </span>
+        )}
         {shared && <span className="min-w-0 break-words opacity-90">{shared}</span>}
       </span>
       <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5 text-[13px] leading-tight">

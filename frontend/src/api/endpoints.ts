@@ -22,6 +22,9 @@ export const settings = {
   getSessionRoomKinds: (e: string) => unwrap(api.GET(`${E}/session-room-kinds`, at(e))),
   putSessionRoomKinds: (e: string, body: Schemas["SessionRoomKinds"]) =>
     unwrap(api.PUT(`${E}/session-room-kinds`, { ...at(e), body })),
+  getSemester: (e: string) => unwrap(api.GET(`${E}/semester`, at(e))),
+  putSemester: (e: string, body: Schemas["SemesterSettings"]) =>
+    unwrap(api.PUT(`${E}/semester`, { ...at(e), body })),
 };
 
 export const instance = {

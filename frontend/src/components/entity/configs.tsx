@@ -5,9 +5,17 @@ import type { ReactNode } from "react";
 
 import type { TimeSlot } from "@/api/client";
 import type { EntityKind, EntityRow } from "@/api/endpoints";
-import { useEntities, useSubjectColours } from "@/api/queries";
+import { useEntities, useSemester, useSubjectColours } from "@/api/queries";
 import { SubjectColourPicker } from "@/components/subject-colour-picker";
 import { SubjectSwatch } from "@/components/subject-swatch";
+import {
+  formatHours,
+  formatRhythm,
+  parseHours,
+  parseRhythm,
+  rhythmFor,
+  sessionsOf,
+} from "@/lib/rhythm";
 import { completeColours, type TileName } from "@/lib/tiles";
 
 import type { FieldSpec, FormValues } from "./entity-form";
@@ -29,7 +37,7 @@ export interface Column<R> {
     | "groupsCount"
     | "subject_id"
     | "teacher_id"
-    | "sessions_per_week"
+    | "rhythm"
     | "duration"
     | "slots"
     | "unavailable"
@@ -60,6 +68,18 @@ const slots = (values: FormValues, name: string) => (values[name] ?? []) as Time
 /** An optional value: null when empty (the API then uses the default). */
 const opt = (values: FormValues, name: string) => str(values, name) || null;
 const optNum = (values: FormValues, name: string) => (str(values, name) ? num(values, name) : null);
+
+/** A lesson gives its volume (hours per semester) or its rhythm. A text that is not a
+ * rhythm or a number is sent as typed: the API reports it on its field. */
+function rhythmBody(rhythm: string, volume: string): Record<string, unknown> {
+  if (volume) {
+    const hours = parseHours(volume);
+    return { volume_h: Number.isNaN(hours) ? volume : hours };
+  }
+  const sessions = parseRhythm(rhythm);
+  if (!sessions) return { sessions_per_week: rhythm };
+  return { sessions_per_week: sessions.weekly, fortnightly_sessions: sessions.fortnightly };
+}
 
 const SESSION_KINDS = ["C", "TD", "TP", "CI"] as const;
 type AudienceLevel = "section" | "group" | "subgroup";
@@ -155,6 +175,27 @@ export function useEntityConfig<K extends EntityKind>(
     return users;
   };
   const teachers = useEntities(e, "teachers", needsRefs);
+  const semester = useSemester(e, needsRefs).data;
+  const tr = useTranslations("rhythm");
+  /** "1+Q", or "42 h · 2" for a lesson given in hours (its rhythm from the table). */
+  const rhythmCell = (r: EntityRow<"lessons">) => {
+    if (r.volume_h === null || r.volume_h === undefined)
+      return formatRhythm(sessionsOf({ ...r, sessions_per_week: r.sessions_per_week }));
+    const line = rhythmFor(semester, r.volume_h, r.duration ?? 1);
+    const hours = tr("hours", { hours: formatHours(r.volume_h) });
+    return line ? (
+      <span>
+        {hours}{" "}
+        <span className="text-muted-foreground">
+          {tr("resolved", { rhythm: formatRhythm(sessionsOf(line)) })}
+        </span>
+      </span>
+    ) : (
+      <span>
+        {hours} <span className="text-danger">{tr("resolved", { rhythm: tr("noLine") })}</span>
+      </span>
+    );
+  };
   const nameOf = <R extends { id: string; name: string }>(rows: R[] | undefined, id: string) =>
     rows?.find((r) => r.id === id)?.name ?? id;
 
@@ -424,7 +465,8 @@ export function useEntityConfig<K extends EntityKind>(
             label: `${t.name} (${t.id})`,
           })),
         },
-        { name: "sessions_per_week", kind: "number", min: 1, required: true },
+        { name: "rhythm", kind: "text", maxLength: 16, hint: "rhythmHint" },
+        { name: "volume_h", kind: "text", maxLength: 16, hint: "volumeHint" },
         { name: "duration", kind: "number", min: 1, required: true },
         optionalKind("lesson_room_kind"),
       ],
@@ -434,7 +476,8 @@ export function useEntityConfig<K extends EntityKind>(
         session_kind: "TD",
         subject_id: "",
         teacher_id: "",
-        sessions_per_week: "1",
+        rhythm: "1",
+        volume_h: "",
         duration: "1",
         lesson_room_kind: "",
       },
@@ -444,7 +487,8 @@ export function useEntityConfig<K extends EntityKind>(
         session_kind: r.kind ?? "TD",
         subject_id: r.subject_id,
         teacher_id: r.teacher_id,
-        sessions_per_week: String(r.sessions_per_week),
+        rhythm: r.volume_h === null || r.volume_h === undefined ? formatRhythm(sessionsOf(r)) : "",
+        volume_h: r.volume_h === null || r.volume_h === undefined ? "" : formatHours(r.volume_h),
         duration: String(r.duration ?? 1),
         lesson_room_kind: r.room_kind ?? "",
       }),
@@ -454,7 +498,7 @@ export function useEntityConfig<K extends EntityKind>(
         kind: str(v, "session_kind"),
         subject_id: str(v, "subject_id"),
         teacher_id: str(v, "teacher_id"),
-        sessions_per_week: num(v, "sessions_per_week"),
+        ...rhythmBody(str(v, "rhythm"), str(v, "volume_h")),
         duration: num(v, "duration"),
         room_kind: opt(v, "lesson_room_kind"),
       }),
@@ -476,7 +520,7 @@ export function useEntityConfig<K extends EntityKind>(
           ),
         },
         { header: "teacher_id", cell: (r) => nameOf(teachers.data, r.teacher_id) },
-        { header: "sessions_per_week", cell: (r) => r.sessions_per_week, numeric: true },
+        { header: "rhythm", cell: rhythmCell },
         { header: "duration", cell: (r) => r.duration ?? 1, numeric: true },
       ],
     },

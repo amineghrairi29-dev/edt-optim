@@ -10,6 +10,7 @@ const FIELD_OF_CODE: Record<string, string> = {
   unknown_subject: "subject_id",
   unknown_teacher: "teacher_id",
   duration_exceeds_block: "duration",
+  volume_no_rhythm: "volume_h",
   avoid_unavailable_overlap: "avoid",
   slot_outside_grid: "unavailable",
 };

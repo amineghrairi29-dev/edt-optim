@@ -12,7 +12,7 @@ const p = (
   day: Day,
   start: number,
   roomId: string | null = "R1",
-): Placement => ({ lessonId, sessionIndex, day, start, roomId });
+): Placement => ({ lessonId, sessionIndex, day, start, roomId, week: null });
 
 const keysOf = (tiles: readonly KeyedPlacement[]) =>
   tiles.map((t) => `${t.key}:${t.day}${t.start}`);

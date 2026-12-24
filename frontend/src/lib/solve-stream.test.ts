@@ -52,6 +52,7 @@ describe("solve stream", () => {
       day: "MON",
       start: 0,
       roomId: null,
+      week: null,
     });
     expect(state.final?.status).toBe("OPTIMAL");
     expect(state.connection).toBe("closed");

@@ -3,10 +3,11 @@
 import { useTranslations } from "next-intl";
 
 import type { Criterion, Day, Instance, Penalty, ScoreReport as Report } from "@/api/client";
+import { perWeek } from "@/lib/rhythm";
 import { hhmm, namesOf, sessionKey, type View } from "@/lib/timetable";
 import { cn } from "@/lib/utils";
 
-import type { Highlight } from "./timetable-grid";
+import { useWeekLetter, type Highlight } from "./timetable-grid";
 
 const WEEK: readonly Day[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
@@ -54,6 +55,7 @@ export function ScoreReport({
 }) {
   const t = useTranslations("timetable.report");
   const text = usePenaltyText(instance);
+  const twoWeeks = (report.weeks ?? 1) > 1;
   const byCriterion = new Map<Criterion, number[]>();
   report.penalties.forEach((p, index) =>
     byCriterion.set(p.criterion, [...(byCriterion.get(p.criterion) ?? []), index]),
@@ -69,9 +71,16 @@ export function ScoreReport({
           {t("title")}
         </h2>
         <span className="font-semibold text-primary tabular-nums">
-          {t("total", { total: report.total })}
+          {twoWeeks
+            ? t("perWeek", { total: perWeek(report.total, report.weeks) })
+            : t("total", { total: report.total })}
         </span>
       </div>
+      {twoWeeks && (
+        <p className="-mt-2 text-[13px] text-muted-foreground tabular-nums">
+          {t("weeksDetail", { a: weekTotal(report, "count_a"), b: weekTotal(report, "count_b") })}
+        </p>
+      )}
       {report.penalties.length === 0 ? (
         <p className="text-muted-foreground">{t("none")}</p>
       ) : (
@@ -93,6 +102,11 @@ export function ScoreReport({
                     className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums"
                   >
                     {t("criterion", { weight: c.weight, count: c.count, penalty: c.penalty })}
+                    {twoWeeks && (
+                      <span className="ms-2">
+                        {t("criterionWeeks", { a: c.count_a ?? 0, b: c.count_b ?? 0 })}
+                      </span>
+                    )}
                   </span>
                 </summary>
                 {indices.length > 0 && (
@@ -140,9 +154,16 @@ export function ScoreReport({
   );
 }
 
+/** Penalty points of one week of a two-week cycle. */
+function weekTotal(report: Report, count: "count_a" | "count_b") {
+  return report.criteria.reduce((sum, c) => sum + c.weight * (c[count] ?? 0), 0);
+}
+
 /** A penalty in the interface's language, from its structured fields (not the API message). */
 function usePenaltyText(instance: Instance) {
   const t = useTranslations("timetable.report.penalty");
+  const tr = useTranslations("rhythm");
+  const letter = useWeekLetter();
   const days = useTranslations("days");
   const names = namesOf(instance);
   return (p: Penalty) => {
@@ -162,13 +183,14 @@ function usePenaltyText(instance: Instance) {
       ? `${names.subject(lesson.subject_id)} (${names.audience(lesson)})`
       : (p.lesson_id ?? "");
     const next = p.day ? WEEK[WEEK.indexOf(p.day) + 1] : undefined;
-    return t(p.criterion, {
+    const week = p.week ? ` (${tr("weekLong", { week: letter(p.week) })})` : "";
+    return `${t(p.criterion, {
       day,
       time,
       teacher,
       group,
       lesson: lessonName,
       nextDay: next ? days(next) : "",
-    });
+    })}${week}`;
   };
 }

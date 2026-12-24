@@ -14,6 +14,7 @@ import {
   useGrid,
   useRole,
   useInvalidateEstablishment,
+  useSemester,
   useSessionRoomKinds,
   useWeights,
 } from "@/api/queries";
@@ -21,11 +22,13 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_RHYTHMS } from "@/lib/rhythm";
 import { useErrorText } from "@/lib/use-error-text";
 
 import { ExcelImport } from "./excel-import";
 import { GridEditor } from "./grid-editor";
 import { ReplaceDialog, useInstanceImport } from "./instance-import";
+import { SemesterForm } from "./semester-form";
 
 function Panel({ children }: { children: ReactNode }) {
   return <section className="rounded-xl border border-border bg-surface p-6">{children}</section>;
@@ -44,6 +47,7 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
   const grid = useGrid(e);
   const weights = useWeights(e);
   const sessionKinds = useSessionRoomKinds(e);
+  const semester = useSemester(e);
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -86,6 +90,20 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
             key={JSON.stringify(sessionKinds.data)}
             establishmentId={e}
             kinds={sessionKinds.data}
+          />
+        )}
+      </Panel>
+      <Panel>
+        {semester.isPending ? (
+          <LoadingState />
+        ) : semester.isError ? (
+          <ErrorState error={semester.error} onRetry={() => void semester.refetch()} />
+        ) : (
+          <SemesterForm
+            key={JSON.stringify(semester.data)}
+            establishmentId={e}
+            semester={semester.data}
+            defaults={DEFAULT_RHYTHMS}
           />
         )}
       </Panel>

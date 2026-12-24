@@ -4,6 +4,7 @@ import { ShieldCheck } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 
+import { perWeek } from "@/lib/rhythm";
 import type { DisplayStatus } from "@/lib/runs";
 import { cn } from "@/lib/utils";
 
@@ -67,16 +68,23 @@ export function VerifiedBadge() {
 }
 
 /** The score as found: a new value with each solution, never a counter running up to it. */
-export function ScoreValue({ value }: { value: number | null | undefined }) {
+export function ScoreValue({
+  value,
+  weeks = 1,
+}: {
+  value: number | null | undefined;
+  /** 2 for a two-week cycle: the objective covers A + B, the score shown is per week. */
+  weeks?: number;
+}) {
   const t = useTranslations("timetable.badges");
   return (
-    <div className="flex flex-col" title={t("scoreHint")}>
+    <div className="flex flex-col" title={t(weeks > 1 ? "scorePerWeek" : "scoreHint")}>
       <span className="label-caps">{t("score")}</span>
       <output
         aria-label={t("score")}
         className="font-heading text-[44px] leading-none font-bold text-primary tabular-nums"
       >
-        {value ?? "–"}
+        {value === null || value === undefined ? "–" : perWeek(value, weeks)}
       </output>
     </div>
   );

@@ -28,6 +28,7 @@ export const keys = {
   grid: (e: string) => ["e", e, "grid"] as const,
   weights: (e: string) => ["e", e, "weights"] as const,
   sessionRoomKinds: (e: string) => ["e", e, "session-room-kinds"] as const,
+  semester: (e: string) => ["e", e, "semester"] as const,
   subjectColours: (e: string) => ["e", e, "subject-colours"] as const,
   validation: (e: string) => ["e", e, "validation"] as const,
   solves: (e: string) => ["e", e, "solves"] as const,
@@ -127,6 +128,14 @@ export function useSessionRoomKinds(e: string) {
   return useQuery({
     queryKey: keys.sessionRoomKinds(e),
     queryFn: () => settings.getSessionRoomKinds(e),
+  });
+}
+
+export function useSemester(e: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.semester(e),
+    queryFn: () => settings.getSemester(e),
+    enabled,
   });
 }
 

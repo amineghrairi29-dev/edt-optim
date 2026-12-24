@@ -182,7 +182,7 @@ function RunView({
               </p>
             )}
           </div>
-          <ScoreValue value={score} />
+          <ScoreValue value={score} weeks={run.weeks} />
         </div>
         {(live || stream.progress) && (
           <ElapsedBar

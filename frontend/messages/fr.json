@@ -98,7 +98,8 @@
       "score": "Score",
       "scoreHint": "Total des pénalités : plus il est bas, meilleur est l'emploi du temps.",
       "solution": "Solution n° {n}",
-      "optimal": "Optimal"
+      "optimal": "Optimal",
+      "scorePerWeek": "Moyenne par semaine (A et B) : plus elle est basse, meilleur est l'emploi du temps."
     },
     "generate": {
       "button": "Générer",
@@ -136,7 +137,10 @@
         "TEACHER_DAY": "{teacher} : jour de présence, {day}",
         "TEACHER_AVOID": "{teacher} : créneau à éviter, {day} {time}",
         "LESSON_SPREAD": "{lesson} : jours consécutifs, {day} et {nextDay}"
-      }
+      },
+      "perWeek": "Par semaine : {total}",
+      "weeksDetail": "Semaine A : {a} · semaine B : {b}",
+      "criterionWeeks": "(A {a} · B {b})"
     },
     "history": {
       "title": "Historique",
@@ -266,7 +270,11 @@
     "avoid": "Créneaux à éviter",
     "slots": "Disponibilités",
     "choose": "Choisir…",
-    "color": "Couleur"
+    "color": "Couleur",
+    "rhythm": "Rythme",
+    "rhythmHint": "2 : chaque semaine · Q : une semaine sur deux (semaine A ou B) · 1+Q. Vide si le volume est rempli.",
+    "volume_h": "Volume du semestre (h)",
+    "volumeHint": "Ou bien les heures du semestre (42, 10,5) : la table des rythmes (Paramètres) donne les séances."
   },
   "sessionKinds": {
     "C": "Cours (C)",
@@ -355,7 +363,22 @@
     "replaceBody": "L'établissement a déjà des données. L'import les remplacera toutes.",
     "replace": "Remplacer",
     "export": "Exporter en JSON",
-    "adminOnly": "Cette page est réservée aux administrateurs de l'établissement."
+    "adminOnly": "Cette page est réservée aux administrateurs de l'établissement.",
+    "semester": "Semestre et rythmes",
+    "semesterIntro": "La table traduit le volume d'un cours (heures du semestre, pour des séances d'un créneau) en séances : chaque semaine, ou une semaine sur deux (Q, en semaine A ou B). Une séance de deux créneaux compte double.",
+    "semesterStart": "Début du semestre",
+    "semesterStartHint": "La semaine qui le contient est la semaine A ; puis une semaine sur deux.",
+    "semesterWeeks": "Semaines",
+    "periodHours": "Durée d'un créneau (h)",
+    "rhythmVolume": "Volume (h)",
+    "rhythmSessions": "Rythme",
+    "rhythmToConfirm": "À confirmer",
+    "rhythmComputed": "calculé, à confirmer",
+    "rhythmAdd": "Ajouter une ligne",
+    "rhythmRemove": "Retirer la ligne {volume} h",
+    "rhythmReset": "Revenir à la table par défaut",
+    "rhythmInvalid": "Rythme attendu : 2, Q, 1+Q.",
+    "rhythmLabel": "Ligne {n}"
   },
   "states": {
     "loading": "Chargement des données",
@@ -588,5 +611,17 @@
     "pending": "Enregistrement…",
     "done": "Mot de passe changé. Vos autres sessions ont été déconnectées.",
     "back": "Accueil"
+  },
+  "rhythm": {
+    "hours": "{hours} h",
+    "noLine": "hors table",
+    "week": "Q · sem. {week}",
+    "weekLong": "semaine {week}",
+    "bothWeeks": "semaines A et B",
+    "letter": {
+      "A": "A",
+      "B": "B"
+    },
+    "resolved": "· {rhythm}"
   }
 }

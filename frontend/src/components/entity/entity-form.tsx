@@ -21,7 +21,14 @@ import { useErrorText } from "@/lib/use-error-text";
 
 export type FormValues = Record<string, string | TimeSlot[]>;
 
-type FieldHint = "idHint" | "kindHint" | "sizeHint" | "audienceHint" | "optionalKindHint";
+type FieldHint =
+  | "idHint"
+  | "kindHint"
+  | "sizeHint"
+  | "audienceHint"
+  | "optionalKindHint"
+  | "rhythmHint"
+  | "volumeHint";
 
 /** Value of the "None" option of a select that is not required (Radix needs a non-empty one). */
 const NONE = "__none";
@@ -52,7 +59,13 @@ export type FieldSpec =
 function errorNames(fields: readonly FieldSpec[]) {
   return fields.flatMap((f) => (f.kind === "slots" ? ["slots"] : [f.name]));
 }
-const SLOT_ALIASES = { unavailable: "slots", avoid: "slots" };
+const ALIASES = {
+  unavailable: "slots",
+  avoid: "slots",
+  // A lesson's rhythm (2, Q, 1+Q) is one field of the form, two of the API.
+  sessions_per_week: "rhythm",
+  fortnightly_sessions: "rhythm",
+};
 
 interface EntityFormProps {
   mode: "create" | "edit";
@@ -88,7 +101,7 @@ export function EntityForm({
   const text = useErrorText();
   const formId = useId();
   const [values, setValues] = useState<FormValues>(initial);
-  const placed = problemToFieldErrors(errors, errorNames(fields), SLOT_ALIASES);
+  const placed = problemToFieldErrors(errors, errorNames(fields), ALIASES);
 
   const set = (name: string, value: string | TimeSlot[]) =>
     setValues((current) => ({ ...current, [name]: value }));

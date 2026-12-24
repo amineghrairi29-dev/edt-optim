@@ -2,31 +2,37 @@
  * Pure model of the timetable screen: grid rows (periods and break bands), views (by group,
  * teacher or room) and placed sessions. No React here: everything is tested on its own.
  */
-import type { Assignment, Day, Instance, Lesson, TimeGrid } from "@/api/client";
+import type { Assignment, Day, Instance, Lesson, TimeGrid, Week } from "@/api/client";
 
 export type ViewKind = "group" | "teacher" | "room";
 export const VIEW_KINDS: readonly ViewKind[] = ["group", "teacher", "room"];
 export type View = { kind: ViewKind; id: string };
 
-/** A placed session. `roomId` is null during the slot phase of a generation. */
+/** A placed session. `roomId` is null during the slot phase of a generation; `week` is
+ * A or B for a session held every other week, null for one held every week. */
 export type Placement = {
   lessonId: string;
   sessionIndex: number;
   day: Day;
   start: number;
   roomId: string | null;
+  week: Week | null;
 };
 
-/** Compact form of the SSE `progress.assignments`: [lesson, index, day, start, room | null]. */
-export type CompactAssignment = [string, number, Day, number, string | null];
+/** Compact form of the SSE `progress.assignments`:
+ * [lesson, index, day, start, room | null, week | null] (no week before step A2). */
+export type CompactAssignment =
+  | [string, number, Day, number, string | null]
+  | [string, number, Day, number, string | null, Week | null];
 
 export function fromCompact(rows: readonly CompactAssignment[]): Placement[] {
-  return rows.map(([lessonId, sessionIndex, day, start, roomId]) => ({
+  return rows.map(([lessonId, sessionIndex, day, start, roomId, week]) => ({
     lessonId,
     sessionIndex,
     day,
     start,
     roomId,
+    week: week ?? null,
   }));
 }
 
@@ -37,6 +43,7 @@ export function fromAssignments(rows: readonly Assignment[]): Placement[] {
     day: a.day,
     start: a.start_period,
     roomId: a.room_id,
+    week: a.week ?? null,
   }));
 }
 
