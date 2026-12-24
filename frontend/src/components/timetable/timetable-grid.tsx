@@ -265,27 +265,64 @@ function TileFace({
         details,
       })}
       className={cn(
-        "relative flex h-full flex-col justify-between gap-1 rounded-md transition-opacity",
-        tile.week ? "min-h-[2.25rem] gap-0.5 p-1.5" : "min-h-[4.75rem] p-2.5",
+        "relative flex h-full flex-col justify-between rounded-md transition-opacity",
+        // Half a cell (every other week): two compact lines.
+        week ? "min-h-0 gap-0.5 overflow-hidden px-2 py-1" : "min-h-[4.75rem] gap-1 p-2.5",
         dimmed && "opacity-35",
         highlighted && "ring-[3px] ring-primary ring-offset-2 ring-offset-background",
       )}
       style={tileStyle(colour)}
     >
+      {week ? (
+        <>
+          <span className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight">
+            <span className="min-w-0 truncate font-bold">{subject}</span>
+            <span
+              data-week={tile.week}
+              className="shrink-0 rounded-sm bg-black/80 px-1 text-[11px] font-bold tracking-wide whitespace-nowrap text-white"
+            >
+              {week}
+            </span>
+          </span>
+          <span className="flex min-w-0 items-baseline gap-1.5 text-[12px] leading-tight">
+            <span className="shrink-0 font-bold">{kind}</span>
+            <span className="min-w-0 truncate">{shared ?? left}</span>
+            <span
+              className={cn("ms-auto shrink-0", right === null ? "italic opacity-80" : "font-bold")}
+            >
+              {right ?? t("roomPending")}
+            </span>
+          </span>
+        </>
+      ) : (
+        <WeeklyFace subject={subject} kind={kind} shared={shared} left={left} right={right} />
+      )}
+    </article>
+  );
+}
+
+function WeeklyFace({
+  subject,
+  kind,
+  shared,
+  left,
+  right,
+}: {
+  subject: string;
+  kind: string;
+  shared: string | null;
+  left: string;
+  right: string | null;
+}) {
+  const t = useTranslations("timetable.grid");
+  return (
+    <>
       <span aria-hidden="true" className="diamond absolute end-2 top-2 size-1.5 opacity-40" />
       <span className="pe-4 text-[15px] leading-tight font-bold break-words hyphens-auto">
         {subject}
       </span>
       <span className="flex flex-wrap items-center gap-1 text-[12px] leading-tight">
         <span className="rounded-sm bg-black/10 px-1 font-bold tracking-wide">{kind}</span>
-        {week && (
-          <span
-            data-week={tile.week}
-            className="rounded-sm bg-black/80 px-1 font-bold tracking-wide whitespace-nowrap text-white"
-          >
-            {week}
-          </span>
-        )}
         {shared && <span className="min-w-0 break-words opacity-90">{shared}</span>}
       </span>
       <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5 text-[13px] leading-tight">
@@ -296,6 +333,6 @@ function TileFace({
           <span className="ms-auto font-bold">{right}</span>
         )}
       </span>
-    </article>
+    </>
   );
 }

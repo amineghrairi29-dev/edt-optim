@@ -1,9 +1,11 @@
 """Fill the downloaded Excel template as a user would (end-to-end helper).
 
-    python fill-template.py TEMPLATE OUTPUT [--error]
+    python fill-template.py TEMPLATE OUTPUT [--error] [--fortnightly]
 
 Values are typed the way people type them: 8h30, Arabic or abbreviated days, a lower-case
-reference, a room kind with spaces. With --error, one capacity is not a number.
+reference, a room kind with spaces. With --error, one capacity is not a number. With
+--fortnightly, C1 is held once a week plus once every other week (1+Q) and C2 is given as
+a semester volume (42 h in double sessions: once a week by the default rhythm table).
 """
 
 import sys
@@ -12,6 +14,7 @@ from openpyxl import load_workbook
 
 source, target = sys.argv[1], sys.argv[2]
 with_error = "--error" in sys.argv[3:]
+fortnightly = "--fortnightly" in sys.argv[3:]
 
 wb = load_workbook(source)
 rows = {
@@ -30,8 +33,8 @@ rows = {
     "Matières": [("MATH", "Mathématiques", None), ("INFO", "Informatique", "labo_info")],
     # id, section, group, subgroup, subject, teacher, rhythm, volume (h), duration
     "Cours": [
-        ("C1", None, "G1", None, "MATH", "t1", 2, None, 1),
-        ("C2", None, "G1", None, "INFO", "T2", 1, None, 2),
+        ("C1", None, "G1", None, "MATH", "t1", "1+Q" if fortnightly else 2, None, 1),
+        ("C2", None, "G1", None, "INFO", "T2", None if fortnightly else 1, "42" if fortnightly else None, 2),
     ],
     "Indisponibilités et vœux": [
         ("Enseignant", "T1", "Mercredi", None, "Indisponible"),
