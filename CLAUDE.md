@@ -64,6 +64,8 @@ V3 — Plateforme : multi-établissements, app mobile, tableau de bord, abonneme
 ## Commandes
 ```
 .\dev.ps1                            # tout lancer (Docker + API + worker + frontend, une fenêtre chacun)
+                                     # vérifie Docker, .env, .venv, node_modules, ports 8000/3000 ; applique les migrations
+                                     # scripts refusés : powershell -ExecutionPolicy Bypass -File .\dev.ps1
 .\dev-stop.ps1                       # tout arrêter (-KeepDocker : garder les conteneurs)
 
 copy .env.example .env               # une fois (racine du dépôt)
@@ -78,6 +80,7 @@ python -m app.cli create-user --email admin@centre.tn --name "Admin" --superadmi
 python -m app.cli create-establishment --name "Centre" --admin admin@centre.tn      # (ou depuis l'UI)
 python -m app.cli reset-password --email admin@centre.tn   # set-superadmin, add-member, purge-sessions
 uvicorn app.main:app --reload        # API : http://localhost:8000/docs (API_DOCS=false en prod) ; /health
+python -m solver.cli ../data/samples/m.json --time-limit 60   # résoudre une instance en ligne de commande
 celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
 pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés ; PDF ignorés sous Windows
@@ -88,7 +91,7 @@ ruff format --check .. && ruff check .. && mypy solver app worker tests bench   
 
 cd frontend                          # Node 24+
 npm ci
-npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000)
+npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000, API_ORIGIN pour changer)
 npm run api:schema && npm run api:types   # après un changement de l'API (venv backend actif)
 npm run lint && npm run format:check && npm run typecheck && npm test
 npm run test:e2e                     # Playwright : API (8001, base de test), workers Celery (Redis base 14 ; export dans Docker sous Windows), build (3100) ; superadmin e2e créé par la CLI
