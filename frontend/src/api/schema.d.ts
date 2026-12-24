@@ -2313,6 +2313,12 @@ export interface components {
             started_by?: string | null;
             stats?: components["schemas"]["ModelStats"] | null;
             status?: components["schemas"]["SolveStatus"] | null;
+            /**
+             * Weeks
+             * @description Weeks of the cycle: 2 when a lesson has fortnightly sessions (week A and week B). The objective and the bound cover every week; the score shown is per week (objective / weeks).
+             * @default 1
+             */
+            weeks: number;
         };
         /**
          * SolveRunSummary
@@ -2355,6 +2361,12 @@ export interface components {
              */
             started_by?: string | null;
             status?: components["schemas"]["SolveStatus"] | null;
+            /**
+             * Weeks
+             * @description Weeks of the cycle: 2 when a lesson has fortnightly sessions (week A and week B). The objective and the bound cover every week; the score shown is per week (objective / weeks).
+             * @default 1
+             */
+            weeks: number;
         };
         /**
          * SolveStatus

@@ -150,6 +150,13 @@ async def stream_access(
 # --- helpers ---------------------------------------------------------------------------
 
 
+def weeks_of(snapshot: dict[str, Any]) -> int:
+    """Weeks of a run's cycle, read from its snapshot (lessons there hold their resolved
+    sessions, volumes included)."""
+    fortnightly = any(lesson.get("fortnightly_sessions") for lesson in snapshot.get("lessons", []))
+    return 2 if fortnightly else 1
+
+
 def _summary(run: db.SolveRun) -> dict[str, Any]:
     gap = (
         gap_pct(run.objective_value, run.best_bound)
@@ -161,6 +168,7 @@ def _summary(run: db.SolveRun) -> dict[str, Any]:
         **SolveRunSummary.model_validate(run).model_dump(),
         "gap_pct": gap,
         "started_by": started_by,
+        "weeks": weeks_of(run.instance_snapshot),
     }
 
 

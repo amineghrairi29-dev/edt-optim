@@ -119,3 +119,19 @@ def test_durations_count_fortnightly_sessions_and_volumes(client: TestClient) ->
 
     # mini.json has 10 sessions: L1 2 -> 1 + 1 Q, L2 2 -> 42 h = 2 a week.
     assert body["sessions"] == 10
+
+
+def test_a_run_tells_its_weeks(client: TestClient) -> None:
+    plain = imported(client)
+    q = new_establishment(client, "Avec Q")
+    client.post(f"/establishments/{q}/import", json=_with_q_and_volume())
+
+    weeks = []
+    for eid in (plain, q):
+        run = client.post(f"/establishments/{eid}/solves", json={"time_limit_s": 10})
+        assert run.status_code == 202, run.text
+        weeks.append(run.json()["weeks"])
+        listed = client.get(f"/establishments/{eid}/solves").json()
+        assert listed[0]["weeks"] == weeks[-1]
+
+    assert weeks == [1, 2]

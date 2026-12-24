@@ -2764,6 +2764,12 @@
                 "type": "null"
               }
             ]
+          },
+          "weeks": {
+            "default": 1,
+            "description": "Weeks of the cycle: 2 when a lesson has fortnightly sessions (week A and week B). The objective and the bound cover every week; the score shown is per week (objective / weeks).",
+            "title": "Weeks",
+            "type": "integer"
           }
         },
         "required": [
@@ -2918,6 +2924,12 @@
                 "type": "null"
               }
             ]
+          },
+          "weeks": {
+            "default": 1,
+            "description": "Weeks of the cycle: 2 when a lesson has fortnightly sessions (week A and week B). The objective and the bound cover every week; the score shown is per week (objective / weeks).",
+            "title": "Weeks",
+            "type": "integer"
           }
         },
         "required": [

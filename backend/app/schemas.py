@@ -366,6 +366,12 @@ class SolveRunSummary(BaseModel):
     objective_value: int | None = None
     best_bound: int | None = None
     gap_pct: float | None = None
+    weeks: int = Field(
+        default=1,
+        description="Weeks of the cycle: 2 when a lesson has fortnightly sessions (week A "
+        "and week B). The objective and the bound cover every week; the score shown is "
+        "per week (objective / weeks).",
+    )
     error: str | None = None
     started_by: str | None = Field(
         default=None, description="Name of who started it (null if unknown or deleted)"

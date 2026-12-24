@@ -45,6 +45,7 @@ export function run(overrides: Partial<SolveRunDetail> = {}): SolveRunDetail {
     objective_value: 76,
     best_bound: 76,
     gap_pct: 0,
+    weeks: 1,
     error: null,
     created_at: "2026-12-12T09:00:00Z",
     started_at: "2026-12-12T09:00:01Z",
