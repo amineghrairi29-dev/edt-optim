@@ -181,7 +181,9 @@ def test_template_layout() -> None:
             assert row == spec.example_row
             assert all(v is None or str(v).startswith("ex. ") for v in row)
     weights = wb[WEIGHTS]
-    assert [weights.cell(r, 1).value for r in range(2, 7)] == list(layout.WEIGHT_LABELS.values())
+    assert [weights.cell(r, 1).value for r in range(2, 2 + len(layout.WEIGHT_LABELS))] == list(
+        layout.WEIGHT_LABELS.values()
+    )
     assert set(wb.defined_names) == {"Enseignant", "Salle", "Section", "Groupe", "Sous_groupe"}
 
 
@@ -471,6 +473,35 @@ def test_ambiguous_case_is_not_corrected(mini: bytes) -> None:
 # --- errors located on their cell -------------------------------------------------------
 
 
+def test_closed_slots_round_trip() -> None:
+    data = json.loads((SAMPLES_DIR / "mini.json").read_text(encoding="utf-8"))
+    data["grid"]["closed"] = [{"day": "WED", "period": 2}, {"day": "FRI", "period": 3}]
+
+    content = exported(data)
+    result = preview(content)
+
+    assert result.errors == [] and result.warnings == []
+    assert result.instance == Instance.model_validate(data)
+    ws = load_workbook(io.BytesIO(content))[SLOTS]
+    rows = [[c.value for c in row] for row in ws.iter_rows(min_row=3)]
+    assert rows[-2:] == [
+        ["Établissement", None, "Mercredi", "13:00", "Indisponible"],
+        ["Établissement", None, "Vendredi", "14:45", "Indisponible"],
+    ]
+
+
+def test_closed_whole_day_is_read(mini: bytes) -> None:
+    content = append(mini, SLOTS, [("Établissement", None, "Jeudi", None, None)])
+
+    result = preview(content)
+
+    assert result.errors == []
+    assert result.instance is not None
+    assert {(s.day.value, s.period) for s in result.instance.grid.closed} == {
+        ("THU", p) for p in range(4)
+    }
+
+
 @pytest.mark.parametrize(
     ("sheet", "cells", "expected"),
     [
@@ -486,6 +517,16 @@ def test_ambiguous_case_is_not_corrected(mini: bytes) -> None:
         (SLOTS, {"A3": "Classe"}, ("excel_unknown_resource_type", SLOTS, 3, "A")),
         (SLOTS, {"B3": "T9"}, ("excel_unknown_resource", SLOTS, 3, "B")),
         (SLOTS, {"E3": "Peut-être"}, ("excel_invalid_nature", SLOTS, 3, "E")),
+        (
+            SLOTS,
+            {"A3": "Établissement"},
+            ("excel_establishment_without_id", SLOTS, 3, "B"),
+        ),
+        (
+            SLOTS,
+            {"A3": "Etablissement", "B3": None, "E3": "À éviter"},
+            ("excel_avoid_only_teacher", SLOTS, 3, "E"),
+        ),
         (
             SLOTS,
             {"A3": "Salle", "B3": "R1", "E3": "À éviter"},
@@ -525,6 +566,11 @@ def test_reader_errors(
         (GRID, {"C3": "Non"}, ("value_error", GRID, 3, "C")),  # first period after a pause
         (GRID, {"B3": "10:30"}, ("value_error", GRID, 4, "A")),  # starts before 3 ends
         (GRID, {"E7": "Lundi"}, ("value_error", GRID, 7, "E")),  # day twice
+        (  # closed slot after the last period
+            SLOTS,
+            {"A3": "Établissement", "B3": None, "D3": 9},
+            ("value_error", SLOTS, 3, "D"),
+        ),
     ],
 )
 def test_model_errors_are_located(

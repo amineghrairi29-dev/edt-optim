@@ -44,6 +44,7 @@ def test_deleting_an_establishment_deletes_its_data(client: TestClient) -> None:
 def test_grid_round_trip(client: TestClient) -> None:
     eid = new_establishment(client)
     grid = sample("mini.json")["grid"]
+    grid["closed"] = [{"day": "FRI", "period": 3}, {"day": "MON", "period": 2}]
 
     assert_problem(client.get(f"/establishments/{eid}/grid"), 404, "not-found")
     assert client.put(f"/establishments/{eid}/grid", json=grid).status_code == 200
@@ -51,6 +52,7 @@ def test_grid_round_trip(client: TestClient) -> None:
     stored = client.get(f"/establishments/{eid}/grid").json()
     assert stored["days"] == grid["days"]
     assert len(stored["periods"]) == len(grid["periods"])
+    assert stored["closed"] == [{"day": "MON", "period": 2}, {"day": "FRI", "period": 3}]
 
 
 def test_invalid_grid_is_refused(client: TestClient) -> None:

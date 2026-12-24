@@ -59,7 +59,9 @@
           "TEACHER_GAP",
           "TEACHER_DAY",
           "TEACHER_AVOID",
-          "LESSON_SPREAD"
+          "LESSON_SPREAD",
+          "LATE_SLOT",
+          "SATURDAY"
         ],
         "title": "Criterion",
         "type": "string"
@@ -814,7 +816,7 @@
         "description": "Complete solver input.",
         "properties": {
           "grid": {
-            "$ref": "#/components/schemas/TimeGrid"
+            "$ref": "#/components/schemas/TimeGrid-Output"
           },
           "groups": {
             "items": {
@@ -932,7 +934,9 @@
             "$ref": "#/components/schemas/Weights",
             "default": {
               "group_gap": 10,
+              "late_slot": 0,
               "lesson_spread": 2,
+              "saturday": 0,
               "teacher_avoid": 4,
               "teacher_day": 8,
               "teacher_gap": 6
@@ -1631,7 +1635,7 @@
       },
       "Penalty": {
         "additionalProperties": false,
-        "description": "One penalised unit, with what it refers to (to explain it and show it on a timetable).\n\n- GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,\n  and the sessions just before and after the gap. Student gaps are counted per atom:\n  ``subgroup_id`` names the subgroup (``group_id`` its group), or is None for a group\n  without subgroups;\n- TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;\n- TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;\n- LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.",
+        "description": "One penalised unit, with what it refers to (to explain it and show it on a timetable).\n\n- GROUP_GAP / TEACHER_GAP: ``group_id`` or ``teacher_id``, the free ``day``/``period``,\n  and the sessions just before and after the gap. Student gaps are counted per atom:\n  ``subgroup_id`` names the subgroup (``group_id`` its group), or is None for a group\n  without subgroups;\n- TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;\n- TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;\n- LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days;\n- LATE_SLOT: ``lesson_id``, ``day``, the last ``period`` of the day and the session;\n- SATURDAY: ``lesson_id``, ``day`` (Saturday), one ``period`` of the session and the\n  session (one penalty per period).",
         "properties": {
           "criterion": {
             "$ref": "#/components/schemas/Criterion"
@@ -3376,10 +3380,54 @@
         "title": "TileName",
         "type": "string"
       },
-      "TimeGrid": {
+      "TimeGrid-Input": {
         "additionalProperties": false,
-        "description": "The weekly grid: which days are worked and the periods of each day.\n\nPeriods are split into blocks (e.g. morning / afternoon). A multi-period session\nmust fit inside one block so it never spans a break.",
+        "description": "The weekly grid: which days are worked and the periods of each day.\n\nPeriods are split into blocks (e.g. morning / afternoon). A multi-period session\nmust fit inside one block so it never spans a break.\n\n``closed``: slots where the establishment holds no session at all (e.g. Saturday\nafternoon), a hard rule for every lesson.",
         "properties": {
+          "closed": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TimeSlot"
+            },
+            "title": "Closed",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Period"
+            },
+            "minItems": 1,
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "periods"
+        ],
+        "title": "TimeGrid",
+        "type": "object"
+      },
+      "TimeGrid-Output": {
+        "additionalProperties": false,
+        "description": "The weekly grid: which days are worked and the periods of each day.\n\nPeriods are split into blocks (e.g. morning / afternoon). A multi-period session\nmust fit inside one block so it never spans a break.\n\n``closed``: slots where the establishment holds no session at all (e.g. Saturday\nafternoon), a hard rule for every lesson.",
+        "properties": {
+          "closed": {
+            "items": {
+              "$ref": "#/components/schemas/TimeSlot"
+            },
+            "title": "Closed",
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/Day"
@@ -3472,10 +3520,22 @@
             "title": "Group Gap",
             "type": "integer"
           },
+          "late_slot": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Late Slot",
+            "type": "integer"
+          },
           "lesson_spread": {
             "default": 2,
             "minimum": 0.0,
             "title": "Lesson Spread",
+            "type": "integer"
+          },
+          "saturday": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Saturday",
             "type": "integer"
           },
           "teacher_avoid": {
@@ -4971,7 +5031,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TimeGrid"
+                  "$ref": "#/components/schemas/TimeGrid-Output"
                 }
               }
             },
@@ -5086,7 +5146,7 @@
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/TimeGrid"
+                "$ref": "#/components/schemas/TimeGrid-Input"
               }
             }
           },
@@ -5097,7 +5157,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TimeGrid"
+                  "$ref": "#/components/schemas/TimeGrid-Output"
                 }
               }
             },

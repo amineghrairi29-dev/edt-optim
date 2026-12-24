@@ -27,6 +27,7 @@ from pydantic import (
     StringConstraints,
     ValidationError,
     ValidationInfo,
+    field_serializer,
     field_validator,
     model_validator,
 )
@@ -124,6 +125,10 @@ class TimeGrid(FrozenModel):
                 {"summary": "; ".join(errors), "grid_problems": problems},
             )
         return self
+
+    @field_serializer("closed")
+    def _closed_in_week_order(self, closed: frozenset[TimeSlot]) -> list[TimeSlot]:
+        return _sorted_slots(closed)
 
     @property
     def blocks(self) -> tuple[tuple[int, ...], ...]:

@@ -294,6 +294,7 @@ LESSONS = Sheet(
 
 RESOURCE_TEACHER, RESOURCE_ROOM, RESOURCE_GROUP = "Enseignant", "Salle", "Groupe"
 RESOURCE_SECTION, RESOURCE_SUBGROUP = "Section", "Sous-groupe"
+RESOURCE_ESTABLISHMENT = "Établissement"  # a closed slot: nobody has a session there
 NATURE_UNAVAILABLE, NATURE_AVOID = "Indisponible", "À éviter"
 
 SLOTS = Sheet(
@@ -303,14 +304,15 @@ SLOTS = Sheet(
             "resource",
             "Ressource",
             16,
-            note="Enseignant, Salle, Section, Groupe ou Sous-groupe.",
+            note="Enseignant, Salle, Section, Groupe, Sous-groupe, ou Établissement "
+            "(créneau fermé : personne n'a cours).",
             aliases=("Type", "Type de ressource"),
         ),
         Column(
             "id",
             "Identifiant",
             16,
-            note="Identifiant de la ressource, dans sa feuille.",
+            note="Identifiant de la ressource, dans sa feuille. Vide pour Établissement.",
             aliases=("Id", "Code"),
             is_id=True,
         ),
@@ -342,6 +344,8 @@ WEIGHT_LABELS = {
     "teacher_day": "Jours de présence des enseignants",
     "teacher_avoid": "Vœux des enseignants (créneaux à éviter)",
     "lesson_spread": "Séances d'un cours sur des jours consécutifs",
+    "late_slot": "Séances sur le dernier créneau de la journée",
+    "saturday": "Séances le samedi (par créneau)",
 }
 assert set(WEIGHT_LABELS) == set(Weights.model_fields)
 

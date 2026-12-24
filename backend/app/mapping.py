@@ -120,6 +120,7 @@ def grid_data(row: db.TimeGrid) -> dict[str, Any]:
             {"start": p.start.isoformat(), "end": p.end.isoformat(), "starts_block": p.starts_block}
             for p in row.periods
         ],
+        "closed": list(row.closed or []),
     }
 
 
@@ -217,6 +218,10 @@ def write_grid(session: Session, establishment_id: uuid.UUID, grid: sm.TimeGrid)
         db.TimeGrid(
             establishment_id=establishment_id,
             days=[d.value for d in grid.days],
+            closed=[
+                {"day": s.day.value, "period": s.period}
+                for s in sorted(grid.closed, key=lambda s: (list(sm.Day).index(s.day), s.period))
+            ],
             periods=[
                 db.Period(index=i, start=p.start, end=p.end, starts_block=p.starts_block)
                 for i, p in enumerate(grid.periods)

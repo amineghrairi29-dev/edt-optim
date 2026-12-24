@@ -22,6 +22,7 @@ from app.excel.upload import RejectedFileError
 from solver.legacy import section_id_for
 from solver.models import (
     CONSISTENCY_ERROR,
+    GRID_CLOSED_OUTSIDE,
     GRID_DUPLICATE_DAY,
     GRID_FIRST_NOT_BLOCK,
     GRID_OVERLAP,
@@ -121,6 +122,7 @@ _RESOURCES = {
     "sous groupe": "subgroup",
     "sous groupes": "subgroup",
     "sousgroupe": "subgroup",
+    "etablissement": "establishment",
 }
 _NATURES = {
     "indisponible": "unavailable",
@@ -173,6 +175,7 @@ class _Reader:
         self.rows: dict[tuple[str | int, ...], _Row] = {}  # Instance loc -> source row
         self.failed: list[tuple[str | int, ...]] = []  # locs already reported by the reader
         self.slots: list[_SlotRow] = []
+        self.closed_rows: list[tuple[TimeSlot, _Row]] = []  # the establishment's closed slots
         self.period_starts: list[time | None] = []
         self.day_rows: list[tuple[Day, _Row]] = []
         self.titles: dict[str, str] = {}  # layout sheet name -> title in the workbook
@@ -521,6 +524,9 @@ class _Reader:
         for at, raw in self._read(layout.SLOTS, ws):
             loc: tuple[str | int, ...] = ("slots", at.row)
             resource = self.cell(at, raw, "resource", _resource, loc)
+            if resource == "establishment":
+                self._closed_slot(at, raw, loc)
+                continue
             ident = self.cell(at, raw, "id", vals.identifier, loc)
             if ident is not None:
                 self._number_id(at, "id", raw["id"])
@@ -558,6 +564,36 @@ class _Reader:
                 slot = TimeSlot(day=day, period=period)
                 target.setdefault(nature, []).append({"day": day.value, "period": period})
                 self.slots.append(_SlotRow(resource, target["id"], nature, slot, at))
+
+    def _closed_slot(self, at: _Row, raw: dict[str, Any], loc: tuple[str | int, ...]) -> None:
+        """A row of the establishment: slots closed to everyone (the grid's ``closed``)."""
+        if not vals.is_blank(raw.get("id")):
+            self.error(
+                "excel_establishment_without_id",
+                "a closed slot of the establishment takes no identifier",
+                at,
+                "id",
+                value=vals.text(raw.get("id")),
+            )
+            return
+        day = self.cell(at, raw, "day", vals.day, loc)
+        nature = self.optional(at, raw, "nature", _nature, loc) or "unavailable"
+        periods = self._slot_periods(at, raw)
+        if nature == "avoid":
+            self.error(
+                "excel_avoid_only_teacher",
+                "only a teacher can avoid a slot",
+                at,
+                "nature",
+                value=vals.text(raw.get("nature")),
+            )
+            return
+        if day is None or periods is None or "grid" not in self.data:
+            return
+        closed = self.data["grid"].setdefault("closed", [])
+        for period in periods:
+            closed.append({"day": day.value, "period": period})
+            self.closed_rows.append((TimeSlot(day=day, period=period), at))
 
     def _slot_periods(self, at: _Row, raw: dict[str, Any]) -> list[int] | None:
         value = raw.get("period")
@@ -711,13 +747,18 @@ class _Reader:
         problems = ctx.get("grid_problems")
         if len(loc) == 1 and problems:
             for problem in problems:
-                if problem["kind"] == GRID_DUPLICATE_DAY:
+                if problem["kind"] == GRID_CLOSED_OUTSIDE:
+                    slot = TimeSlot(day=Day(problem["day"]), period=problem["period"])
+                    for closed, row in self.closed_rows:
+                        if closed == slot:
+                            self.error(code, message, row, "period")
+                elif problem["kind"] == GRID_DUPLICATE_DAY:
                     rows = [r for d, r in self.day_rows if d.value == problem["day"]]
                     for again in rows[1:]:
                         self.error(code, message, again, "day", value=problem["day"])
                 else:
                     key = "starts_block" if problem["kind"] == GRID_FIRST_NOT_BLOCK else "start"
-                    assert problem["kind"] in (GRID_FIRST_NOT_BLOCK, GRID_OVERLAP)
+                    assert problem["kind"] in (GRID_FIRST_NOT_BLOCK, GRID_OVERLAP), problem
                     period = self.rows.get(("grid", "periods", problem["period"]))
                     self.error(code, message, period or layout.GRID, key if period else None)
             return
@@ -815,7 +856,8 @@ def _resource(value: Any) -> str:
     if found is None:
         raise vals.CellError(
             "excel_unknown_resource_type",
-            f"Enseignant, Salle, Section, Groupe or Sous-groupe expected, got '{vals.text(value)}'",
+            "Enseignant, Salle, Section, Groupe, Sous-groupe or Établissement expected, "
+            f"got '{vals.text(value)}'",
         )
     return found
 

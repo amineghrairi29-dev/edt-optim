@@ -125,6 +125,7 @@ def _validations(wb: Workbook, sheets: dict[str, Worksheet]) -> None:
             layout.RESOURCE_SECTION,
             layout.RESOURCE_GROUP,
             layout.RESOURCE_SUBGROUP,
+            layout.RESOURCE_ESTABLISHMENT,
         )
     )
     session_kinds = ",".join(k.value for k in SessionKind)
@@ -262,6 +263,12 @@ def _rows(data: dict[str, Any]) -> dict[str, list[Sequence[Any]]]:
             *slot_rows(layout.RESOURCE_GROUP, groups, "unavailable", layout.NATURE_UNAVAILABLE),
             *slot_rows(
                 layout.RESOURCE_SUBGROUP, subgroups, "unavailable", layout.NATURE_UNAVAILABLE
+            ),
+            *slot_rows(  # closed slots: no identifier
+                layout.RESOURCE_ESTABLISHMENT,
+                [{"id": None, "closed": grid.get("closed", [])}],
+                "closed",
+                layout.NATURE_UNAVAILABLE,
             ),
         ],
         layout.SESSION_KINDS.name: _session_kind_rows(

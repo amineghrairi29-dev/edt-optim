@@ -219,6 +219,10 @@ class TimeGrid(Base):
 
     establishment_id: Mapped[uuid.UUID] = _establishment_fk()
     days: Mapped[list[str]] = mapped_column(ARRAY(String(3)))
+    # Slots where the establishment holds no session: [{"day": "SAT", "period": 3}, ...]
+    closed: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
 
     periods: Mapped[list[Period]] = relationship(
         order_by="Period.index",

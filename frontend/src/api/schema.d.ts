@@ -1055,7 +1055,7 @@ export interface components {
          * Criterion
          * @enum {string}
          */
-        Criterion: "GROUP_GAP" | "TEACHER_GAP" | "TEACHER_DAY" | "TEACHER_AVOID" | "LESSON_SPREAD";
+        Criterion: "GROUP_GAP" | "TEACHER_GAP" | "TEACHER_DAY" | "TEACHER_AVOID" | "LESSON_SPREAD" | "LATE_SLOT" | "SATURDAY";
         /**
          * CriterionScore
          * @description ``count`` and ``penalty`` cover the whole cycle; ``count_a`` / ``count_b`` split
@@ -1413,7 +1413,7 @@ export interface components {
          * @description Complete solver input.
          */
         Instance: {
-            grid: components["schemas"]["TimeGrid"];
+            grid: components["schemas"]["TimeGrid-Output"];
             /** Groups */
             groups: components["schemas"]["Group"][];
             /** Lessons */
@@ -1497,7 +1497,9 @@ export interface components {
             /**
              * @default {
              *       "group_gap": 10,
+             *       "late_slot": 0,
              *       "lesson_spread": 2,
+             *       "saturday": 0,
              *       "teacher_avoid": 4,
              *       "teacher_day": 8,
              *       "teacher_gap": 6
@@ -1772,7 +1774,10 @@ export interface components {
          *       without subgroups;
          *     - TEACHER_DAY: ``teacher_id``, ``day`` and the teacher's sessions that day;
          *     - TEACHER_AVOID: ``teacher_id``, the avoided ``day``/``period`` and the session on it;
-         *     - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days.
+         *     - LESSON_SPREAD: ``lesson_id``, the first ``day`` and the sessions of both days;
+         *     - LATE_SLOT: ``lesson_id``, ``day``, the last ``period`` of the day and the session;
+         *     - SATURDAY: ``lesson_id``, ``day`` (Saturday), one ``period`` of the session and the
+         *       session (one penalty per period).
          */
         Penalty: {
             criterion: components["schemas"]["Criterion"];
@@ -2513,8 +2518,34 @@ export interface components {
          *
          *     Periods are split into blocks (e.g. morning / afternoon). A multi-period session
          *     must fit inside one block so it never spans a break.
+         *
+         *     ``closed``: slots where the establishment holds no session at all (e.g. Saturday
+         *     afternoon), a hard rule for every lesson.
          */
-        TimeGrid: {
+        "TimeGrid-Input": {
+            /**
+             * Closed
+             * @default []
+             */
+            closed: components["schemas"]["TimeSlot"][];
+            /** Days */
+            days: components["schemas"]["Day"][];
+            /** Periods */
+            periods: components["schemas"]["Period"][];
+        };
+        /**
+         * TimeGrid
+         * @description The weekly grid: which days are worked and the periods of each day.
+         *
+         *     Periods are split into blocks (e.g. morning / afternoon). A multi-period session
+         *     must fit inside one block so it never spans a break.
+         *
+         *     ``closed``: slots where the establishment holds no session at all (e.g. Saturday
+         *     afternoon), a hard rule for every lesson.
+         */
+        "TimeGrid-Output": {
+            /** Closed */
+            closed?: components["schemas"]["TimeSlot"][];
             /** Days */
             days: components["schemas"]["Day"][];
             /** Periods */
@@ -2564,10 +2595,20 @@ export interface components {
              */
             group_gap: number;
             /**
+             * Late Slot
+             * @default 0
+             */
+            late_slot: number;
+            /**
              * Lesson Spread
              * @default 2
              */
             lesson_spread: number;
+            /**
+             * Saturday
+             * @default 0
+             */
+            saturday: number;
             /**
              * Teacher Avoid
              * @default 4
@@ -3808,7 +3849,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeGrid"];
+                    "application/json": components["schemas"]["TimeGrid-Output"];
                 };
             };
             /** @description Not signed in, or the session expired */
@@ -3869,7 +3910,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TimeGrid"];
+                "application/json": components["schemas"]["TimeGrid-Input"];
             };
         };
         responses: {
@@ -3879,7 +3920,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimeGrid"];
+                    "application/json": components["schemas"]["TimeGrid-Output"];
                 };
             };
             /** @description Not signed in, or the session expired */
