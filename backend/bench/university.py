@@ -21,6 +21,13 @@ name here is generic, nothing comes from a real person):
 Feasibility by construction, as in ``bench.realistic``: a timetable is planted first,
 lessons keep the sessions that could be placed, unavailabilities are drawn only on slots
 the planted timetable leaves free.
+
+With ``fortnightly`` (size "U-Q"), a realistic share of sessions is held every other
+week, as in the published timetable (about 3.5 % of sessions marked Q there): one unit of
+each master (14 h lectures, 7 h tutorials) becomes a fortnightly 3-hour block, and the last
+lecture unit of the one-group third-year economics sections a fortnightly lecture. Lessons
+are then given in hours per semester (the default rhythm table converts them) whenever all
+their sessions could be planted. Without it, the random draws are unchanged.
 """
 
 import random
@@ -28,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from bench.realistic import GeneratedCase, GenerationStats
-from solver.models import Day, Instance
+from solver.models import DEFAULT_RHYTHMS, Day, Instance, Week
 from solver.result import Assignment
 
 _DAYS = [Day.MON, Day.TUE, Day.WED, Day.THU, Day.FRI, Day.SAT]
@@ -93,11 +100,19 @@ class _Lesson:
     own_room_kind: str | None  # set on the lesson
     sessions: int
     duration: int
+    fortnightly: bool = False  # its sessions are held every other week
     teacher: _Teacher | None = None
-    planted: list[tuple[Day, int, str]] = field(default_factory=list)
+    # (week, day, start, room); week None for a weekly session
+    planted: list[tuple[Week | None, Day, int, str]] = field(default_factory=list)
+
+    @property
+    def load(self) -> int:
+        """Periods a week, on average over the two-week cycle (rounded up)."""
+        periods = self.sessions * self.duration
+        return (periods + 1) // 2 if self.fortnightly else periods
 
 
-def generate(seed: int) -> GeneratedCase:
+def generate(seed: int, *, fortnightly: bool = False) -> GeneratedCase:
     rng = random.Random(seed)
     sections: list[dict[str, Any]] = []
     groups: list[dict[str, Any]] = []
@@ -120,6 +135,7 @@ def generate(seed: int) -> GeneratedCase:
         sessions: int,
         duration: int = 1,
         own_room_kind: str | None = None,
+        every_other_week: bool = False,
     ) -> None:
         lessons.append(
             _Lesson(
@@ -134,6 +150,7 @@ def generate(seed: int) -> GeneratedCase:
                 own_room_kind=own_room_kind,
                 sessions=sessions,
                 duration=duration,
+                fortnightly=every_other_week and fortnightly,
             )
         )
 
@@ -192,6 +209,7 @@ def generate(seed: int) -> GeneratedCase:
                     "standard" if one_group else "amphi",
                     sessions=2 if u < 5 else 1,
                     own_room_kind="standard" if one_group else None,
+                    every_other_week=track == "ECO" and year == 3 and u == 6,
                 )
                 if u >= 5:
                     continue
@@ -234,7 +252,8 @@ def generate(seed: int) -> GeneratedCase:
         sections.append({"id": section_id, "name": f"M{year} {kind_name} {m // 2 + 1}"})
         groups.append({"id": group_id, "name": "Groupe 1", "section_id": section_id, "size": size})
         families = _FAMILIES["MASTER"]
-        for u in range(rng.randint(5, 6)):
+        n_units = rng.randint(5, 6)
+        for u in range(n_units):
             family = families[(m + u) % len(families)]
             sid = subject(
                 f"M{m // 2 + 1:02d}{year}-U{u + 1}",
@@ -251,6 +270,7 @@ def generate(seed: int) -> GeneratedCase:
                 "standard",
                 1,
                 duration=2,
+                every_other_week=u == n_units - 1,
             )
         if m % 6 == 0:  # a workshop in a computer lab
             sid = subject(f"M{m // 2 + 1:02d}{year}-AT", "Atelier")
@@ -262,7 +282,7 @@ def generate(seed: int) -> GeneratedCase:
     teachers = _teachers(rng, lessons)
 
     # --- planted timetable -------------------------------------------------------------
-    busy: set[tuple[str, Day, int]] = set()
+    busy: set[tuple[str, Week, Day, int]] = set()  # a weekly session fills both weeks
     dropped = 0
     order = sorted(
         lessons,
@@ -293,7 +313,7 @@ def generate(seed: int) -> GeneratedCase:
                 "teacher_id": ls.teacher.id if ls.teacher else "",
                 "kind": ls.kind,
                 **({"room_kind": ls.own_room_kind} if ls.own_room_kind else {}),
-                "sessions_per_week": len(ls.planted),
+                **_rhythm(ls, in_hours=fortnightly),
                 "duration": ls.duration,
             }
             for ls in kept
@@ -301,18 +321,25 @@ def generate(seed: int) -> GeneratedCase:
     }
     instance = Instance.model_validate(data)
 
-    week = list(Day)
+    days = list(Day)
     solution = tuple(
-        Assignment(lesson_id=ls.id, session_index=i, day=day, start_period=start, room_id=room)
+        Assignment(
+            lesson_id=ls.id,
+            session_index=i,
+            day=day,
+            start_period=start,
+            room_id=room,
+            week=week,
+        )
         for ls in kept
-        for i, (day, start, room) in enumerate(
-            sorted(ls.planted, key=lambda s: (week.index(s[0]), s[1]))
+        for i, (week, day, start, room) in enumerate(
+            sorted(ls.planted, key=lambda s: (s[0] is not None, s[0] or "", days.index(s[1]), s[2]))
         )
     )
     n_slots = len(_DAYS) * len(_PERIODS)
     stats = GenerationStats(
         sessions=len(solution),
-        periods=sum(ls.sessions_per_week * ls.duration for ls in instance.lessons),
+        periods=sum(ls.session_count * ls.duration for ls in instance.lessons),
         dropped_sessions=dropped,
         teacher_unavailable_pct=100
         * sum(len(t.unavailable) for t in instance.teachers)
@@ -354,7 +381,7 @@ def _teachers(rng: random.Random, lessons: list[_Lesson]) -> list[_Teacher]:
     spare capacity (biggest lessons first)."""
     demand: dict[str, int] = {}
     for ls in lessons:
-        demand[ls.family] = demand.get(ls.family, 0) + ls.sessions * ls.duration
+        demand[ls.family] = demand.get(ls.family, 0) + ls.load
     teachers: list[_Teacher] = []
     for family, need in sorted(demand.items()):
         covered = 0
@@ -374,8 +401,8 @@ def _teachers(rng: random.Random, lessons: list[_Lesson]) -> list[_Teacher]:
                 )
             )
             covered += capacity
-    for lesson in sorted(lessons, key=lambda ls: -ls.sessions * ls.duration):
-        need = lesson.sessions * lesson.duration
+    for lesson in sorted(lessons, key=lambda ls: -ls.load):
+        need = lesson.load
         pool = [t for t in teachers if lesson.family in t.families]
         roomy = [t for t in pool if t.capacity - t.load >= need]
         teacher = max(roomy or pool, key=lambda t: t.capacity - t.load)
@@ -388,7 +415,7 @@ def _plant(
     rng: random.Random,
     lesson: _Lesson,
     rooms: list[dict[str, Any]],
-    busy: set[tuple[str, Day, int]],
+    busy: set[tuple[str, Week, Day, int]],
 ) -> None:
     assert lesson.teacher is not None
     teacher = lesson.teacher
@@ -404,31 +431,61 @@ def _plant(
         for room in compatible
     ]
     rng.shuffle(options)
-    used_days: set[Day] = set()
-    for day, start, room in options:
+    weekly: list[tuple[Week | None, Day, int, str]] = [(None, *o) for o in options]
+    if lesson.fortnightly:  # one more draw, only for these lessons
+        weekly = [(rng.choice(list(Week)), *o) for o in options]
+    used: set[tuple[Week, Day]] = set()
+    for week, day, start, room in weekly:
         if len(lesson.planted) == lesson.sessions:
             break
+        weeks = tuple(Week) if week is None else (week,)
         covered = range(start, start + lesson.duration)
-        owners = (teacher.id, room, *lesson.atoms)
+        keys = [
+            (o, w, day, p)
+            for o in (teacher.id, room, *lesson.atoms)
+            for w in weeks
+            for p in covered
+        ]
         if (
-            day in used_days
+            any((w, day) in used for w in weeks)
             or any((day, p) in _CLOSED for p in covered)
-            or any((o, day, p) in busy for o in owners for p in covered)
+            or any(k in busy for k in keys)
         ):
             continue
-        busy.update((o, day, p) for o in owners for p in covered)
-        used_days.add(day)
-        lesson.planted.append((day, start, room))
+        busy.update(keys)
+        used.update((w, day) for w in weeks)
+        lesson.planted.append((week, day, start, room))
+
+
+def _rhythm(lesson: _Lesson, *, in_hours: bool) -> dict[str, Any]:
+    """Sessions of a planted lesson: in hours per semester when asked and all its sessions
+    could be planted (a line of the default rhythm table), else counted."""
+    planted = len(lesson.planted)
+    weekly, every_other = (0, planted) if lesson.fortnightly else (planted, 0)
+    if in_hours and planted == lesson.sessions:
+        # The observed lines (not to confirm); for fortnightly sessions, 14 h rather than 7.
+        volumes = [
+            line.volume_h
+            for line in DEFAULT_RHYTHMS
+            if (line.sessions_per_week, line.fortnightly_sessions) == (weekly, every_other)
+            and not line.to_confirm
+        ]
+        if volumes:
+            return {"volume_h": max(volumes) * lesson.duration}
+    return {
+        "sessions_per_week": weekly,
+        **({"fortnightly_sessions": every_other} if every_other else {}),
+    }
 
 
 def _teacher_rows(
-    rng: random.Random, teachers: list[_Teacher], busy: set[tuple[str, Day, int]]
+    rng: random.Random, teachers: list[_Teacher], busy: set[tuple[str, Week, Day, int]]
 ) -> list[dict[str, Any]]:
     rows = []
     for t in teachers:
         unavailable: list[tuple[Day, int]] = []
         for day in _DAYS:
-            free = [p for p in range(len(_PERIODS)) if (t.id, day, p) not in busy]
+            free = [p for p in range(len(_PERIODS)) if _free(busy, t.id, day, p)]
             if t.part_time and day not in t.days:
                 unavailable += [(day, p) for p in free]
             elif not t.part_time:
@@ -452,11 +509,15 @@ def _teacher_rows(
 
 
 def _sparse(
-    rng: random.Random, res_id: str, busy: set[tuple[str, Day, int]], rate: float
+    rng: random.Random, res_id: str, busy: set[tuple[str, Week, Day, int]], rate: float
 ) -> list[dict[str, Any]]:
     return [
         {"day": day.value, "period": p}
         for day in _DAYS
         for p in range(len(_PERIODS))
-        if (res_id, day, p) not in busy and (day, p) not in _CLOSED and rng.random() < rate
+        if _free(busy, res_id, day, p) and (day, p) not in _CLOSED and rng.random() < rate
     ]
+
+
+def _free(busy: set[tuple[str, Week, Day, int]], res_id: str, day: Day, p: int) -> bool:
+    return all((res_id, w, day, p) not in busy for w in Week)

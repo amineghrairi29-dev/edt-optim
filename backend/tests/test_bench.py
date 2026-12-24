@@ -2,7 +2,7 @@
 
 from bench.realistic import Size, generate
 from solver.cpsat import solve
-from solver.models import Instance
+from solver.models import Instance, Week
 from solver.verify import verify
 
 
@@ -39,3 +39,17 @@ def test_u_instance_has_the_school_shape_and_a_valid_planted_timetable() -> None
     assert {ls.kind.value for ls in instance.lessons} == {"C", "TD", "TP", "CI"}
     assert any(ls.duration == 2 for ls in instance.lessons)  # master blocks of 3 hours
     assert generate(Size.U, seed=1) == case
+
+
+def test_u_q_adds_a_realistic_share_of_fortnightly_sessions_given_in_hours() -> None:
+    case = generate(Size.U_Q, seed=1)
+    instance = case.instance
+    fortnightly = sum(ls.fortnightly_sessions for ls in instance.lessons)
+
+    assert verify(instance, case.solution) == []
+    assert instance.cycle == (Week.A, Week.B)
+    assert 0.02 <= fortnightly / len(case.solution) <= 0.05  # about 3.5 % in the timetable
+    assert any(ls.volume_h is not None and ls.fortnightly_sessions for ls in instance.lessons)
+    assert all(ls.volume_h is not None for ls in instance.lessons if ls.duration == 1)
+    # The same school otherwise.
+    assert len(instance.groups) == len(generate(Size.U, seed=1).instance.groups)

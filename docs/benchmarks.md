@@ -180,3 +180,55 @@ vérificateur OK.
 
 Reproduire : script ponctuel, non versionné (`solve(..., time_limit_s=600, mode=AUTO)` sur
 `generate(Size.U, 1)`).
+
+## Taille U-Q : séances par quinzaine et volumes (étape A2)
+
+Même école que la taille U (mêmes groupes, salles, enseignants à la graine près), avec une
+part réaliste de séances une semaine sur deux, comme dans l'emploi du temps analysé (environ
+3,5 % des séances marquées Q) : une unité par master (blocs de 3 h une semaine sur deux) et le
+dernier cours magistral des trois sections d'économie de L3 à un groupe. Les cours sont saisis
+en heures par semestre (42, 21, 14 h, ou le double pour les blocs de 3 h) et convertis par la
+table des rythmes par défaut.
+
+Le cycle compte alors deux semaines : l'objectif et la borne couvrent A + B. Pour comparer avec
+la taille U, il faut les diviser par 2 (score affiché = moyenne par semaine).
+
+Reproduire : `cd backend && python -m bench.run --sizes U-Q --modes auto --block u-q`.
+
+<!-- bench-u-q:start -->
+_Mesuré le 2026-12-24 - limite 120 s, 8 workers, seeds 1, 2, 3, modes auto._
+
+Machine : Intel64 Family 6 Model 186 Stepping 2, GenuineIntel, 16 cœurs logiques, Windows 11, Python 3.14.11, OR-Tools 9.15.6755.
+
+| Taille | Seed | Mode | Repli | Séances | Variables | Contraintes | Construction (s) | 1re sol. (s) | Obj @10 s | Obj @30 s | Obj @120 s | Statut final | Borne | Gap | Score planté | verify |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| U-Q | 1 | auto | non | 770 | 37752 | 44817 | 1.0 | 3.1 | 8056 | 6354 | 5550 | FEASIBLE | 3588 | 35.4 % | 22134 | OK |
+| U-Q | 2 | auto | non | 766 | 37275 | 43903 | 1.0 | 3.0 | 7650 | 5996 | 5158 | FEASIBLE | 3304 | 35.9 % | 21466 | OK |
+| U-Q | 3 | auto | non | 766 | 36585 | 43435 | 1.1 | 3.3 | 8876 | 6286 | 5184 | FEASIBLE | 3468 | 33.1 % | 21676 | OK |
+
+Replis sur le modèle direct : 0 / 3 runs auto.
+<!-- bench-u-q:end -->
+
+Lecture, ramenée à une semaine (objectif ÷ 2), face à la taille U mesurée dans les mêmes
+conditions (120 s, auto) :
+
+| Seed | U @120 s | U-Q @120 s ÷ 2 | Écart | Borne U | Borne U-Q ÷ 2 |
+|---|---|---|---|---|---|
+| 1 | 2558 | 2775 | +8 % | 1904 | 1794 |
+| 2 | 2578 | 2579 | 0 % | 1880 | 1652 |
+| 3 | 2598 | 2592 | 0 % | 1904 | 1734 |
+
+- Les séances Q coûtent peu : à 120 s, deux graines sur trois donnent la même qualité par
+  semaine ; la graine 1 reste 8 % au-dessus. Un run long de la graine 1 (300 s, mesuré à
+  part avec `--time-limit 300 --checkpoints 30 120 300 --no-write`) donne 6550 / 5324 / 4816,
+  soit 3275 / 2662 / 2408 par semaine, contre 3094 / 2654 / 2458 pour U aux mêmes instants :
+  l'écart de la graine 1 à 120 s est surtout la variance d'un run (5550 puis 5324 au même
+  instant, même graine).
+- Le modèle grossit : environ 37 000 variables et 44 000 contraintes, contre 34 000 et
+  38 000 (un cours Q a une variable par semaine et par départ ; les contraintes de conflit
+  et de Hall existent pour A et pour B). La construction reste à 1 s, la première solution à
+  3 s.
+- Le gap affiché est plus large à 120 s (33 à 36 %, contre 26 % environ) : la borne par
+  semaine est un peu plus basse (1650 à 1800 contre 1900), le solveur ayant deux semaines à
+  prouver. À 300 s il revient à 25,6 %.
+- Aucun repli sur le modèle direct, 0 violation au vérificateur sur tous les runs.
