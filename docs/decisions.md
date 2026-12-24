@@ -1112,3 +1112,58 @@ L'expérience sur la taille U (600 s, `docs/benchmarks.md`) montre un écart à 
   prend ce libellé (FR et AR) dès qu'une solution a été reçue. Même appel (`cancel`) : le
   worker arrête la recherche et enregistre la meilleure solution trouvée, vérifiée, avec la
   raison `CANCELLED`. Avant la première solution, il reste « Annuler ».
+
+## 2026-12-24 — Volumes semestriels et séances une semaine sur deux (étape A2)
+
+### Modélisation dans le solveur
+- **Cycle de deux semaines** : une instance avec au moins une séance Q (`fortnightly_sessions`)
+  a `cycle = 2` ; chaque candidat porte une semaine (A ou B). Une séance hebdomadaire occupe
+  ses créneaux dans les deux semaines, une séance Q dans une seule, choisie par le solveur. La
+  clé de conflit devient (atome / enseignant / salle, semaine, jour, période).
+- **Condition de Hall par semaine** : la première phase (affectation des salles) et le contrôle
+  de capacité raisonnent semaine par semaine ; les deux phases restent exactes (même optimum
+  que le modèle direct, vérifié par les tests d'égalité).
+- **Rupture de symétrie** : A et B sont interchangeables ; la première séance Q est placée en
+  semaine A, ce qui divise l'espace de recherche par deux sans perdre de solution.
+- **Vérificateur et score** indépendants, calculés semaine par semaine (`ViolationKind.BAD_WEEK`
+  pour une séance hebdomadaire mal étiquetée ou une Q sans semaine).
+- Sans séance Q, `cycle = 1` : le modèle, le score et les sorties sont exactement ceux d'avant.
+
+### Score affiché
+L'objectif du solveur reste la somme A + B (entier). Le score affiché (rapport, historique,
+interface, exports) est la moyenne par semaine, (A + B) / 2, avec une décimale si besoin
+(« 76,5 par semaine »), pour rester comparable aux générations sans Q. Le détail A / B reste
+dans le rapport (par critère et par pénalité).
+
+### Volumes semestriels
+- Un cours donne soit son rythme (`sessions_per_week` + `fortnightly_sessions`), soit son volume
+  en heures (`volume_h`, multiple de 0,25). Le volume l'emporte : il est converti par la table
+  des rythmes de l'établissement, dont la clé est le couple (volume, durée de séance). Un
+  volume absent de la table est une erreur claire (`volume_no_rhythm`), jamais une
+  approximation.
+- Réglage par établissement (`GET/PUT /establishments/{id}/semester`) : date de début, nombre
+  de semaines (14), durée d'une période (1,5 h) et table des rythmes.
+- **Table par défaut** : les lignes relevées dans l'école de gestion publique étudiée (7 h → Q,
+  14 h → Q, 21 h → 1, 42 h → 2) et trois lignes **calculées, à confirmer** (10,5 h → Q,
+  31,5 h → 1+Q, 63 h → 3), marquées comme telles dans l'interface (`to_confirm`).
+- **Excel** : une seule colonne « Rythme » (2, Q, 1+Q ; l'ancien nom « Séances par semaine »
+  reste accepté) et une colonne « Volume (h) », l'une ou l'autre ; feuille optionnelle
+  « Rythmes ». L'aller-retour Excel garde la table des rythmes mais pas le nombre de semaines
+  ni la durée d'une période (réglages de l'écran Paramètres).
+
+### Interface et exports
+Étiquette « Q · sem. A / B » ; les deux séances Q qui alternent sur un même créneau partagent la
+case, chacune sur une demi-hauteur. Le PDF et l'Excel suivent la même disposition.
+
+### Tests lourds
+Marqueur pytest `slow` (tests aléatoires, force brute, égalité des optimums deux phases /
+direct). La CI des push les lance sur une partie des seeds (`tests/seeds.py`) ; le workflow
+planifié `nightly.yml` les lance tous chaque nuit (`EDT_FULL_TESTS=1`). Aucun cas n'est retiré.
+
+### Garde-fou retiré
+Le refus temporaire des séances Q côté API (`not_supported_yet`) disparaît : la base stocke
+`volume_h`, `fortnightly_sessions` et la semaine de chaque affectation.
+
+### Benchmark
+Voir « Taille U-Q » dans `docs/benchmarks.md` : à 120 s, le score par semaine reste du même
+ordre que sans Q, sans repli et sans violation.
