@@ -1,0 +1,107 @@
+"""Real data (phase B, docs/decisions.md) never enters the repository.
+
+The real timetable, its extraction and the table of pseudonyms live in ``private/`` at the
+repository root, ignored by git. The main check is the last test: every real name of the
+table of pseudonyms is looked for in every tracked file and every commit message. It runs
+where the table exists (the machine that ran the extraction) and is skipped elsewhere; the
+other checks run everywhere, CI included.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import unicodedata
+from functools import cache
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+PSEUDONYMS = REPO / "private" / "school" / "pseudonyms.json"
+
+# The only PDF the repository may hold: the synthetic timetable of the extraction tests.
+ALLOWED_PDFS = {"backend/tests/data/pdf_sample.pdf"}
+
+# Files allowed to contain Arabic script: the interface, the exports and their tests, the
+# documentation of the Arabic terms. A new file there is reviewed and added by hand.
+ALLOWED_ARABIC = {
+    "backend/app/excel/layout.py",
+    "backend/app/excel/values.py",
+    "backend/app/export/labels.py",
+    "backend/tests/export_helpers.py",
+    "backend/tests/test_excel_reader.py",
+    "backend/tests/test_excel_values.py",
+    "backend/tests/test_export.py",
+    "backend/tests/test_export_pdf.py",
+    "dev-stop.ps1",
+    "dev.ps1",
+    "docs/decisions.md",
+    "docs/design.md",
+    "frontend/e2e/export.spec.ts",
+    "frontend/e2e/helpers/fill-template.py",
+    "frontend/messages/ar.json",
+    "frontend/messages/fr.json",
+    "frontend/src/components/timetable/timetable-grid.tsx",
+    "frontend/src/i18n/messages.test.ts",
+}
+
+ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(REPO), *args], capture_output=True, check=True, encoding="utf-8"
+    ).stdout
+
+
+@cache
+def _tracked() -> tuple[str, ...]:
+    if shutil.which("git") is None or not (REPO / ".git").exists():
+        pytest.skip("not a git checkout (test container)")
+    return tuple(p for p in _git("ls-files", "-z").split("\0") if p)
+
+
+def _text(path: str) -> str | None:
+    try:
+        return (REPO / path).read_text("utf-8")
+    except UnicodeDecodeError, FileNotFoundError:
+        return None
+
+
+def _fold(text: str) -> str:
+    """Compatibility forms (Arabic presentation forms), case and spacing folded."""
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def test_private_folder_is_ignored() -> None:
+    _tracked()
+    check = ["git", "-C", str(REPO), "check-ignore", "-q", "private/school/pseudonyms.json"]
+    assert subprocess.run(check).returncode == 0
+
+
+def test_no_private_file_is_tracked() -> None:
+    assert [p for p in _tracked() if p.startswith("private/")] == []
+
+
+def test_only_the_synthetic_pdf_is_tracked() -> None:
+    assert {p for p in _tracked() if p.lower().endswith(".pdf")} <= ALLOWED_PDFS
+
+
+def test_arabic_script_only_in_known_files() -> None:
+    found = {p for p in _tracked() if (text := _text(p)) is not None and ARABIC.search(text)}
+    assert found <= ALLOWED_ARABIC, f"Arabic script in new files: {sorted(found - ALLOWED_ARABIC)}"
+
+
+@pytest.mark.skipif(not PSEUDONYMS.exists(), reason="no table of pseudonyms on this machine")
+def test_no_real_name_in_tracked_files_or_commits() -> None:
+    table = json.loads(PSEUDONYMS.read_text("utf-8"))
+    names = {_fold(real) for kind in ("teachers", "rooms") for real in table.get(kind, {})}
+    # A name read from a PDF is in visual order; typed by hand, in logical order.
+    needles = {n for name in names for n in (name, name[::-1]) if len(n) >= 4}
+    assert needles, "empty table of pseudonyms"
+
+    texts = {p: _fold(t) for p in _tracked() if (t := _text(p)) is not None}
+    texts["(commit messages)"] = _fold(_git("log", "--all", "--format=%B"))
+    leaks = sorted({p for p, text in texts.items() for n in needles if n in text})
+    assert leaks == [], f"real names found in: {leaks}"

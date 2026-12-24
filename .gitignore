@@ -11,3 +11,6 @@ dist/
 
 # dev.ps1: windows it opened (dev-stop.ps1 closes them)
 .dev/
+
+# Real data of an institution (phase B): extraction, table of pseudonyms, reports. Never committed.
+private/
