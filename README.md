@@ -76,7 +76,7 @@ Pour résoudre une instance en ligne de commande :
 
 ```
 pytest
-ruff format --check . && ruff check . && mypy solver app worker tests bench
+ruff format --check .. && ruff check .. && mypy solver app worker tests bench   # ruff : tout le dépôt
 
 cd frontend
 npm run lint && npm run format:check && npm run typecheck && npm test

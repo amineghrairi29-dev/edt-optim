@@ -1,0 +1,2 @@
+# Ruff for the Python files outside backend/ (frontend/e2e/helpers): the backend settings.
+extend = "backend/pyproject.toml"

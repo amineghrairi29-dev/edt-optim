@@ -64,11 +64,12 @@ jobs:
       - name: Install
         run: pip install -e ".[dev]"
 
+      # Every Python file of the repository (frontend/e2e/helpers too, with ../ruff.toml).
       - name: Format
-        run: ruff format --check .
+        run: ruff format --check ..
 
       - name: Lint
-        run: ruff check .
+        run: ruff check ..
 
       - name: Types
         run: mypy solver app worker tests bench

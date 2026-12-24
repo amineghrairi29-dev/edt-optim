@@ -15,6 +15,8 @@ from openpyxl import load_workbook
 source, target = sys.argv[1], sys.argv[2]
 with_error = "--error" in sys.argv[3:]
 fortnightly = "--fortnightly" in sys.argv[3:]
+# C2: a weekly rhythm, or a semester volume.
+c2_rhythm, c2_volume = (None, "42") if fortnightly else (1, None)
 
 wb = load_workbook(source)
 rows = {
@@ -34,7 +36,7 @@ rows = {
     # id, section, group, subgroup, subject, teacher, rhythm, volume (h), duration
     "Cours": [
         ("C1", None, "G1", None, "MATH", "t1", "1+Q" if fortnightly else 2, None, 1),
-        ("C2", None, "G1", None, "INFO", "T2", None if fortnightly else 1, "42" if fortnightly else None, 2),
+        ("C2", None, "G1", None, "INFO", "T2", c2_rhythm, c2_volume, 2),
     ],
     "Indisponibilités et vœux": [
         ("Enseignant", "T1", "Mercredi", None, "Indisponible"),
