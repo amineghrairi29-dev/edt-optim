@@ -1266,3 +1266,62 @@ où l'école n'en tient jamais.
   Les cas difficiles (réaliste S seed 2, quinzaine seeds 1 et 5) passent dans le run de nuit,
   mêmes assertions, limite large (un solve s'arrête dès que son optimum est prouvé). Aucun cas
   retiré.
+
+## 2026-12-25 — Publication et versions (phase C, item 1)
+
+Un EDT généré n'est pas encore l'EDT de l'établissement : il faut le publier, le corriger à la
+main après publication sans perdre la trace de ce qui a changé, et savoir ce qui change pour
+chaque groupe et chaque enseignant.
+
+### Semestres et versions
+- `term` (semestre) : libellé et date de début, propre à l'établissement. Aucun semestre
+  n'est créé par la migration : le libellé est saisi dans la langue de l'utilisateur, au
+  premier brouillon.
+- `timetable_version` : un EDT d'un semestre, avec sa copie de l'instance (`instance_snapshot`)
+  et ses séances (`version_assignment`). Créée en brouillon depuis un calcul réussi ou depuis
+  une autre version (« Réviser »). Numérotée dans son semestre (v1, v2…).
+- États : `draft` → `published` → `archived`. **Une seule version publiée par semestre**,
+  garantie par un index unique partiel (`WHERE status = 'published'`) : deux publications
+  simultanées, une seule passe. Publier archive l'ancienne publiée.
+- Une version publiée ou archivée ne change plus et ne se supprime jamais : on la révise en
+  brouillon, puis on publie le brouillon. Seul un brouillon se supprime.
+- Le calcul ne touche jamais une version : régénérer après publication donne un nouveau
+  calcul, dont on fait un brouillon ; la publication montre ce qui change par rapport à la
+  version publiée.
+- Publier, réviser, modifier, supprimer : admin seulement. Un lecteur voit les versions
+  publiées et archivées, jamais les brouillons (404, comme une version inconnue).
+- Avant publication, `verify()` revérifie la version : zéro conflit.
+
+### Modifications manuelles d'un brouillon
+- Trois types dans cet item : **déplacer** une séance (jour, créneau, semaine A/B pour une
+  séance de quinzaine, et salle si besoin), **changer la salle**, **changer l'enseignant**.
+  Ni ajout ni suppression : les volumes viennent de l'instance, ils seront modifiés avec
+  l'édition de l'instance.
+- Le changement d'enseignant porte sur le **cours** (toutes ses séances) : dans le modèle du
+  solveur, l'enseignant appartient au cours ; la version modifie sa copie de l'instance.
+  `verify()` contrôle les conflits et les indisponibilités du nouvel enseignant.
+- Chaque modification passe par `verify()` sur toute la version : une violation nouvelle,
+  et la modification est refusée (409, rien n'est écrit). Les contraintes dures ne sont
+  jamais corrigées après coup.
+- Concurrence : `timetable_version.revision`, incrémenté à chaque modification. La requête
+  envoie la révision lue ; si elle a changé, 409 et rien n'est écrit.
+- Avant de valider, le dialogue montre l'effet sur le score, calculé par `score()`
+  indépendant : variation par critère et publics concernés (enseignants, groupes,
+  sous-groupes dont les pénalités changent, plus ceux du cours modifié).
+
+### Journal des modifications (`timetable_edit`)
+- Rempli dès le premier jour, pour l'apprentissage des préférences plus tard : qui, quand,
+  type, séance, avant / après, `after_publication` (le brouillon révise une version publiée),
+  score avant / après (total et par critère), motif facultatif.
+- Faits bruts seulement ; les caractéristiques pour l'apprentissage en seront tirées plus
+  tard. Le journal survit à la suppression de son brouillon (`version_id` mis à NULL).
+
+### Changements entre deux versions
+- Module pur `app.versions.diff` (ni FastAPI ni base) : ajout, suppression, déplacement
+  (jour, créneau, semaine), changement de salle, d'enseignant ; une séance peut cumuler
+  plusieurs changements.
+- Les séances d'un même cours sont appariées **par contenu**, pas par numéro : un nouveau
+  calcul peut permuter les séances d'un cours, ce qui donnerait de faux déplacements.
+  Séances identiques d'abord, puis les plus proches.
+- Chaque changement porte les groupes concernés (avant et après) et les enseignants (ancien
+  et nouveau) : vues par groupe et par enseignant.
