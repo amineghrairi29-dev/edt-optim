@@ -538,6 +538,45 @@
       "print": "Imprimer les QR codes (PDF)",
       "printHint": "Une page A4 par groupe de l'emploi du temps publié, en français et en arabe.",
       "printing": "Préparation du PDF…"
+    },
+    "branding": {
+      "title": "Charte",
+      "intro": "Les couleurs, les polices et le logo de l'établissement, sur les écrans d'administration, les pages publiques et les PDF imprimés. Les couleurs des matières ne changent pas.",
+      "presets": "Chartes prêtes",
+      "reset": "Par défaut",
+      "resetDone": "Charte par défaut rétablie",
+      "primary": "Couleur principale",
+      "secondary": "Couleur secondaire",
+      "accent": "Couleur d'accent",
+      "primaryHint": "Boutons, contour du focus",
+      "secondaryHint": "Élément sélectionné, onglets, liens",
+      "accentHint": "Score, badges, ce qui a changé",
+      "primaryShort": "Bouton",
+      "secondaryShort": "Sélection",
+      "accentShort": "Badge",
+      "pick": "Choisir : {role}",
+      "font_heading": "Police des titres",
+      "font_text": "Police du texte",
+      "preview": "Aperçu",
+      "theme": {
+        "night": "Nuit",
+        "day": "Jour",
+        "print": "Impression"
+      },
+      "sample": "Emploi du temps · جدول الأوقات · 2026",
+      "adjusted": "Couleurs ajustées pour rester lisibles (contraste AA, teinte conservée)",
+      "ratio": "contraste {ratio}:1",
+      "hint": "Une couleur trop claire ou trop foncée pour un thème est corrigée automatiquement : seule sa luminosité change.",
+      "logo": "Logo",
+      "logoUpload": "Ajouter un logo (PNG)",
+      "logoReplace": "Remplacer le logo",
+      "logoRemove": "Retirer le logo",
+      "logoSaved": "Logo enregistré",
+      "logoRemoved": "Logo retiré",
+      "logoAlt": "Logo de l'établissement",
+      "logoHint": "PNG seulement, 256 Ko et 1024 × 1024 pixels au plus. Affiché à côté du nom, sur les pages publiques et sur les impressions.",
+      "where": "{role} · thème {theme}",
+      "becomes": "devient"
     }
   },
   "states": {
@@ -634,7 +673,15 @@
       "holiday_outside_term": "Une semaine de vacances est en dehors du semestre.",
       "no_public_link": "Aucun lien public pour l'instant.",
       "nothing_published": "Aucun emploi du temps publié : publiez une version d'abord.",
-      "too_many_requests": "Trop de visites en ce moment : réessayez dans une minute."
+      "too_many_requests": "Trop de visites en ce moment : réessayez dans une minute.",
+      "invalid_color": "Couleur invalide : un code hexadécimal comme #0069B4.",
+      "unknown_font": "Police hors du catalogue.",
+      "logo_too_large": "Logo trop lourd : 256 Ko au plus.",
+      "logo_not_png": "Le logo doit être une image PNG.",
+      "logo_too_many_pixels": "Logo trop grand : 1024 × 1024 pixels au plus.",
+      "logo_unreadable": "Image illisible.",
+      "logo_no_file": "Aucun fichier envoyé.",
+      "no_logo": "Aucun logo."
     },
     "fieldMessage": "{field} : {message}"
   },

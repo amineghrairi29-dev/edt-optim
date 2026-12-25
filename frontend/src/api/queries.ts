@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiProblem, type ValidationReport } from "./client";
 import {
   auth,
+  branding,
   entityEndpoints,
   members,
   establishments,
@@ -49,6 +50,8 @@ export const keys = {
   versionDiff: (e: string, id: string, against: string) =>
     ["e", e, "versions", id, "diff", against] as const,
   publicLink: (e: string) => ["e", e, "public-link"] as const,
+  branding: (e: string) => ["e", e, "branding"] as const,
+  brandingCatalogue: ["branding-catalogue"] as const,
   publicIndex: (token: string) => ["public", token] as const,
   publicGroup: (token: string, group: string, subgroup: string | null) =>
     ["public", token, group, subgroup] as const,
@@ -280,6 +283,19 @@ export function useRevokePublicLink(e: string) {
   return useMutation<unknown, ApiProblem, void>({
     mutationFn: () => publicLink.revoke(e),
     onSuccess: () => client.setQueryData(keys.publicLink(e), null),
+  });
+}
+
+/** The charter as typed and as served; the catalogue never changes while the app runs. */
+export function useBranding(e: string) {
+  return useQuery({ queryKey: keys.branding(e), queryFn: () => branding.get(e) });
+}
+
+export function useBrandingCatalogue() {
+  return useQuery({
+    queryKey: keys.brandingCatalogue,
+    queryFn: branding.catalogue,
+    staleTime: Infinity,
   });
 }
 

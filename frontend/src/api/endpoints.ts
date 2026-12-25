@@ -315,6 +315,32 @@ export const publicLink = {
     unwrap(api.POST(`${E}/public-link/qr-codes`, { ...at(e), body: { group_ids: groupIds } })),
 };
 
+/** The charter of an establishment: colours, fonts, logo (PNG). */
+export const branding = {
+  catalogue: () => unwrap(api.GET("/branding/catalogue")),
+  get: (e: string) => unwrap(api.GET(`${E}/branding`, at(e))),
+  put: (e: string, body: Schemas["BrandingInput"]) =>
+    unwrap(api.PUT(`${E}/branding`, { ...at(e), body })),
+  reset: (e: string) => unwrap(api.DELETE(`${E}/branding`, at(e))),
+  preview: (e: string, body: Schemas["BrandingInput"]) =>
+    unwrap(api.POST(`${E}/branding/preview`, { ...at(e), body })),
+  putLogo: (e: string, file: File) =>
+    unwrap(
+      api.PUT(`${E}/branding/logo`, {
+        ...at(e),
+        // The schema types the binary part as a string; the serializer sends the File.
+        body: { file: "" },
+        bodySerializer: () => {
+          const form = new FormData();
+          form.append("file", file);
+          return form;
+        },
+      }),
+    ),
+  deleteLogo: (e: string) => unwrap(api.DELETE(`${E}/branding/logo`, at(e))),
+  logoPath: (e: string) => `/establishments/${encodeURIComponent(e)}/branding/logo`,
+};
+
 /** Public pages: no account, the establishment's token. */
 export const publicPages = {
   index: (token: string) => unwrap(api.GET("/public/{token}", { params: { path: { token } } })),

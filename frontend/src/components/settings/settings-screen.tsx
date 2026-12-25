@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { DEFAULT_RHYTHMS } from "@/lib/rhythm";
 import { useErrorText } from "@/lib/use-error-text";
 
+import { BrandingPanel } from "./branding-panel";
 import { ExcelImport } from "./excel-import";
 import { PublicLinkPanel } from "./public-link-panel";
 import { GridEditor } from "./grid-editor";
@@ -60,6 +61,9 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
       </Panel>
       <Panel>
         <PublicLinkPanel establishmentId={e} />
+      </Panel>
+      <Panel>
+        <BrandingPanel establishmentId={e} />
       </Panel>
       <Panel>
         {grid.isPending ? (
