@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.versions.diff import ChangeKind, diff, for_group, for_teacher
+from app.versions.diff import ChangeKind, diff, for_audience, for_group, for_teacher, lessons_of
 from solver.models import Day, Instance, Week
 from solver.result import Assignment
 
@@ -148,3 +148,34 @@ def test_groups_of_a_change() -> None:
     assert by_lesson["LG2"].group_ids == ("G2",)
     assert [c.lesson_id for c in for_group(changes, "G1")] == ["LA"]
     assert [c.lesson_id for c in for_group(changes, "G2")] == ["LG2"]
+
+
+def test_lessons_of_a_group_and_of_a_subgroup() -> None:
+    sections = {"LS"}
+    assert lessons_of(instance(), "G2") == {"LG2"} | sections
+    assert lessons_of(instance(), "G1") == {"LA"} | sections
+    assert lessons_of(instance(), "G1", "G1a") == {"LA"} | sections
+    assert lessons_of(instance(), "G1", "G1b") == sections  # not the other subgroup's
+    assert lessons_of(instance(), "nope") == set()
+
+
+def test_changes_for_a_subgroup() -> None:
+    moved = replace(BASE, "LA", 0, week=Week.B)
+    moved = replace(moved, "LS", 0, room_id="R1")
+    changes = diff(instance(), BASE, instance(), moved)
+    assert {c.lesson_id for c in for_audience(changes, instance(), instance(), "G1")} == {
+        "LA",
+        "LS",
+    }
+    assert [c.lesson_id for c in for_audience(changes, instance(), instance(), "G1", "G1b")] == [
+        "LS"
+    ]
+    assert [c.lesson_id for c in for_audience(changes, instance(), instance(), "G2")] == ["LS"]
+
+
+def test_a_lesson_of_the_old_version_only_still_counts() -> None:
+    new = instance(lessons=[x for x in instance().model_dump()["lessons"] if x["id"] != "LA"])
+    changes = diff(instance(), BASE, new, [x for x in BASE if x.lesson_id != "LA"])
+    assert [(c.lesson_id, c.kind) for c in for_audience(changes, instance(), new, "G1", "G1a")] == [
+        ("LA", ChangeKind.REMOVED)
+    ]

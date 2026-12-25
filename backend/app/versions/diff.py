@@ -119,6 +119,35 @@ def for_teacher(changes: Sequence[Change], teacher_id: str) -> list[Change]:
     return [c for c in changes if teacher_id in c.teacher_ids]
 
 
+def lessons_of(instance: Instance, group_id: str, subgroup_id: str | None = None) -> set[str]:
+    """The lessons a group attends: its own, its section's and its subgroups'. With a
+    subgroup, only those it attends: not the other subgroups' lessons."""
+    group_of = {s.id: s.group_id for s in instance.subgroups}
+    out: set[str] = set()
+    for lesson_id, r in reach(instance).items():
+        for kind, node_id in r.atoms:
+            if kind == "group":
+                hit = node_id == group_id
+            else:
+                hit = node_id == subgroup_id if subgroup_id else group_of[node_id] == group_id
+            if hit:
+                out.add(lesson_id)
+                break
+    return out
+
+
+def for_audience(
+    changes: Sequence[Change],
+    old: Instance,
+    new: Instance,
+    group_id: str,
+    subgroup_id: str | None = None,
+) -> list[Change]:
+    """The changes a group (or one of its subgroups) sees, in either version."""
+    lessons = lessons_of(old, group_id, subgroup_id) | lessons_of(new, group_id, subgroup_id)
+    return [c for c in changes if c.lesson_id in lessons]
+
+
 def _placements(
     instance: Instance, assignments: Iterable[Assignment]
 ) -> dict[str, list[Placement]]:
