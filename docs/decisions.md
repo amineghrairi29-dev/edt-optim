@@ -1325,3 +1325,8 @@ chaque groupe et chaque enseignant.
   Séances identiques d'abord, puis les plus proches.
 - Chaque changement porte les groupes concernés (avant et après) et les enseignants (ancien
   et nouveau) : vues par groupe et par enseignant.
+
+### Reporté à plus tard
+- **Remplacement ponctuel d'un enseignant sur une seule séance** (absence, rattrapage) :
+  aujourd'hui le changement d'enseignant porte sur tout le cours. Il demandera une
+  affectation d'enseignant par séance dans la version, vérifiée par `verify()` comme le reste.
