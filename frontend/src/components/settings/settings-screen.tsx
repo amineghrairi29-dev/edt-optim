@@ -26,6 +26,7 @@ import { DEFAULT_RHYTHMS } from "@/lib/rhythm";
 import { useErrorText } from "@/lib/use-error-text";
 
 import { ExcelImport } from "./excel-import";
+import { PublicLinkPanel } from "./public-link-panel";
 import { GridEditor } from "./grid-editor";
 import { ReplaceDialog, useInstanceImport } from "./instance-import";
 import { SemesterForm } from "./semester-form";
@@ -56,6 +57,9 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
       </h1>
       <Panel>
         <EstablishmentForm establishmentId={e} />
+      </Panel>
+      <Panel>
+        <PublicLinkPanel establishmentId={e} />
       </Panel>
       <Panel>
         {grid.isPending ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -21,7 +21,7 @@ import { perWeek } from "@/lib/rhythm";
 import { routes } from "@/lib/routes";
 
 import { CreateDraftDialog } from "./create-draft-dialog";
-import { NewTermDialog } from "./new-term-dialog";
+import { TermDialog } from "./term-dialog";
 import { VersionStatusPill } from "./version-status";
 
 /**
@@ -40,6 +40,7 @@ export function VersionsScreen({ establishmentId: e }: { establishmentId: string
   const fromRun = search.get("fromRun");
   const [creating, setCreating] = useState(fromRun !== null);
   const [newTerm, setNewTerm] = useState(false);
+  const [editTerm, setEditTerm] = useState(false);
 
   const termId = search.get("term") ?? terms.data?.[0]?.id ?? null;
   const choose = (id: string) => {
@@ -83,6 +84,7 @@ export function VersionsScreen({ establishmentId: e }: { establishmentId: string
             termId={termId}
             onChoose={choose}
             onNew={canEdit ? () => setNewTerm(true) : undefined}
+            onEdit={canEdit && termId ? () => setEditTerm(true) : undefined}
           />
           {terms.data.length === 0 ? (
             <EmptyState message={t("term.none")} />
@@ -100,11 +102,17 @@ export function VersionsScreen({ establishmentId: e }: { establishmentId: string
 
       {canEdit && (
         <>
-          <NewTermDialog
+          <TermDialog
             establishmentId={e}
             open={newTerm}
             onOpenChange={setNewTerm}
-            onCreated={(term) => choose(term.id)}
+            onSaved={(term) => choose(term.id)}
+          />
+          <TermDialog
+            establishmentId={e}
+            term={terms.data?.find((x) => x.id === termId)}
+            open={editTerm}
+            onOpenChange={setEditTerm}
           />
           {terms.data && termId && (
             <CreateDraftDialog
@@ -128,13 +136,23 @@ function TermBar({
   termId,
   onChoose,
   onNew,
+  onEdit,
 }: {
   terms: readonly Term[];
   termId: string | null;
   onChoose: (id: string) => void;
   onNew?: () => void;
+  onEdit?: () => void;
 }) {
   const t = useTranslations("versions.term");
+  const format = useFormatter();
+  const term = terms.find((x) => x.id === termId);
+  const date = (iso: string) =>
+    format.dateTime(new Date(`${iso}T12:00:00`), {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
   return (
     <div className="flex flex-wrap items-center gap-3">
       {terms.length > 0 && (
@@ -155,6 +173,17 @@ function TermBar({
             </SelectContent>
           </Select>
         </>
+      )}
+      {term?.starts_on && term.ends_on && (
+        <span className="text-[13px] text-muted-foreground" data-term-dates>
+          {t("dates", { start: date(term.starts_on), end: date(term.ends_on) })}
+        </span>
+      )}
+      {onEdit && term && (
+        <Button variant="outline" size="sm" onClick={onEdit}>
+          <Pencil aria-hidden="true" />
+          {t("edit")}
+        </Button>
       )}
       {onNew && (
         <Button variant="outline" size="sm" onClick={onNew}>
