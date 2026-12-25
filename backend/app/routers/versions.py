@@ -25,9 +25,11 @@ from app.schemas import (
     EditResult,
     PublishRequest,
     VersionCreate,
+    VersionDiff,
     VersionRead,
     VersionSummary,
 )
+from app.versions.diff import diff, for_group, for_teacher
 from app.versions.edits import (
     Applied,
     Edit,
@@ -377,7 +379,7 @@ def publish_version(
         session.flush()  # before the new one: the unique index allows one published
     version.status = db.VersionStatus.PUBLISHED
     version.published_by = user.id
-    version.published_at = func.now()
+    version.published_at = func.clock_timestamp()  # distinct within a transaction too
     try:
         session.commit()
     except IntegrityError as exc:  # a concurrent publication won the race
@@ -556,3 +558,85 @@ def list_edits(
         .order_by(db.TimetableEdit.revision)
     )
     return [_edit_read(r) for r in rows]
+
+
+# --- changes between two versions ------------------------------------------------------
+
+
+@router.get(
+    "/{version_id}/diff",
+    summary="Changes from another version",
+    description="Every session added, removed, moved (day, period, week), or given another "
+    "room or teacher, from `against` to this version. `against`: a version id, or "
+    "`published` (the default): the term's published version; for a published or "
+    "archived version, the one published before it. `against_id` is null when there is nothing to "
+    "compare with. `group_id` / `teacher_id` keep the changes of a group (its subgroups "
+    "and its section's lessons included) or of a teacher (old or new).",
+)
+def diff_version(
+    version_id: uuid.UUID,
+    establishment: EstablishmentDep,
+    membership: MembershipDep,
+    session: SessionDep,
+    against: str = "published",
+    group_id: str | None = None,
+    teacher_id: str | None = None,
+) -> VersionDiff:
+    version = get_version(session, establishment, membership, version_id)
+    reference = _reference(session, establishment, membership, version, against)
+    if reference is None:
+        return VersionDiff(version_id=version.id, against_id=None, changes=[])
+    changes = diff(
+        Instance.model_validate(reference.instance_snapshot),
+        assignments_of(session, reference.id),
+        Instance.model_validate(version.instance_snapshot),
+        assignments_of(session, version.id),
+    )
+    if group_id is not None:
+        changes = for_group(changes, group_id)
+    if teacher_id is not None:
+        changes = for_teacher(changes, teacher_id)
+    return VersionDiff(version_id=version.id, against_id=reference.id, changes=changes)
+
+
+def _reference(
+    session: Session,
+    establishment: db.Establishment,
+    membership: db.Membership,
+    version: db.TimetableVersion,
+    against: str,
+) -> db.TimetableVersion | None:
+    if against != "published":
+        try:
+            other = uuid.UUID(against)
+        except ValueError as exc:
+            raise ApiError(
+                422,
+                "invalid-data",
+                "Invalid data",
+                "against: a version id or 'published'",
+                [
+                    ErrorItem(
+                        code="bad_against",
+                        message="against: a version id or 'published'",
+                        loc=["query", "against"],
+                    )
+                ],
+            ) from exc
+        return get_version(session, establishment, membership, other)
+    if version.published_at is not None:  # published or archived: the publication before
+        return session.scalar(
+            select(db.TimetableVersion)
+            .where(
+                db.TimetableVersion.term_id == version.term_id,
+                db.TimetableVersion.published_at < version.published_at,
+            )
+            .order_by(db.TimetableVersion.published_at.desc())
+            .limit(1)
+        )
+    return session.scalar(
+        select(db.TimetableVersion).where(
+            db.TimetableVersion.term_id == version.term_id,
+            db.TimetableVersion.status == db.VersionStatus.PUBLISHED,
+        )
+    )
