@@ -9,6 +9,7 @@ import { usePublicIndex } from "@/api/queries";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Logo } from "@/components/logo";
 import { LoadingState } from "@/components/states";
+import { logoUrl } from "@/lib/branding";
 import { type Choice, initialChoice, loadChoice, saveChoice } from "@/lib/public-choice";
 
 import { PublicTimetable } from "./public-timetable";
@@ -24,7 +25,21 @@ export function PublicScreen({ token }: { token: string }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-5 px-4 py-4 sm:px-6">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Logo size={30} />
+          {index.data?.branding.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a PNG of the API, sized by its own ratio
+            <img
+              src={logoUrl(
+                `/public/${encodeURIComponent(token)}/logo`,
+                index.data.branding.logo.sha256,
+              )}
+              width={index.data.branding.logo.width}
+              height={index.data.branding.logo.height}
+              alt=""
+              className="h-10 w-auto max-w-32 object-contain"
+            />
+          ) : (
+            <Logo size={30} />
+          )}
           <div className="min-w-0">
             <p className="truncate font-heading text-[17px] font-bold">
               {index.data?.establishment}

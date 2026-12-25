@@ -55,11 +55,16 @@ const NAV: { key: NavKey; icon: LucideIcon; href: (e: string) => string; admin?:
   { key: "members", icon: UserCog, href: routes.members, admin: true },
 ];
 
+/** An establishment's logo (its charter), given by the server layout. */
+export type ShellLogo = { src: string; width: number; height: number };
+
 export function AppShell({
   establishmentId: e,
+  logo,
   children,
 }: {
   establishmentId: string;
+  logo?: ShellLogo | null;
   children: ReactNode;
 }) {
   const t = useTranslations("nav");
@@ -122,9 +127,21 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between gap-4 border-b border-border px-8">
-          <p className="truncate font-heading text-[20px] font-medium">
-            {establishment.data?.name ?? " "}
-          </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {logo && (
+              // eslint-disable-next-line @next/next/no-img-element -- a PNG of the API, sized by its own ratio
+              <img
+                src={logo.src}
+                width={logo.width}
+                height={logo.height}
+                alt=""
+                className="h-9 w-auto max-w-36 object-contain"
+              />
+            )}
+            <p className="truncate font-heading text-[20px] font-medium">
+              {establishment.data?.name ?? " "}
+            </p>
+          </div>
           <div className="flex items-center gap-3">
             {admin && <ValidatePanel establishmentId={e} />}
             <LocaleSwitcher />
