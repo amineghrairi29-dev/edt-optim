@@ -1,13 +1,11 @@
+{% import "_brand.html.j2" as charter %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <title>QR codes · {{ data.establishment }}</title>
 <style>
-@font-face { font-family: "Inter"; src: url("fonts/Inter-Latin.ttf"); }
-@font-face { font-family: "Cairo"; src: url("fonts/Cairo-Arabic.ttf"); }
-@font-face { font-family: "Reem Kufi"; src: url("fonts/ReemKufi-Latin.ttf"); }
-@font-face { font-family: "Kufam"; src: url("fonts/Kufam-Arabic.ttf"); }
+{{ charter.font_faces(brand) }}
 
 @page {
   size: A4 portrait;
@@ -15,39 +13,35 @@
   background: {{ colors.paper }};
   @bottom-center {
     content: "EDT-Optim · {{ date }}";
-    font-family: "Inter", "Cairo"; font-size: 8pt; color: {{ colors.muted }};
+    font-family: {{ brand.text_stack | safe }}; font-size: 8pt; color: {{ colors.muted }};
   }
 }
-html { color: {{ colors.ink }}; font-family: "Inter", "Cairo"; font-size: 11pt; }
+html { color: {{ colors.ink }}; font-family: {{ brand.text_stack | safe }}; font-size: 11pt; }
 body { margin: 0; }
 .sheet { page-break-after: always; break-after: page; text-align: center; }
 .sheet:last-child { page-break-after: auto; break-after: auto; }
 .brand { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-bottom: 8mm; }
 .logo { position: relative; width: 9mm; height: 9mm; }
 .logo span { position: absolute; width: 4.2mm; height: 4.2mm; border-radius: 0.8mm; }
-.establishment { font-family: "Reem Kufi", "Kufam"; font-size: 14pt; font-weight: 700; }
+.brand-logo { display: block; }
+.establishment { font-family: {{ brand.heading_stack | safe }}; font-size: 14pt; font-weight: 700; }
 .term { color: {{ colors.muted }}; font-size: 11pt; margin-top: 1mm; }
 h1 {
-  font-family: "Reem Kufi", "Kufam"; font-weight: 700; font-size: 40pt; line-height: 1.15;
+  font-family: {{ brand.heading_stack | safe }}; font-weight: 700; font-size: 40pt; line-height: 1.15;{% if brand.custom %} color: {{ brand.tokens.primary.color }};{% endif %}
   margin: 10mm 0 8mm;
 }
 .code { width: 120mm; height: 120mm; margin: 0 auto; }
 .code svg { width: 120mm; height: 120mm; }
 .url { margin-top: 6mm; font-size: 9pt; color: {{ colors.muted }}; word-break: break-all; }
 .how { margin-top: 10mm; font-size: 13pt; line-height: 1.6; }
-.how .ar { font-family: "Cairo", "Inter"; direction: rtl; }
+.how .ar { direction: rtl; }
 </style>
 </head>
 <body>
 {% for sheet in data.sheets %}
 <section class="sheet">
   <div class="brand">
-    <div class="logo" aria-hidden="true">
-      <span style="top:0;left:0;background:{{ colors.logo[0] }}"></span>
-      <span style="top:0;right:0;background:{{ colors.logo[1] }}"></span>
-      <span style="bottom:0;left:0;background:{{ colors.logo[2] }}"></span>
-      <span style="bottom:0;right:0;background:{{ colors.logo[3] }}"></span>
-    </div>
+    {{ charter.logo(brand, colors, 9) }}
     <div>
       <div class="establishment">{{ data.establishment }}</div>
       <div class="term">{{ data.term }}</div>

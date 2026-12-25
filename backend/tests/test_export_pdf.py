@@ -128,3 +128,67 @@ def test_qr_code_sheets() -> None:
     text = _text(reader)
     assert "Groupe 1" in text[0] and "Groupe 2" in text[1]
     assert "Cairo" in " ".join(_fonts(reader))  # the Arabic line
+
+
+def _charter() -> Any:
+    import base64
+
+    from PIL import Image
+
+    from app.branding.fonts import FontKey
+    from app.branding.models import PrintBranding
+    from app.branding.palette import Colors, palette
+
+    out = io.BytesIO()
+    Image.new("RGB", (90, 30), (0, 105, 180)).save(out, format="PNG")
+    logo = f"data:image/png;base64,{base64.b64encode(out.getvalue()).decode()}"
+    return PrintBranding.of(
+        palette(Colors("#0069B4", "#33AACF", "#F09028")),
+        FontKey.POPPINS_TAJAWAL,
+        FontKey.MONTSERRAT_ALEXANDRIA,
+        logo,
+    )
+
+
+def _images(reader: PdfReader) -> int:
+    count = 0
+    for page in reader.pages:
+        resources: Any = page["/Resources"]
+        for xobject in resources.get("/XObject", {}).values():
+            count += xobject.get_object()["/Subtype"] == "/Image"
+    return count
+
+
+def test_arabic_pdf_with_a_charter_keeps_its_text() -> None:
+    """The charter's fonts print and extract like the defaults; its logo replaces the mosaic."""
+    data = export_input("teacher", locale="ar", arabic=True).model_copy(
+        update={"branding": _charter()}
+    )
+    reader = PdfReader(io.BytesIO(render_pdf(build_document(data))))
+    text = " ".join(_text(reader))
+    for word in ["جدول الأوقات", "الأستاذ", "الإثنين", *ARABIC_SUBJECTS.values()]:
+        assert word in text, word
+    fonts = " ".join(_fonts(reader))
+    for family in ("Poppins", "Tajawal", "Montserrat", "Alexandria"):
+        assert family in fonts, fonts
+    assert "Inter" not in fonts and "Cairo" not in fonts
+    assert _images(reader) == len(reader.pages)  # the logo, once per page
+
+
+def test_qr_sheets_with_a_charter() -> None:
+    from datetime import UTC, datetime
+
+    from app.export.qr import QrInput, QrSheet, render_qr_pdf
+
+    data = QrInput(
+        establishment="Centre",
+        term="S1",
+        sheets=[QrSheet(group="Groupe 1", url="https://edt.example/p/abc?g=G1")],
+        generated_at=datetime(2026, 9, 1, tzinfo=UTC),
+        branding=_charter(),
+    )
+    reader = PdfReader(io.BytesIO(render_qr_pdf(data)))
+    assert "Groupe 1" in _text(reader)[0]
+    fonts = " ".join(_fonts(reader))
+    assert "Poppins" in fonts and "Alexandria" in fonts  # headings; the Arabic line (text font)
+    assert _images(reader) == 1

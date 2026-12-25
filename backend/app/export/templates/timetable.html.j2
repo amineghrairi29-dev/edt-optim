@@ -1,13 +1,11 @@
+{% import "_brand.html.j2" as charter %}
 <!DOCTYPE html>
 <html lang="{{ doc.locale }}" dir="{{ doc.labels.direction }}">
 <head>
 <meta charset="utf-8">
 <title>{{ doc.labels.title }} · {{ doc.establishment }}</title>
 <style>
-@font-face { font-family: "Inter"; src: url("fonts/Inter-Latin.ttf"); }
-@font-face { font-family: "Cairo"; src: url("fonts/Cairo-Arabic.ttf"); }
-@font-face { font-family: "Reem Kufi"; src: url("fonts/ReemKufi-Latin.ttf"); }
-@font-face { font-family: "Kufam"; src: url("fonts/Kufam-Arabic.ttf"); }
+{{ charter.font_faces(brand) }}
 
 @page {
   size: A4 landscape;
@@ -15,14 +13,15 @@
   background: {{ colors.paper }};
   @bottom-center {
     content: "EDT-Optim · {{ doc.labels.page }} " counter(page) " {{ doc.labels.of }} " counter(pages);
-    font-family: "Inter", "Cairo";
+    font-family: {{ brand.text_stack | safe }};
     font-size: 7.5pt;
     color: {{ colors.muted }};
   }
 }
-html { color: {{ colors.ink }}; font-family: "Inter", "Cairo"; font-size: 9pt; }
+html { color: {{ colors.ink }}; font-family: {{ brand.text_stack | safe }}; font-size: 9pt; }
 body { margin: 0; }
-h1, h2, .heading { font-family: "Reem Kufi", "Kufam"; font-weight: 700; margin: 0; }
+h1, h2, .heading { font-family: {{ brand.heading_stack | safe }}; font-weight: 700; margin: 0; }{% if brand.custom %}
+h1 { color: {{ brand.tokens.primary.color }}; }{% endif %}
 .page { page-break-after: always; break-after: page; }
 .page:last-child { page-break-after: auto; break-after: auto; }
 
@@ -32,15 +31,16 @@ header {
   margin-bottom: 3mm;
 }
 .logo { position: relative; width: 9.1mm; height: 9.1mm; flex: none; }
+.brand-logo { flex: none; display: block; }
 .logo span { position: absolute; width: 4.2mm; height: 4.2mm; border-radius: 0.8mm; }
 .titles { flex: 1; min-width: 0; }
 .over { font-size: 8pt; color: {{ colors.muted }}; font-weight: 600; letter-spacing: 0.02em; }
 h1 { font-size: 17pt; line-height: 1.25; word-spacing: 0.12em; }
 .meta { flex: none; text-align: end; color: {{ colors.muted }}; font-size: 8pt; line-height: 1.5; }
-.score { font-family: "Reem Kufi", "Kufam"; font-size: 16pt; font-weight: 700; color: {{ colors.accent }}; }
+.score { font-family: {{ brand.heading_stack | safe }}; font-size: 16pt; font-weight: 700; color: {{ brand.tokens.accent.color }}; }
 .pill {
   display: inline-block; padding: 0.4mm 2mm; border-radius: 3mm; margin-inline-start: 1.5mm;
-  background: {{ colors.accent }}; color: #FFFFFF; font-size: 7.5pt; font-weight: 700;
+  background: {{ brand.tokens.accent.color }}; color: {{ brand.tokens.accent.ink }}; font-size: 7.5pt; font-weight: 700;
   vertical-align: middle;
 }
 
@@ -84,9 +84,7 @@ td.band {
 {% set lay = layouts[loop.index0] %}
 <section class="page">
   <header>
-    <div class="logo" aria-hidden="true">
-      {% for color in colors.logo %}<span style="background: {{ color }}; top: {{ (loop.index0 // 2) * 4.9 }}mm; left: {{ (loop.index0 % 2) * 4.9 }}mm"></span>{% endfor %}
-    </div>
+    {{ charter.logo(brand, colors, 9.1) }}
     <div class="titles">
       <div class="over"><bdi>{{ doc.establishment }}</bdi> · {{ doc.labels.title }} · {{ doc.subtitle }}</div>
       <h1><bdi>{{ page.name }}</bdi></h1>

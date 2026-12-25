@@ -400,3 +400,12 @@ def test_alternating_sessions_in_both_formats() -> None:
     assert "Informatique" in text and "Mathématiques" in text
     assert text.index("Q · sem. A") < text.index("Q · sem. B")
     assert "76,5 par semaine" in str(ws.cell(3, 1).value)
+
+
+def test_font_stacks_are_printed_as_css() -> None:
+    """Autoescaping must not turn the font names' quotes into &#34; (CSS would drop them)."""
+    from app.export.pdf import render_html
+
+    html = render_html(build_document(export_input()))
+    assert 'font-family: "Inter", "Cairo";' in html
+    assert "&#34;" not in html

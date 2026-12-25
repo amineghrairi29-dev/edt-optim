@@ -1,0 +1,17 @@
+{# The charter of an establishment in a printed document (app.branding.models.PrintBranding). #}
+{% macro font_faces(brand) -%}
+{% for face in brand.faces %}
+@font-face { font-family: "{{ face.family }}"; src: url("fonts/{{ face.file }}");{% if face.weight %} font-weight: {{ face.weight }};{% endif %} }
+{% endfor %}
+{%- endmacro %}
+
+{# The establishment's logo, else the EDT-Optim mosaic. #}
+{% macro logo(brand, colors, side) -%}
+{% if brand.logo %}
+<img class="brand-logo" src="{{ brand.logo }}" alt="" style="max-height: {{ side }}mm; max-width: {{ side * 3 }}mm">
+{% else %}
+<div class="logo" aria-hidden="true">
+  {% for color in colors.logo %}<span style="background: {{ color }}; top: {{ (loop.index0 // 2) * (side * 0.54) }}mm; left: {{ (loop.index0 % 2) * (side * 0.54) }}mm"></span>{% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
