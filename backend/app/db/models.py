@@ -33,6 +33,7 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    UniqueConstraint,
     func,
     text,
 )
@@ -737,3 +738,54 @@ class EstablishmentLogo(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class NamingKind(enum.StrEnum):
+    ALIAS = "alias"  # a spelling of a group
+    SECTION = "section"  # groups taught together
+
+
+class NamingDecision(enum.StrEnum):
+    ACCEPTED = "accepted"
+    REFUSED = "refused"
+
+
+class GroupAlias(Base):
+    """A decision of the administration on the group names of an import (app.naming),
+    remembered for the next imports of the establishment. Names are stored as keys
+    (app.naming.names.key): one decision holds for every spelling of the same name.
+
+    ``alias``: ``alias_key`` is ``group_key`` (accepted) or is not (refused).
+    ``section``: the groups of ``group_keys`` form ``section_name`` (accepted) or not.
+    ``key`` is a digest of the content: one row per decision, the latest one wins.
+    """
+
+    __tablename__ = "group_alias"
+    __table_args__ = (
+        UniqueConstraint("establishment_id", "key"),
+        CheckConstraint(
+            "(kind = 'alias' AND alias_key IS NOT NULL AND group_key IS NOT NULL"
+            " AND group_keys IS NULL AND section_name IS NULL)"
+            " OR (kind = 'section' AND alias_key IS NULL AND group_key IS NULL"
+            " AND cardinality(group_keys) >= 2"
+            " AND (decision = 'refused' OR section_name IS NOT NULL))",
+            name="shape",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Indexed by the unique constraint, which starts with it.
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE")
+    )
+    key: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[NamingKind] = mapped_column(_str_enum(NamingKind, "naming_kind"))
+    decision: Mapped[NamingDecision] = mapped_column(_str_enum(NamingDecision, "naming_decision"))
+    alias_key: Mapped[str | None] = mapped_column(String(NAME_LENGTH))
+    group_key: Mapped[str | None] = mapped_column(String(NAME_LENGTH))
+    group_keys: Mapped[list[str] | None] = mapped_column(ARRAY(String(NAME_LENGTH)))
+    section_name: Mapped[str | None] = mapped_column(String(NAME_LENGTH))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
