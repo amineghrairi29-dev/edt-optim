@@ -343,7 +343,8 @@ aide immédiate, et les erreurs 422 / 409 de l'API sont placées sur le bon cham
 - **États vides et chargement** : créneaux en pointillés `border` et texte `text-muted`, pas de
   spinner.
 - **Test de bout en bout** : Playwright démarre sa propre API (port 8001, base
-  `edt_optim_test`, migrations appliquées) et un build de l'interface (port 3100) : les
+  `edt_optim_e2e`, distincte de celle des tests API qui la vident au démarrage ; migrations
+  appliquées) et un build de l'interface (port 3100) : les
   données de développement ne sont jamais touchées.
 
 ### Points ouverts

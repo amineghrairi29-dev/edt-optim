@@ -148,7 +148,7 @@ jobs:
           --health-retries 30
 
     env:
-      E2E_DATABASE_URL: postgresql+psycopg://edt:edt@localhost:5432/edt_optim_test
+      E2E_DATABASE_URL: postgresql+psycopg://edt:edt@localhost:5432/edt_optim_e2e
       E2E_REDIS_URL: redis://127.0.0.1:6379/14
       E2E_EXPORTER: host # export worker on the runner (Pango installed below)
       PYTHON: python

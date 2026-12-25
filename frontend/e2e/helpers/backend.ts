@@ -9,8 +9,9 @@ const venvPython = resolve(
 );
 export const python = process.env.PYTHON ?? (existsSync(venvPython) ? venvPython : "python");
 
-/** The end-to-end database (never the development data). */
+/**
+ * The end-to-end database: never the development data, and never the API tests' database
+ * either (they wipe it when they start). Created if needed by create-db.py.
+ */
 export const databaseUrl =
-  process.env.E2E_DATABASE_URL ??
-  process.env.DATABASE_URL_TEST ??
-  "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim_test";
+  process.env.E2E_DATABASE_URL ?? "postgresql+psycopg://edt:edt@127.0.0.1:5434/edt_optim_e2e";

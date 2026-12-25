@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 import { ADMIN_STATE } from "./e2e/helpers/accounts";
@@ -5,7 +7,8 @@ import { backend, databaseUrl, python } from "./e2e/helpers/backend";
 import { EXPORTER_CONTAINER, exporterMode, repository } from "./e2e/helpers/exporter";
 
 /**
- * End-to-end: a dedicated API on port 8001 against the test database (never the dev data),
+ * End-to-end: a dedicated API on port 8001 against its own database (never the dev data,
+ * nor the API tests' database, which they wipe),
  * a Celery worker, and a production build of the frontend on port 3100 whose /api rewrite
  * points at the API. API and worker share Redis database 14: a development worker (database
  * 0) never takes an end-to-end task.
@@ -14,6 +17,7 @@ import { EXPORTER_CONTAINER, exporterMode, repository } from "./e2e/helpers/expo
  * container (docker compose, image rebuilt if needed), on Linux (CI) on the host.
  */
 const API_PORT = 8001;
+const CREATE_DB = resolve(__dirname, "e2e/helpers/create-db.py");
 const WEB_PORT = 3100;
 const redisUrl = process.env.E2E_REDIS_URL ?? "redis://127.0.0.1:6379/14";
 const backendEnv = { DATABASE_URL: databaseUrl, REDIS_URL: redisUrl, SOLVER_NUM_WORKERS: "4" };
@@ -45,7 +49,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `"${python}" -m alembic upgrade head && "${python}" -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
+      command: `"${python}" "${CREATE_DB}" && "${python}" -m alembic upgrade head && "${python}" -m uvicorn app.main:app --host 127.0.0.1 --port ${API_PORT}`,
       cwd: backend,
       env: backendEnv,
       url: `http://127.0.0.1:${API_PORT}/health`,

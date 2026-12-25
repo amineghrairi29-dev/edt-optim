@@ -94,7 +94,7 @@ npm ci
 npm run dev                          # http://localhost:3000 (/api -> 127.0.0.1:8000, API_ORIGIN pour changer)
 npm run api:schema && npm run api:types   # après un changement de l'API (venv backend actif)
 npm run lint && npm run format:check && npm run typecheck && npm test
-npm run test:e2e                     # Playwright : API (8001, base de test), workers Celery (Redis base 14 ; export dans Docker sous Windows), build (3100) ; superadmin e2e créé par la CLI
+npm run test:e2e                     # Playwright : API (8001, base edt_optim_e2e), workers Celery (Redis base 14 ; export dans Docker sous Windows), build (3100) ; superadmin e2e créé par la CLI
 npm run screenshots                  # captures de docs/screenshots/ (mêmes serveurs que l'e2e, données de test seulement, PNG compressés)
 ```
 
