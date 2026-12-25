@@ -18,7 +18,9 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.excel import layout
 from app.excel import values as vals
+from app.excel.naming import NamingChoices, NamingReport, naming_pass
 from app.excel.upload import RejectedFileError
+from app.naming.groups import NO_MEMORY, Memory
 from solver.legacy import section_id_for
 from solver.models import (
     CONSISTENCY_ERROR,
@@ -77,16 +79,23 @@ class ExcelPreview(BaseModel):
     errors: list[SheetIssue] = Field(default_factory=list)
     warnings: list[SheetIssue] = Field(default_factory=list, description="Never block")
     instance: Instance | None = Field(default=None, description="Set when valid")
+    naming: NamingReport = Field(
+        default_factory=NamingReport,
+        description="Proposals on the group names, and the decisions applied to this preview",
+    )
 
 
-def read_workbook(content: bytes) -> ExcelPreview:
-    """Preview of a workbook already accepted by ``upload.check_file``."""
+def read_workbook(
+    content: bytes, choices: NamingChoices | None = None, memory: Memory = NO_MEMORY
+) -> ExcelPreview:
+    """Preview of a workbook already accepted by ``upload.check_file``. Without ``choices``,
+    the group-name decisions remembered in ``memory`` are applied."""
     try:
         workbook = load_workbook(BytesIO(content), read_only=True, data_only=True, keep_links=False)
     except Exception as exc:  # openpyxl raises many types on a damaged file
         raise RejectedFileError(422, "excel_unreadable", "the workbook cannot be read") from exc
     try:
-        return _Reader(workbook).run()
+        return _Reader(workbook, choices, memory).run()
     finally:
         workbook.close()
 
@@ -167,8 +176,13 @@ _PARSERS: dict[str, Callable[[Any], Any]] = {
 
 
 class _Reader:
-    def __init__(self, workbook: Any) -> None:
+    def __init__(
+        self, workbook: Any, choices: NamingChoices | None = None, memory: Memory = NO_MEMORY
+    ) -> None:
         self.workbook = workbook
+        self.choices = choices
+        self.memory = memory
+        self.naming = NamingReport()
         self.errors: list[SheetIssue] = []
         self.warnings: list[SheetIssue] = []
         self.data: dict[str, Any] = {}
@@ -257,6 +271,7 @@ class _Reader:
         self._grid(sheets[layout.GRID.name])
         for spec in layout.ENTITY_SHEETS:
             self._entities(spec, sheets[spec.name])
+        self._naming()
         self._own_sections()
         self._references()
         self._slot_sheet(sheets[layout.SLOTS.name])
@@ -272,7 +287,27 @@ class _Reader:
             errors=self.errors,
             warnings=self.warnings,
             instance=instance,
+            naming=self.naming,
         )
+
+    def _naming(self) -> None:
+        """Group names: proposals, and the decisions applied (app.excel.naming). Rows merged or
+        removed: the source locations and the failures follow the rows that remain."""
+        data, origin, made, self.naming = naming_pass(self.data, self.choices, self.memory)
+        lists = {c for c, items in data.items() if isinstance(items, list)}
+        new_of = {old: new for new, old in origin.items()}
+
+        def moved(loc: tuple[str | int, ...]) -> tuple[str | int, ...] | None:
+            if len(loc) >= 2 and loc[0] in lists and isinstance(loc[1], int):
+                new = new_of.get((str(loc[0]), loc[1]))
+                return None if new is None else (*new, *loc[2:])
+            return loc
+
+        rows = {n: at for loc, at in self.rows.items() if (n := moved(loc)) is not None}
+        rows.update({new: self.rows[old] for new, old in made.items() if old in self.rows})
+        self.rows = rows
+        self.failed = [n for loc in self.failed if (n := moved(loc)) is not None]
+        self.data = data
 
     def _find(self, spec: layout.Sheet) -> ReadOnlyWorksheet | None:
         for title in self.workbook.sheetnames:

@@ -175,6 +175,27 @@ def test_names_and_shared_lectures_disagree_the_admin_chooses() -> None:
     assert by_names.name == "1 Fin 2x"
 
 
+def test_refusing_one_side_of_a_conflict_keeps_the_other() -> None:
+    groups = [g("1Fin21"), g("1Fin22"), g("1Fin23"), g("1Fin24"), g("3Logi1")]
+    lectures = [lecture(x) for x in ("1Fin21", "1Fin22", "3Logi1")]
+    names = frozenset(name_key(x) for x in ("1Fin21", "1Fin22", "1Fin23", "1Fin24"))
+    linked = frozenset(name_key(x) for x in ("1Fin21", "1Fin22", "3Logi1"))
+
+    (proposal,) = propose(
+        groups, lectures=lectures, memory=Memory(refused_sections=frozenset({names}))
+    ).sections
+    assert not proposal.conflict and proposal.by_names == ()
+    assert proposal.by_lectures is not None
+
+    (proposal,) = propose(
+        groups, lectures=lectures, memory=Memory(refused_sections=frozenset({linked}))
+    ).sections
+    assert proposal.by_lectures is None and len(proposal.by_names) == 1
+
+    both = Memory(refused_sections=frozenset({names, linked}))
+    assert propose(groups, lectures=lectures, memory=both).sections == ()
+
+
 def test_groups_with_a_section_are_left_alone() -> None:
     groups = [g("1Fin21", section="S1"), g("1Fin22", section="S1"), g("1Fin23")]
     assert propose(groups).sections == ()
@@ -271,3 +292,12 @@ def test_names_reaching_past_the_shared_lectures_are_a_conflict_too() -> None:
     assert proposal.by_lectures is not None
     assert proposal.by_lectures.groups == ("1Fin21", "1Fin22")
     assert [o.groups for o in proposal.by_names] == [("1Fin21", "1Fin22", "1Fin23", "1Fin24")]
+
+
+def test_a_section_chosen_by_names_is_remembered_in_a_conflict() -> None:
+    groups = [g("1Fin21"), g("1Fin22"), g("1Fin23"), g("1Fin24")]
+    lectures = [lecture("1Fin21"), lecture("1Fin22")]
+    chosen = frozenset(name_key(x) for x in ("1Fin21", "1Fin22", "1Fin23", "1Fin24"))
+    memory = Memory(sections={chosen: "1 Fin 2x"})
+    (proposal,) = propose(groups, lectures=lectures, memory=memory).sections
+    assert proposal.known and proposal.conflict

@@ -75,6 +75,9 @@ class Memory:
     refused_sections: frozenset[frozenset[str]] = frozenset()
 
 
+NO_MEMORY = Memory()
+
+
 @dataclass(frozen=True)
 class Alias:
     spelling: str  # as written: a group id of the Groups sheet, or a reference
@@ -177,7 +180,7 @@ def propose(
     groups: Sequence[GroupRow],
     references: Iterable[str] = (),
     lectures: Iterable[LectureRow] = (),
-    memory: Memory = Memory(),
+    memory: Memory = NO_MEMORY,
 ) -> Proposals:
     """Proposals on ``groups`` (Groups sheet order), the group ``references`` of other sheets
     and the C ``lectures`` of single groups. Deterministic: the same input, the same output."""
@@ -276,13 +279,22 @@ def _sections(
 
     proposals: list[tuple[int, SectionProposal]] = []
 
+    def keys(o: SectionOption) -> frozenset[str]:
+        return frozenset(key(g) for g in o.groups)
+
     def add(proposal: SectionProposal) -> None:
-        keys = frozenset(key(g) for g in proposal.groups)
-        if keys in memory.refused_sections:
+        # A refusal drops one option: in a conflict, the other side is still proposed.
+        lectures = proposal.by_lectures
+        if lectures is not None and keys(lectures) in memory.refused_sections:
+            lectures = None
+        by_names = tuple(o for o in proposal.by_names if keys(o) not in memory.refused_sections)
+        kept = SectionProposal(lectures, by_names)
+        if not kept.groups:
             return
-        known = keys in memory.sections
-        first = min(order[g] for g in proposal.groups)
-        proposals.append((first, SectionProposal(proposal.by_lectures, proposal.by_names, known)))
+        options = ([lectures] if lectures else []) + list(by_names)
+        known = any(keys(o) in memory.sections for o in options)
+        first = min(order[g] for g in kept.groups)
+        proposals.append((first, SectionProposal(lectures, by_names, known)))
 
     def first_of(s: set[str]) -> int:
         return min(order[g] for g in s)
@@ -312,11 +324,15 @@ def _section_id(name: str, taken: set[str]) -> str:
     return section_id_for(base, taken)
 
 
-def apply(data: Mapping[str, list[dict[str, Any]]], decisions: Decisions) -> dict[str, Any]:
+def apply(data: Mapping[str, Any], decisions: Decisions) -> dict[str, Any]:
     """The rows with the accepted decisions applied: aliases replaced by their group (a second
     row of the Groups sheet removed, its unavailability kept), sections created, and each
     shared lecture of a whole section merged into one lesson of that section."""
-    out: dict[str, Any] = {k: [dict(row) for row in rows] for k, rows in data.items()}
+    # Lists of rows are copied; anything else (the grid) is kept as it is.
+    out: dict[str, Any] = {
+        k: [dict(row) for row in rows] if isinstance(rows, list) else rows
+        for k, rows in data.items()
+    }
     groups: list[dict[str, Any]] = out.setdefault("groups", [])
     ids = {g.get("id") for g in groups}
     alias = {a: g for a, g in decisions.aliases.items() if g in ids and a != g}
