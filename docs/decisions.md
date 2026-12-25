@@ -1437,3 +1437,52 @@ lien ou un QR code affiché dans l'établissement, et s'abonnent à leur calendr
 ### Reporté à plus tard
 - **Logo SVG** : un nettoyeur SVG écrit à la main est la partie la plus risquée (XSS sur une
   page publique). À reprendre avec une bibliothèque éprouvée ou une conversion en PNG.
+
+## 2026-12-25 — Noms de groupes à l'import (phase C, item 5)
+
+Les noms de groupes d'un établissement ne sont pas homogènes : espaces, casse, séparateurs,
+abréviations (« 1Fin24 », « 1 FIN 24 », « 3 Logi 1 » pour « 3 Logistique 1 »), et la même
+section écrite de plusieurs façons. L'import Excel propose des regroupements ; **rien n'est
+appliqué sans la décision de l'administration**.
+
+### Découpage d'un nom
+- Fonction pure `app.naming` (ni FastAPI ni base) : orthographe normalisée (formes de
+  compatibilité, chiffres arabes ٠–٩, ponctuation, espace entre chiffres et lettres), clé de
+  comparaison (sans casse ni accents), parties **niveau / filière / numéro**.
+- Un nom qui n'a pas cette forme (nom libre, nom en arabe) n'est comparé qu'à l'identique,
+  après normalisation ; il n'est jamais découpé.
+
+### Deux sortes de propositions
+- **Même groupe** : deux orthographes d'un groupe, dans la feuille Groupes ou dans une
+  référence d'une autre feuille. *Sûre* quand les clés sont égales (« Confirmer les
+  propositions sûres » en un clic) ; *probable* quand une filière abrège l'autre, même niveau et
+  même numéro (une confirmation par proposition). Le nom gardé par défaut est celui de la
+  feuille Groupes ; on ne reformate jamais un nom de nous-mêmes.
+- **Section** : groupes enseignés ensemble, pour les groupes sans section dans le fichier.
+  - La preuve la plus forte est le **cours partagé** : le même cours C (matière, enseignant,
+    rythme, durée, type de salle) écrit une fois par groupe. Les groupes reliés par des cours
+    partagés forment une proposition (composantes connexes, comme `pdf_extract`), avec sa
+    raison : « partagent 4 cours ».
+  - Sans cours partagé, la règle du nom : même niveau, même filière et, pour un numéro à deux
+    chiffres, même premier chiffre (« 1 Fin 21 » à « 1 Fin 24 » : « 1 Fin 2x »). Raison :
+    « même niveau et filière ».
+  - **Si les deux règles se contredisent** (les noms coupent la composante, n'en prennent
+    qu'une partie ou vont au-delà), la proposition montre les deux, et l'administration choisit
+    l'une ou aucune.
+  - Une section confirmée **fusionne ses cours partagés** en un cours de section, quand le
+    cours est écrit une fois pour chacun de ses groupes. Sinon l'enseignant ferait le même cours
+    autant de fois qu'il y a de groupes.
+
+### Décisions mémorisées
+- Table `group_alias`, par établissement, par clé de nom : une décision vaut pour toutes les
+  orthographes d'un même nom. Les acceptations et les refus sont gardés.
+- À l'import suivant, une correspondance acceptée est appliquée et affichée « mémorisée »
+  (l'administration peut l'écarter pour cet import) ; une proposition refusée ne revient pas.
+  Paramètres : liste des correspondances, suppression.
+- La preview reste sans état : les décisions repartent avec le fichier ; elles ne sont
+  enregistrées qu'avec l'import, dans la même transaction.
+
+### Périmètre
+- Import Excel seulement. L'import JSON (notre format) et `pdf_extract` ne changent pas.
+- **CRESUS** : aucun export réel, rien de codé. Format d'entrée proposé dans
+  `docs/cresus-format.md`, à demander à l'établissement.
