@@ -16,6 +16,7 @@ from app.export.jobs import EXPORT_TTL_S, ExportStatus, file_key, job_key, run_e
 from app.export.model import ExportInput
 from solver.result import SolveStatus
 from tests.api.conftest import assert_problem, imported
+from tests.api.versions_helpers import finished_run, new_draft, new_term
 from tests.export_helpers import solved
 
 pytestmark = pytest.mark.redis
@@ -205,3 +206,31 @@ def test_unreachable_queue_fails_the_job(
     keys = [k for k in redis_client.scan_iter("export:*")]
     assert len(keys) == 1
     assert '"status":"failed"' in str(redis_client.get(keys[0]))
+
+
+def test_a_version_is_exported_with_its_own_sessions_and_teachers(
+    client: TestClient, session: Session, redis_client: redis.Redis, exports_sent: Sent
+) -> None:
+    eid = imported(client)
+    draft = new_draft(
+        client, eid, run_id=finished_run(client, session, eid), term_id=new_term(client, eid)
+    )
+    base = f"/establishments/{eid}/versions/{draft['id']}"
+    edit = {
+        "kind": "teacher",
+        "lesson_id": "L1",
+        "session_index": 0,
+        "teacher_id": "T2",
+        "revision": 0,
+    }
+    assert client.post(f"{base}/edits", json=edit).status_code == 201
+
+    response = client.post(f"{base}/exports", json={"format": "xlsx", "view": "teacher"})
+
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert (job["version_id"], job["solve_id"]) == (draft["id"], None)
+    [(_, payload)] = exports_sent
+    data = ExportInput.model_validate(payload)
+    assert next(x for x in data.instance.lessons if x.id == "L1").teacher_id == "T2"
+    assert len(data.assignments) == 10 and data.optimal is False

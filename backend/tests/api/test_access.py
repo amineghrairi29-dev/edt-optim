@@ -33,7 +33,10 @@ pytestmark = pytest.mark.redis  # SSE and exports read Redis
 
 ESTABLISHMENT_PREFIX = "/establishments/{establishment_id}"
 # State-changing routes a reader may use.
-READER_MAY_WRITE = {("POST", "/establishments/{establishment_id}/solves/{run_id}/exports")}
+READER_MAY_WRITE = {
+    ("POST", "/establishments/{establishment_id}/solves/{run_id}/exports"),
+    ("POST", "/establishments/{establishment_id}/versions/{version_id}/exports"),
+}
 # Reading routes kept for admins.
 ADMIN_ONLY_READS = {
     ("GET", "/establishments/{establishment_id}/members"),

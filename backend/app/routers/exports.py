@@ -6,6 +6,8 @@ The API never prints a file: it reads the solve, sends everything the document n
 
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from typing import Annotated, Any
 from urllib.parse import quote
@@ -13,6 +15,7 @@ from urllib.parse import quote
 import redis
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.colours import stored_colours
 from app.config import get_settings
@@ -29,7 +32,13 @@ from app.export.jobs import (
 from app.export.model import ExportInput, ExportRequest, entity_ids, file_name
 from app.export.pdf import PDF_MEDIA_TYPE
 from app.export.xlsx import XLSX_MEDIA_TYPE
-from app.routers.deps import EstablishmentDep, MemberEstablishmentDep, SessionDep
+from app.routers.deps import (
+    EstablishmentDep,
+    MemberEstablishmentDep,
+    MembershipDep,
+    SessionDep,
+)
+from app.routers.versions import assignments_of, get_version
 from solver.models import Instance
 from solver.result import Assignment, SolveStatus
 
@@ -107,7 +116,97 @@ def start_export(
             message,
             [ErrorItem(code="no_timetable", message=message, entity="solve", id=str(run.id))],
         )
-    instance = Instance.model_validate(run.instance_snapshot)
+    return _export(
+        _Source(
+            instance=Instance.model_validate(run.instance_snapshot),
+            assignments=[
+                Assignment(
+                    lesson_id=r.lesson_id,
+                    session_index=r.session_index,
+                    day=r.day,
+                    start_period=r.start_period,
+                    room_id=r.room_id,
+                    week=r.week,
+                )
+                for r in rows
+            ],
+            score=run.score,
+            optimal=run.status == SolveStatus.OPTIMAL,
+            generated_at=run.finished_at or run.created_at,
+            what="solve",
+            solve_id=run.id,
+        ),
+        body,
+        establishment,
+        session,
+        client,
+        dispatch,
+        response,
+    )
+
+
+@router.post(
+    "/versions/{version_id}/exports",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Export a version (PDF or Excel)",
+    description="As for a solve: one page or sheet per group, teacher or room. Readers export "
+    "the published and archived versions (a draft is unknown to them).",
+    responses={**PROBLEM_RESPONSES, 503: {"description": "Task queue unreachable"}},
+)
+def start_version_export(
+    version_id: uuid.UUID,
+    body: ExportRequest,
+    establishment: MemberEstablishmentDep,  # exporting is reading: readers may
+    membership: MembershipDep,
+    session: SessionDep,
+    client: ExportRedisDep,
+    dispatch: ExportDispatcherDep,
+    response: Response,
+) -> ExportJob:
+    version = get_version(session, establishment, membership, version_id)
+    return _export(
+        _Source(
+            instance=Instance.model_validate(version.instance_snapshot),
+            assignments=assignments_of(session, version.id),
+            score=version.score,
+            optimal=False,
+            generated_at=version.published_at or version.created_at,
+            what="version",
+            version_id=version.id,
+        ),
+        body,
+        establishment,
+        session,
+        client,
+        dispatch,
+        response,
+    )
+
+
+@dataclass(frozen=True)
+class _Source:
+    """What is exported: a solve's timetable or a version's."""
+
+    instance: Instance
+    assignments: list[Assignment]
+    score: dict[str, Any] | None
+    optimal: bool
+    generated_at: datetime
+    what: str
+    solve_id: uuid.UUID | None = None
+    version_id: uuid.UUID | None = None
+
+
+def _export(
+    source: _Source,
+    body: ExportRequest,
+    establishment: db.Establishment,
+    session: Session,
+    client: redis.Redis,
+    dispatch: ExportDispatcher,
+    response: Response,
+) -> ExportJob:
+    instance = source.instance
     known = set(entity_ids(instance, body.view))
     unknown = [i for i in dict.fromkeys(body.ids or []) if i not in known]
     if unknown:
@@ -116,7 +215,7 @@ def start_export(
             [
                 ErrorItem(
                     code="unknown_export_id",
-                    message=f"{body.view} '{i}' is not in this solve",
+                    message=f"{body.view} '{i}' is not in this {source.what}",
                     entity=body.view,
                     id=i,
                 )
@@ -128,27 +227,18 @@ def start_export(
         request=body,
         establishment=establishment.name,
         instance=instance,
-        assignments=[
-            Assignment(
-                lesson_id=r.lesson_id,
-                session_index=r.session_index,
-                day=r.day,
-                start_period=r.start_period,
-                room_id=r.room_id,
-                week=r.week,
-            )
-            for r in rows
-        ],
-        score=run.score["total"] if run.score else None,
-        weeks=run.score.get("weeks", 1) if run.score else 1,
-        optimal=run.status == SolveStatus.OPTIMAL,
-        generated_at=run.finished_at or run.created_at,
+        assignments=source.assignments,
+        score=source.score["total"] if source.score else None,
+        weeks=source.score.get("weeks", 1) if source.score else 1,
+        optimal=source.optimal,
+        generated_at=source.generated_at,
         colours=stored_colours(session, establishment.id),  # the colours of the screen
     )
     job = ExportJob(
         id=uuid.uuid4(),
         establishment_id=establishment.id,
-        solve_id=run.id,
+        solve_id=source.solve_id,
+        version_id=source.version_id,
         status=ExportStatus.QUEUED,
         format=body.format,
         view=body.view,

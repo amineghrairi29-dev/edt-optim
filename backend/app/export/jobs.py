@@ -34,7 +34,8 @@ class ExportStatus(StrEnum):
 class ExportJob(BaseModel):
     id: uuid.UUID
     establishment_id: uuid.UUID
-    solve_id: uuid.UUID
+    solve_id: uuid.UUID | None = Field(default=None, description="The solve exported, or null")
+    version_id: uuid.UUID | None = Field(default=None, description="The version exported, or null")
     status: ExportStatus
     format: ExportFormat
     view: ViewKind
