@@ -270,6 +270,12 @@ export const terms = {
     unwrap(api.PATCH(`${E}/terms/{term_id}`, { ...term(e, id), body })),
 };
 
+/** A term's dashboard: its published version's indicators and its scenarios. */
+export const dashboard = {
+  read: (e: string, termId: string) =>
+    unwrap(api.GET(`${E}/terms/{term_id}/dashboard`, term(e, termId))),
+};
+
 /** Versions of a timetable: drafts, publication, manual edits, changes. */
 export const versions = {
   list: (e: string, termId?: string) =>

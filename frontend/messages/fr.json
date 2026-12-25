@@ -20,6 +20,7 @@
   "nav": {
     "label": "Navigation principale",
     "timetable": "Emploi du temps",
+    "dashboard": "Tableau de bord",
     "versions": "Versions",
     "teachers": "Enseignants",
     "rooms": "Salles",
@@ -173,6 +174,60 @@
       "preparing": "Préparation du fichier…",
       "failed": "L'export a échoué. Réessayez.",
       "timeout": "Le service d'export ne répond pas. Réessayez dans un instant."
+    }
+  },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "intro": "Le semestre en un coup d'œil : les indicateurs de la version publiée, l'occupation des salles, la semaine de chaque enseignant et l'état des scénarios.",
+    "loading": "Chargement du tableau de bord…",
+    "noTerm": "Aucun semestre pour l'instant : créez-en un dans Versions.",
+    "noVersion": "Aucune version publiée pour ce semestre : les indicateurs apparaîtront à la première publication.",
+    "published": "Version publiée : v{n}",
+    "showTable": "Voir le tableau",
+    "showChart": "Voir le graphique",
+    "indicators": {
+      "label": "Indicateurs de la version publiée",
+      "score": "Score (pénalités : moins, c'est mieux)",
+      "student_gaps": "Trous par étudiant",
+      "teacher_gaps": "Trous par enseignant",
+      "teacher_days": "Jours de présence par enseignant",
+      "student_days": "Jours de présence par étudiant",
+      "late": "Créneaux en fin de journée",
+      "saturday": "Créneaux le samedi",
+      "room_occupancy": "Occupation des salles"
+    },
+    "rooms": {
+      "title": "Occupation des salles",
+      "description": "Part des salles ouvertes occupées à chaque créneau de la semaine (moyenne des semaines A et B). Plus c'est foncé, plus c'est plein.",
+      "period": "Créneau {n}",
+      "closed": "Fermé",
+      "cell": "salles occupées : {used} sur {open} ({share})",
+      "day": "Jour",
+      "slot": "Créneau",
+      "used": "Salles occupées",
+      "open": "Salles ouvertes",
+      "share": "Occupation",
+      "legend": "Occupation"
+    },
+    "teachers": {
+      "title": "Charge des enseignants",
+      "description": "Créneaux enseignés par semaine, du plus chargé au moins chargé. Jours de présence et trous : au survol ou dans le tableau.",
+      "bar": "{name} — créneaux : {periods} · jours : {days} · trous : {gaps}",
+      "name": "Enseignant",
+      "periods": "Créneaux par semaine",
+      "days": "Jours de présence",
+      "gaps": "Trous",
+      "all": "Voir les {count} enseignants",
+      "fewer": "Voir moins"
+    },
+    "scenarios": {
+      "title": "Scénarios",
+      "none": "Aucun scénario pour ce semestre.",
+      "changes": "{count, plural, =0 {aucun changement} one {# changement} other {# changements}}",
+      "ready": "{better, plural, =0 {aucun indicateur meilleur} one {# indicateur meilleur} other {# indicateurs meilleurs}}, {worse, plural, =0 {aucun moins bon} one {# moins bon} other {# moins bons}} que le témoin",
+      "stale": "Résultat obsolète : les changements ont été modifiés depuis le calcul",
+      "infeasible": "Aucun emploi du temps possible",
+      "waiting": "Pas encore calculé"
     }
   },
   "versions": {

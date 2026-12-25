@@ -6,6 +6,7 @@ import { ApiProblem, type ValidationReport } from "./client";
 import {
   auth,
   branding,
+  dashboard,
   entityEndpoints,
   members,
   establishments,
@@ -43,6 +44,7 @@ export const keys = {
   solveAssignments: (e: string, id: string) => ["e", e, "solves", id, "assignments"] as const,
   solveInstance: (e: string, id: string) => ["e", e, "solves", id, "instance"] as const,
   terms: (e: string) => ["e", e, "terms"] as const,
+  dashboard: (e: string, termId: string) => ["e", e, "terms", termId, "dashboard"] as const,
   versions: (e: string) => ["e", e, "versions"] as const,
   version: (e: string, id: string) => ["e", e, "versions", id] as const,
   versionAssignments: (e: string, id: string) => ["e", e, "versions", id, "assignments"] as const,
@@ -344,6 +346,14 @@ export function useCreateTerm(e: string) {
   >({
     mutationFn: (body) => terms.create(e, body),
     onSuccess: () => void client.invalidateQueries({ queryKey: keys.terms(e) }),
+  });
+}
+
+export function useDashboard(e: string, termId: string | null) {
+  return useQuery({
+    queryKey: keys.dashboard(e, termId ?? ""),
+    queryFn: () => dashboard.read(e, termId ?? ""),
+    enabled: termId !== null,
   });
 }
 

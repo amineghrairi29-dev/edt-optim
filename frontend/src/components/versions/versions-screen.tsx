@@ -131,7 +131,7 @@ export function VersionsScreen({ establishmentId: e }: { establishmentId: string
   );
 }
 
-function TermBar({
+export function TermBar({
   terms,
   termId,
   onChoose,
