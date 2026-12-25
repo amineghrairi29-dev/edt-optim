@@ -10,6 +10,10 @@ Les dates suivent le jour de la génération. Le semestre commence deux semaines
 semaine dernière est une semaine de vacances. Le jeton du lien public est remplacé par un
 exemple sur la capture ; le QR code, lui, encode le jeton de test (base e2e, `localhost`).
 
+Les captures `c4-*` montrent la charte prête « Océan » avec un logo synthétique (trois carrés
+de couleur, sans texte, généré par `frontend/e2e/helpers/png.ts`) ; la charte par défaut est
+rétablie ensuite, et les captures `c1-*` et `c2-*` gardent les couleurs Zellige.
+
 | Fichier | Contenu |
 |---|---|
 | `c1-versions-{fr,ar}.png` | Page Versions : v2 publiée, v1 archivée, dates du semestre |
@@ -19,3 +23,6 @@ exemple sur la capture ; le QR code, lui, encode le jeton de test (base e2e, `lo
 | `c2-public-changes-{fr,ar}.png` | Bloc « Ce qui a changé » de la page publique |
 | `c2-public-holiday-{fr,ar}.png` | Page publique pendant une semaine de vacances, avec la date de reprise |
 | `c2-settings-public-access-{fr,ar}.png` | Panneau Accès public des Paramètres : lien et QR code |
+| `c4-settings-charter-{fr,ar}.png` | Panneau Charte : chartes prêtes, couleurs, polices, aperçu par thème, corrections de contraste, logo |
+| `c4-admin-ocean-{fr,ar}.png` | Écran Emploi du temps avec la charte Océan et le logo à côté du nom |
+| `c4-public-ocean-{fr,ar}.png` | Page publique d'un groupe sur téléphone avec la charte Océan (thème jour) |

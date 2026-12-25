@@ -13,6 +13,7 @@ import {
 
 import { python } from "../e2e/helpers/backend";
 import { repository } from "../e2e/helpers/exporter";
+import { tilesPng } from "../e2e/helpers/png";
 import ar from "../messages/ar.json";
 import fr from "../messages/fr.json";
 
@@ -21,6 +22,8 @@ import fr from "../messages/fr.json";
  * sample (mini-nested.json: pseudonyms only). Stable names; compressed by compress.py.
  *   c1-*: versions, publication, changes (desktop)
  *   c2-*: the public page of a group (phone), its holiday state, the public access panel
+ *   c4-*: the charter panel, then the Océan preset with a synthetic logo (no text), on an
+ *         admin screen and on the public page
  */
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
 const OUT = resolve(repository, "docs/screenshots");
@@ -94,6 +97,7 @@ test("phase C screenshots", async ({ page, context, browser, baseURL }) => {
   await page.getByText("Rapide").click();
   await page.getByRole("button", { name: "Générer" }).click();
   await expect(page.getByText("0 conflit, vérifié")).toBeVisible({ timeout: 60_000 });
+  const timetableUrl = page.url();
 
   await page.getByRole("link", { name: "Créer une version" }).click();
   await page.getByRole("button", { name: "Nouveau semestre" }).click();
@@ -193,6 +197,59 @@ test("phase C screenshots", async ({ page, context, browser, baseURL }) => {
     await shoot(changes, `c2-public-changes-${locale}`);
     await context.close();
   }
+
+  // The charter: Océan and a synthetic logo, on the admin screens and the public page.
+  await setLocale(context, "fr", base);
+  await page.goto(settingsUrl);
+  const charter = page.locator('section[aria-labelledby="branding"]');
+  await charter.getByRole("button", { name: /Océan/ }).click();
+  await expect(charter.getByText(/Couleurs ajustées/)).toBeVisible();
+  await charter.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(charter.getByRole("button", { name: "Par défaut" })).toBeEnabled();
+  await charter.getByLabel("Ajouter un logo (PNG)").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: tilesPng([
+      [0, 105, 180],
+      [51, 170, 207],
+      [240, 144, 40],
+    ]),
+  });
+  await expect(charter.getByRole("img")).toBeVisible();
+
+  for (const locale of ["fr", "ar"] as const) {
+    await setLocale(context, locale, base);
+    await page.goto(settingsUrl);
+    const panel = page.locator('section[aria-labelledby="branding"]');
+    await panel.scrollIntoViewIfNeeded();
+    await expect(panel.locator("[data-theme-sample]").first()).toBeVisible();
+    await expect(panel.getByRole("img")).toBeVisible();
+    await settle(page);
+    await shoot(panel, `c4-settings-charter-${locale}`);
+
+    await page.goto(timetableUrl);
+    await expect(page.getByText(text(locale, (m) => m.timetable.badges.verified))).toBeVisible();
+    await expect(page.locator("header img")).toBeVisible();
+    await settle(page);
+    await shoot(page, `c4-admin-ocean-${locale}`);
+
+    const mobile = await phone(browser, locale, base);
+    const student = await mobile.newPage();
+    await student.goto(publicPath);
+    await student.getByRole("button", { name: "Groupe 1" }).click();
+    await student.getByRole("button", { name: text(locale, (m) => m.public.wholeGroup) }).click();
+    await expect(student.locator("[data-session]").first()).toBeVisible();
+    await settle(student);
+    await shoot(student, `c4-public-ocean-${locale}`);
+    await mobile.close();
+  }
+
+  // Back to the default charter: the holiday pictures stay those of phase C, item 2.
+  await setLocale(context, "fr", base);
+  await page.goto(settingsUrl);
+  await charter.getByRole("button", { name: "Retirer le logo" }).click();
+  await charter.getByRole("button", { name: "Par défaut" }).click();
+  await expect(charter.getByRole("button", { name: "Par défaut" })).toBeDisabled();
 
   // This week becomes a holiday: the page says so and shows the week classes resume.
   await setLocale(context, "fr", base);
