@@ -24,6 +24,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "weasyprint>=70",
     "argon2-cffi>=25.1",
+    "segno>=1.6",
 ]
 
 [project.optional-dependencies]

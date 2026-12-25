@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     argon2_time_cost: int = 3
     argon2_memory_kib: int = 65536
     argon2_parallelism: int = 4
+    # Where the web app is served: the public links and their QR codes point there.
+    public_base_url: str = "http://localhost:3000"
+    # Public timetable pages, per IP and per minute (pages, calendars and 304s alike). Wide
+    # on purpose: a whole campus may come out of one IP (Wi-Fi, NAT), hundreds of students
+    # in the minute after a publication. It stops a looping robot, not a class.
+    public_requests_per_ip: int = 3000
+    public_window_s: int = 60
     # Origins allowed on state-changing requests from browsers that send no Sec-Fetch-Site
     # header (modern browsers send it, and only same-origin requests are accepted then).
     trusted_origins: list[str] = [

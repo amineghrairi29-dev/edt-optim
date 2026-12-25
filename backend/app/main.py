@@ -16,6 +16,7 @@ from app.routers import (
     exports,
     instance,
     members,
+    public_links,
     solves,
     system,
     terms,
@@ -47,6 +48,7 @@ ROUTERS = (
     solves.router,
     terms.router,
     versions.router,
+    public_links.router,
     exports.router,
     system.router,
 )
@@ -90,6 +92,11 @@ TAGS = [
         "name": "versions",
         "description": "Versions d'un emploi du temps : brouillon, publication (une par "
         "semestre), modifications manuelles journalisées, changements entre deux versions.",
+    },
+    {
+        "name": "public",
+        "description": "Pages publiques des étudiants, sans compte : lien à jeton par "
+        "établissement (révocable), emploi du temps publié par groupe, abonnement calendrier.",
     },
     {
         "name": "exports",

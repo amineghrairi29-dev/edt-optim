@@ -444,6 +444,12 @@ class TermRead(BaseModel):
     created_at: datetime
 
 
+class PublicLinkRead(BaseModel):
+    token: str
+    url: str = Field(description="The public page of the establishment.")
+    created_at: datetime
+
+
 class VersionCreate(_Strict):
     """A draft from a finished solve (``run_id``) or a copy of a version
     (``from_version_id``: "revise"; its term by default)."""

@@ -41,6 +41,8 @@ READER_MAY_WRITE = {
 ADMIN_ONLY_READS = {
     ("GET", "/establishments/{establishment_id}/members"),
     ("GET", "/establishments/{establishment_id}/invitations"),
+    ("GET", "/establishments/{establishment_id}/public-link"),
+    ("GET", "/establishments/{establishment_id}/public-link/qr.svg"),
 }
 
 
