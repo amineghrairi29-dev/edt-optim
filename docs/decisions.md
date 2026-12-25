@@ -1479,8 +1479,13 @@ appliqué sans la décision de l'administration**.
 - À l'import suivant, une correspondance acceptée est appliquée et affichée « mémorisée »
   (l'administration peut l'écarter pour cet import) ; une proposition refusée ne revient pas.
   Paramètres : liste des correspondances, suppression.
-- La preview reste sans état : les décisions repartent avec le fichier ; elles ne sont
-  enregistrées qu'avec l'import, dans la même transaction.
+- La preview reste sans état : les décisions repartent avec le fichier (champ `naming`) ;
+  elles ne sont enregistrées qu'avec l'import (`POST .../excel/import`, corps
+  `{instance, naming}`), dans la même transaction. Sans champ `naming`, la preview applique
+  les décisions mémorisées ; avec, exactement celles envoyées.
+- Un refus porte sur une option : dans un conflit, refuser le côté « noms » laisse le côté
+  « cours partagés » proposé (et inversement).
+- API : `GET` et `DELETE .../group-aliases` (admins).
 
 ### Périmètre
 - Import Excel seulement. L'import JSON (notre format) et `pdf_extract` ne changent pas.

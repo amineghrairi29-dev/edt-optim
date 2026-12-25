@@ -6,6 +6,7 @@ from fastapi import APIRouter, Body, Query
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.colours import give_colours
 from app.db import models as db
@@ -138,6 +139,15 @@ def import_instance(
     ],
     replace: Annotated[bool, Query(description="Replace the existing data")] = False,
 ) -> ImportSummary:
+    summary = store_document(session, establishment, body, replace)
+    session.commit()
+    return summary
+
+
+def store_document(
+    session: Session, establishment: db.Establishment, body: dict[str, Any], replace: bool
+) -> ImportSummary:
+    """The import of ``POST .../import``, not committed (other writes may join it)."""
     body, converted = upgrade(body)
     try:
         instance = Instance.model_validate(body)
@@ -158,7 +168,6 @@ def import_instance(
         clear_instance(session, establishment.id)
     store_instance(session, establishment, instance)
     give_colours(session, establishment.id, [s.id for s in instance.subjects if s.id not in before])
-    session.commit()
     return ImportSummary(
         replaced=not empty,
         teachers=len(instance.teachers),

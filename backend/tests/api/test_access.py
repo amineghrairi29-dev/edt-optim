@@ -43,6 +43,7 @@ ADMIN_ONLY_READS = {
     ("GET", "/establishments/{establishment_id}/invitations"),
     ("GET", "/establishments/{establishment_id}/public-link"),
     ("GET", "/establishments/{establishment_id}/public-link/qr.svg"),
+    ("GET", "/establishments/{establishment_id}/group-aliases"),
 }
 
 
@@ -135,6 +136,7 @@ class World:
             "user_id": self.reader_id,
             "term_id": str(uuid.uuid4()),
             "version_id": str(uuid.uuid4()),
+            "alias_id": str(uuid.uuid4()),
         }
         return re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], template)
 

@@ -91,7 +91,8 @@ TAGS = [
     {"name": "instance", "description": "Données complètes : lecture, validation, import, export."},
     {
         "name": "excel",
-        "description": "Modèle Excel, export et aperçu d'un import (rien n'est écrit).",
+        "description": "Modèle Excel, export, aperçu d'un import (rien n'est écrit), import "
+        "avec les décisions sur les noms de groupes, mémorisées par établissement.",
     },
     {
         "name": "solves",

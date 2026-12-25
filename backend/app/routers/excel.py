@@ -1,22 +1,45 @@
 """Excel exchange: template, export, and a preview of an import (nothing is written).
 
-The import itself is confirmed with ``POST .../import``, with the Instance of the preview:
-one write path for JSON and Excel.
+The import itself is confirmed with ``POST .../excel/import``: the Instance of the preview
+and the group-name decisions, remembered for the next imports. The Instance is written by
+the same path as ``POST .../import``.
 """
 
-from typing import Any
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select
 from starlette.datastructures import UploadFile
 
-from app.errors import PROBLEM_RESPONSES, ApiError, ErrorItem, Problem
+from app.db import models as db
+from app.errors import (
+    PROBLEM_RESPONSES,
+    ApiError,
+    ErrorItem,
+    Problem,
+    not_found,
+    unprocessable,
+)
 from app.excel import reader, writer
+from app.excel.naming import NamingChoices
 from app.excel.reader import ExcelPreview
 from app.excel.upload import MAX_BYTES, RejectedFileError, check_file, too_large
+from app.group_aliases import load_memory, remember
 from app.mapping import instance_data
-from app.routers.deps import EstablishmentDep, SessionDep, current_user
+from app.routers.deps import (
+    AdminEstablishmentDep,
+    CurrentUserDep,
+    EstablishmentDep,
+    SessionDep,
+    current_user,
+)
+from app.routers.instance import store_document
+from app.schemas import ImportSummary
 
 router = APIRouter(tags=["excel"], responses=PROBLEM_RESPONSES)
 
@@ -37,7 +60,14 @@ _UPLOAD_BODY = {
                 "schema": {
                     "type": "object",
                     "required": ["file"],
-                    "properties": {"file": {"type": "string", "format": "binary"}},
+                    "properties": {
+                        "file": {"type": "string", "format": "binary"},
+                        "naming": {
+                            "type": "string",
+                            "description": "Group-name decisions (NamingChoices, as JSON). "
+                            "Left out: the decisions remembered for the establishment.",
+                        },
+                    },
                 }
             }
         },
@@ -98,13 +128,17 @@ def export_xlsx(establishment: EstablishmentDep, session: SessionDep) -> Respons
     summary="Preview the import of an Excel workbook",
     description="Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns "
     "the Instance it holds, with every error and warning located on its sheet, row and "
-    "column. **Nothing is written**: confirm with `POST .../import` and the returned "
-    "`instance`. Invalid content is a normal answer (200, `valid: false`); a file that is "
-    "not a workbook is refused (413, 415, 422).",
+    "column, and proposals on the group names (`naming`). **Nothing is written**: confirm "
+    "with `POST .../excel/import`, the returned `instance` and the decisions. Without a "
+    "`naming` field the decisions remembered for the establishment are applied; with one, "
+    "exactly those. Invalid content is a normal answer (200, `valid: false`); a file that "
+    "is not a workbook is refused (413, 415, 422).",
     openapi_extra=_UPLOAD_BODY,
     responses=_REJECTED,
 )
-async def preview(request: Request, establishment: EstablishmentDep) -> ExcelPreview:
+async def preview(
+    request: Request, establishment: EstablishmentDep, session: SessionDep
+) -> ExcelPreview:
     # Size checked before the body is read: the multipart parser would spool any size.
     length = request.headers.get("content-length")
     if length is None or not length.isdigit():
@@ -117,8 +151,110 @@ async def preview(request: Request, establishment: EstablishmentDep) -> ExcelPre
             raise _rejected(RejectedFileError(422, "excel_no_file", "a 'file' field is required"))
         content = await upload.read(MAX_BYTES + 1)
         filename = upload.filename
+        naming = form.get("naming")
+    choices = None
+    if naming is not None:
+        if not isinstance(naming, str):
+            raise unprocessable("'naming' must be a text field", [])
+        try:
+            choices = NamingChoices.model_validate_json(naming)
+        except ValidationError as exc:
+            raise unprocessable(
+                "'naming' is not valid",
+                [ErrorItem(code="invalid_naming", message=str(e["msg"])) for e in exc.errors()],
+            ) from exc
     try:
         check_file(filename, content)
-        return await run_in_threadpool(reader.read_workbook, content)
+        memory = await run_in_threadpool(load_memory, session, establishment.id)
+        return await run_in_threadpool(reader.read_workbook, content, choices, memory)
     except RejectedFileError as exc:
         raise _rejected(exc) from exc
+
+
+class ExcelImport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    instance: dict[str, Any] = Field(description="The `instance` of the preview")
+    naming: NamingChoices = Field(
+        default_factory=NamingChoices,
+        description="The decisions of the preview, remembered for the next imports",
+    )
+
+
+@router.post(
+    "/establishments/{establishment_id}/excel/import",
+    summary="Import a previewed Excel workbook",
+    description="Writes the `instance` of a preview exactly as `POST .../import` does "
+    "(422, 409 unless `replace=true`) and, in the same transaction, remembers the "
+    "group-name decisions: accepted ones are applied at the next imports, refused ones are "
+    "not proposed again.",
+)
+def import_excel(
+    establishment: EstablishmentDep,
+    session: SessionDep,
+    user: CurrentUserDep,
+    body: ExcelImport,
+    replace: Annotated[bool, Query(description="Replace the existing data")] = False,
+) -> ImportSummary:
+    summary = store_document(session, establishment, body.instance, replace)
+    remember(session, establishment.id, user.id, body.naming)
+    session.commit()
+    return summary
+
+
+class GroupAliasRead(BaseModel):
+    """A remembered decision. Names are keys (casefolded, accents and separators removed)."""
+
+    id: uuid.UUID
+    kind: db.NamingKind
+    decision: db.NamingDecision
+    alias_key: str | None = Field(description="alias: the spelling")
+    group_key: str | None = Field(description="alias: the group it means (or not)")
+    group_keys: list[str] | None = Field(description="section: its groups")
+    section_name: str | None = Field(description="section: its name (accepted)")
+    created_at: datetime
+
+
+@router.get(
+    "/establishments/{establishment_id}/group-aliases",
+    summary="List the remembered group-name decisions",
+    description="Decisions of earlier Excel imports (admins): accepted ones are applied at "
+    "the next imports, refused ones are not proposed again.",
+)
+def list_group_aliases(
+    establishment: AdminEstablishmentDep, session: SessionDep
+) -> list[GroupAliasRead]:
+    rows = session.scalars(
+        select(db.GroupAlias)
+        .where(db.GroupAlias.establishment_id == establishment.id)
+        .order_by(db.GroupAlias.kind, db.GroupAlias.created_at, db.GroupAlias.id)
+    )
+    return [
+        GroupAliasRead(
+            id=r.id,
+            kind=r.kind,
+            decision=r.decision,
+            alias_key=r.alias_key,
+            group_key=r.group_key,
+            group_keys=r.group_keys,
+            section_name=r.section_name,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+@router.delete(
+    "/establishments/{establishment_id}/group-aliases/{alias_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Forget a group-name decision",
+    description="The next imports propose it again.",
+)
+def delete_group_alias(
+    establishment: AdminEstablishmentDep, session: SessionDep, alias_id: uuid.UUID
+) -> None:
+    row = session.get(db.GroupAlias, alias_id)
+    if row is None or row.establishment_id != establishment.id:
+        raise not_found("group alias", str(alias_id))
+    session.delete(row)
+    session.commit()
