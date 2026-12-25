@@ -27,6 +27,7 @@ import { useErrorText } from "@/lib/use-error-text";
 
 import { BrandingPanel } from "./branding-panel";
 import { ExcelImport } from "./excel-import";
+import { GroupAliasesPanel } from "./group-aliases-panel";
 import { PublicLinkPanel } from "./public-link-panel";
 import { GridEditor } from "./grid-editor";
 import { ReplaceDialog, useInstanceImport } from "./instance-import";
@@ -117,6 +118,9 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
       </Panel>
       <Panel>
         <ExcelImport establishmentId={e} />
+      </Panel>
+      <Panel>
+        <GroupAliasesPanel establishmentId={e} />
       </Panel>
       <Panel>
         <Exchange establishmentId={e} />
