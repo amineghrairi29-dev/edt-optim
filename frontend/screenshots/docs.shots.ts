@@ -24,10 +24,13 @@ import fr from "../messages/fr.json";
  *   c2-*: the public page of a group (phone), its holiday state, the public access panel
  *   c4-*: the charter panel, then the Océan preset with a synthetic logo (no text), on an
  *         admin screen and on the public page
+ *   c5-*: group names at the Excel import (synthetic workbook, fill-groups.py): the
+ *         proposals with a conflict, then the remembered decisions in the settings
  */
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
 const OUT = resolve(repository, "docs/screenshots");
 const COMPRESS = resolve(__dirname, "compress.py");
+const FILL_GROUPS = resolve(__dirname, "../e2e/helpers/fill-groups.py");
 const LOCALES = { fr, ar } as const;
 type Locale = keyof typeof LOCALES;
 type Messages = typeof fr;
@@ -271,6 +274,60 @@ test("phase C screenshots", async ({ page, context, browser, baseURL }) => {
     await settle(student);
     await shoot(student, `c2-public-holiday-${locale}`);
     await context.close();
+  }
+});
+
+test("phase C item 5 screenshots", async ({ page, context, baseURL }, testInfo) => {
+  const base = baseURL!;
+  await setLocale(context, "fr", base);
+  await page.goto("/");
+  await page.getByLabel("Nom de l'établissement").fill("Centre des noms de groupes");
+  await page.getByRole("button", { name: "Nouvel établissement" }).click();
+  await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
+  const settingsUrl = page.url();
+  const template = testInfo.outputPath("modele.xlsx");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Télécharger le modèle" }).click(),
+  ]);
+  await download.saveAs(template);
+  const workbook = testInfo.outputPath("groupes.xlsx");
+  execFileSync(python, [FILL_GROUPS, template, workbook]);
+
+  // The proposals, nothing decided yet: a sure spelling and a conflict on the section.
+  for (const locale of ["fr", "ar"] as const) {
+    await setLocale(context, locale, base);
+    await page.goto(settingsUrl);
+    await page.getByLabel(text(locale, (m) => m.excel.file)).setInputFiles(workbook);
+    const step = page.getByRole("region", { name: text(locale, (m) => m.excel.naming.title) });
+    await expect(step.getByRole("radio").first()).toBeVisible();
+    await step.scrollIntoViewIfNeeded();
+    await settle(page);
+    await shoot(step, `c5-import-group-names-${locale}`);
+  }
+
+  // Decided in French: the spelling confirmed, the section of the shared lectures chosen.
+  await setLocale(context, "fr", base);
+  await page.goto(settingsUrl);
+  await page.getByLabel("Fichier Excel (.xlsx)").setInputFiles(workbook);
+  const step = page.getByRole("region", { name: "Noms des groupes" });
+  await page.getByRole("button", { name: "Confirmer la proposition sûre" }).click();
+  await step.getByRole("radio", { name: /partagent 1 cours/ }).check();
+  await step.getByLabel("Nom de la section").fill("Tronc commun Finance");
+  await page.getByRole("button", { name: "Appliquer les choix" }).click();
+  await expect(page.getByText("Aucune erreur : le fichier peut être importé.")).toBeVisible();
+  await page.getByRole("button", { name: "Importer" }).click();
+  await expect(page.getByText(/Import terminé/)).toBeVisible();
+
+  for (const locale of ["fr", "ar"] as const) {
+    await setLocale(context, locale, base);
+    await page.goto(settingsUrl);
+    const title = text(locale, (m) => m.settings.groupAliases.title);
+    const panel = page.getByRole("region", { name: title });
+    await expect(panel.getByRole("row")).toHaveCount(3);
+    await panel.scrollIntoViewIfNeeded();
+    await settle(page);
+    await shoot(panel, `c5-settings-group-aliases-${locale}`);
   }
 });
 
