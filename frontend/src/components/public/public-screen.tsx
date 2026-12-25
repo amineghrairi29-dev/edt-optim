@@ -35,7 +35,7 @@ export function PublicScreen({ token }: { token: string }) {
               width={index.data.branding.logo.width}
               height={index.data.branding.logo.height}
               alt=""
-              className="h-10 w-auto max-w-32 object-contain"
+              className="h-8 w-auto max-w-20 shrink-0 object-contain"
             />
           ) : (
             <Logo size={30} />

@@ -563,7 +563,6 @@
         "day": "Jour",
         "print": "Impression"
       },
-      "sample": "Emploi du temps · جدول الأوقات · 2026",
       "adjusted": "Couleurs ajustées pour rester lisibles (contraste AA, teinte conservée)",
       "ratio": "contraste {ratio}:1",
       "hint": "Une couleur trop claire ou trop foncée pour un thème est corrigée automatiquement : seule sa luminosité change.",
@@ -576,7 +575,9 @@
       "logoAlt": "Logo de l'établissement",
       "logoHint": "PNG seulement, 256 Ko et 1024 × 1024 pixels au plus. Affiché à côté du nom, sur les pages publiques et sur les impressions.",
       "where": "{role} · thème {theme}",
-      "becomes": "devient"
+      "becomes": "devient",
+      "sampleLatin": "Emploi du temps 2026",
+      "sampleArabic": "جدول الأوقات 2026"
     }
   },
   "states": {

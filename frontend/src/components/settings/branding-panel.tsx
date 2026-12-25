@@ -327,9 +327,15 @@ function ThemeSample({
       >
         {label}
       </figcaption>
-      <p className="text-[13px]" style={{ fontFamily: FONT_STACKS[draft.font_text] }}>
-        {t("sample")}
-      </p>
+      {/* One line per script: each reads in its own direction, in the text font. */}
+      <div className="text-[13px]" style={{ fontFamily: FONT_STACKS[draft.font_text] }}>
+        <p lang="fr" dir="ltr">
+          {t("sampleLatin")}
+        </p>
+        <p lang="ar" dir="rtl">
+          {t("sampleArabic")}
+        </p>
+      </div>
       <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
         {ROLES.map((role) => (
           <span
