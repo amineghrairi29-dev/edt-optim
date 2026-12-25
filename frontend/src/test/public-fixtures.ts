@@ -22,6 +22,17 @@ export const INDEX: PublicIndex = {
     },
     { id: "G2", name: "Groupe 2", subgroups: [] },
   ],
+  branding: {
+    custom: false,
+    day: {
+      primary: { color: "#E2582B", ink: "#FFFFFF" },
+      secondary: { color: "#E2582B", ink: "#FFFFFF" },
+      accent: { color: "#E2582B", ink: "#FFFFFF" },
+    },
+    font_heading: "reem-kufi-kufam",
+    font_text: "inter-cairo",
+    logo: null,
+  },
 };
 
 const session = (overrides: Partial<PublicSession>): PublicSession => ({

@@ -145,6 +145,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/branding/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fonts and ready-made charters to choose from */
+        get: operations["catalogue_branding_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments": {
         parameters: {
             query?: never;
@@ -183,6 +200,67 @@ export interface paths {
         head?: never;
         /** Update */
         patch: operations["update_establishment_establishments__establishment_id__patch"];
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The charter: as typed, and the colours served on each theme */
+        get: operations["read_branding_establishments__establishment_id__branding_get"];
+        /**
+         * Set the charter (admins)
+         * @description Any colour is accepted: below AA on a theme, it is served with its lightness moved (same hue); `palette.adjustments` lists every such fix.
+         */
+        put: operations["write_branding_establishments__establishment_id__branding_put"];
+        post?: never;
+        /** Back to the Zellige defaults (admins) */
+        delete: operations["delete_branding_establishments__establishment_id__branding_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logo (PNG; 404 `no_logo`) */
+        get: operations["read_logo_establishments__establishment_id__branding_logo_get"];
+        /**
+         * Upload the logo (admins): PNG, 256 KB and 1024x1024 pixels at most
+         * @description Checked, then re-encoded (metadata dropped). SVG is not accepted.
+         */
+        put: operations["upload_logo_establishments__establishment_id__branding_logo_put"];
+        post?: never;
+        /** Remove the logo (admins) */
+        delete: operations["delete_logo_establishments__establishment_id__branding_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/branding/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The colours a charter would be served with, without saving it (admins) */
+        post: operations["preview_branding_establishments__establishment_id__branding_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/establishments/{establishment_id}/excel/preview": {
@@ -1325,6 +1403,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/{token}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The establishment's charter on the public pages (day theme, fonts, logo)
+         * @description Read by the server that renders the page, so that the first HTML already carries the colours.
+         */
+        get: operations["public_branding_of_public__token__branding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/{token}/groups/{group_id}": {
         parameters: {
             query?: never;
@@ -1357,6 +1455,23 @@ export interface paths {
          * @description Every dated session of the published terms that have a start and an end (holiday weeks skipped, A/B counted on teaching weeks). Updated at each publication.
          */
         get: operations["public_calendar_public__token__groups__group_id__calendar_ics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/{token}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The establishment's logo (PNG; 404 when there is none) */
+        get: operations["public_logo_public__token__logo_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1412,6 +1527,92 @@ export interface components {
             /** Penalty Before */
             penalty_before: number;
         };
+        /** BrandingAdjustment */
+        BrandingAdjustment: {
+            /**
+             * Applied
+             * @description Same hue, lightness moved until AA on the theme
+             */
+            applied: string;
+            /**
+             * Ratio
+             * @description Worst contrast of the applied colour on the theme
+             */
+            ratio: number;
+            /** Requested */
+            requested: string;
+            role: components["schemas"]["ColorRole"];
+            theme: components["schemas"]["Theme"];
+        };
+        /** BrandingCatalogue */
+        BrandingCatalogue: {
+            /** Fonts */
+            fonts: components["schemas"]["FontPairRead"][];
+            /** Presets */
+            presets: components["schemas"]["PresetRead"][];
+        };
+        /**
+         * BrandingInput
+         * @description The charter as typed: three colours (any, fixed for contrast when served), two fonts.
+         */
+        BrandingInput: {
+            /**
+             * Accent
+             * @description Highlights: score, status badges, what changed
+             * @example #0069B4
+             */
+            accent: string;
+            /** @default reem-kufi-kufam */
+            font_heading: components["schemas"]["FontKey"];
+            /** @default inter-cairo */
+            font_text: components["schemas"]["FontKey"];
+            /** @description The preset it started from */
+            preset?: components["schemas"]["PresetKey"] | null;
+            /**
+             * Primary
+             * @description Actions: buttons, focus ring
+             * @example #0069B4
+             */
+            primary: string;
+            /**
+             * Secondary
+             * @description Selection: tabs, segments, active item, links
+             * @example #0069B4
+             */
+            secondary: string;
+        };
+        /** BrandingPalette */
+        BrandingPalette: {
+            /** Adjustments */
+            adjustments: components["schemas"]["BrandingAdjustment"][];
+            day: components["schemas"]["ThemeTokens"];
+            night: components["schemas"]["ThemeTokens"];
+            print: components["schemas"]["ThemeTokens"];
+        };
+        /** BrandingRead */
+        BrandingRead: {
+            /** Accent */
+            accent: string | null;
+            /**
+             * Custom
+             * @description false: no charter, the Zellige defaults
+             */
+            custom: boolean;
+            font_heading: components["schemas"]["FontKey"];
+            font_text: components["schemas"]["FontKey"];
+            logo: components["schemas"]["LogoInfo"] | null;
+            palette: components["schemas"]["BrandingPalette"];
+            preset: components["schemas"]["PresetKey"] | null;
+            /**
+             * Primary
+             * @description As typed; null without a charter
+             */
+            primary: string | null;
+            /** Secondary */
+            secondary: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** Change */
         Change: {
             after?: components["schemas"]["Placement"] | null;
@@ -1452,6 +1653,11 @@ export interface components {
          * @enum {string}
          */
         ChangeKind: "added" | "removed" | "changed";
+        /**
+         * ColorRole
+         * @enum {string}
+         */
+        ColorRole: "primary" | "secondary" | "accent";
         /**
          * Criterion
          * @enum {string}
@@ -1853,6 +2059,21 @@ export interface components {
          */
         ExportStatus: "queued" | "running" | "done" | "failed";
         /**
+         * FontKey
+         * @enum {string}
+         */
+        FontKey: "inter-cairo" | "reem-kufi-kufam" | "poppins-tajawal" | "montserrat-alexandria";
+        /** FontPairRead */
+        FontPairRead: {
+            /** Arabic */
+            arabic: string;
+            key: components["schemas"]["FontKey"];
+            /** Label */
+            label: string;
+            /** Latin */
+            latin: string;
+        };
+        /**
          * Group
          * @description A tutorial group of a section.
          *
@@ -2239,6 +2460,18 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** LogoInfo */
+        LogoInfo: {
+            /** Height */
+            height: number;
+            /**
+             * Sha256
+             * @description Fingerprint of the PNG: changes with the logo
+             */
+            sha256: string;
+            /** Width */
+            width: number;
+        };
         /**
          * Me
          * @description The signed-in user.
@@ -2386,6 +2619,25 @@ export interface components {
             teacher_id: string;
             week: components["schemas"]["Week"] | null;
         };
+        /**
+         * PresetKey
+         * @enum {string}
+         */
+        PresetKey: "ocean";
+        /** PresetRead */
+        PresetRead: {
+            /** Accent */
+            accent: string;
+            font_heading: components["schemas"]["FontKey"];
+            font_text: components["schemas"]["FontKey"];
+            key: components["schemas"]["PresetKey"];
+            /** Label */
+            label: string;
+            /** Primary */
+            primary: string;
+            /** Secondary */
+            secondary: string;
+        };
         /** Problem */
         Problem: {
             /**
@@ -2410,6 +2662,18 @@ export interface components {
              * @example /problems/not-found
              */
             type: string;
+        };
+        /** PublicBranding */
+        PublicBranding: {
+            /**
+             * Custom
+             * @description false: no charter, the Zellige defaults
+             */
+            custom: boolean;
+            day: components["schemas"]["ThemeTokens"];
+            font_heading: components["schemas"]["FontKey"];
+            font_text: components["schemas"]["FontKey"];
+            logo: components["schemas"]["LogoInfo"] | null;
         };
         /** PublicChange */
         PublicChange: {
@@ -2446,6 +2710,7 @@ export interface components {
         };
         /** PublicIndex */
         PublicIndex: {
+            branding: components["schemas"]["PublicBranding"];
             /** Establishment */
             establishment: string;
             /** Groups */
@@ -3215,6 +3480,20 @@ export interface components {
             room_kind?: string | null;
             room_kinds?: components["schemas"]["SubjectRoomKinds"] | null;
         };
+        /** SwatchModel */
+        SwatchModel: {
+            /**
+             * Color
+             * @example #0069B4
+             */
+            color: string;
+            /**
+             * Ink
+             * @description Text colour on it (AA)
+             * @example #FFFFFF
+             */
+            ink: string;
+        };
         /**
          * Teacher
          * @description ``unavailable`` slots are forbidden; ``avoid`` slots are allowed but penalised.
@@ -3303,6 +3582,17 @@ export interface components {
             label?: string | null;
             /** Starts On */
             starts_on?: string | null;
+        };
+        /**
+         * Theme
+         * @enum {string}
+         */
+        Theme: "night" | "day" | "print";
+        /** ThemeTokens */
+        ThemeTokens: {
+            accent: components["schemas"]["SwatchModel"];
+            primary: components["schemas"]["SwatchModel"];
+            secondary: components["schemas"]["SwatchModel"];
         };
         /**
          * TileName
@@ -4035,6 +4325,71 @@ export interface operations {
             };
         };
     };
+    catalogue_branding_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingCatalogue"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_establishments_establishments_get: {
         parameters: {
             query?: never;
@@ -4323,6 +4678,486 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EstablishmentRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_branding_establishments__establishment_id__branding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    write_branding_establishments__establishment_id__branding_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_branding_establishments__establishment_id__branding_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_logo_establishments__establishment_id__branding_logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload_logo_establishments__establishment_id__branding_logo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoInfo"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_logo_establishments__establishment_id__branding_logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_branding_establishments__establishment_id__branding_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingPalette"];
                 };
             };
             /** @description Not signed in, or the session expired */
@@ -10743,6 +11578,82 @@ export interface operations {
             };
         };
     };
+    public_branding_of_public__token__branding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBranding"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     public_group_public__token__groups__group_id__get: {
         parameters: {
             query?: {
@@ -10843,6 +11754,82 @@ export interface operations {
                 };
                 content: {
                     "text/calendar": unknown;
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    public_logo_public__token__logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
                 };
             };
             /** @description Not signed in, or the session expired */

@@ -99,6 +99,245 @@
         "title": "AudienceDelta",
         "type": "object"
       },
+      "BrandingAdjustment": {
+        "properties": {
+          "applied": {
+            "description": "Same hue, lightness moved until AA on the theme",
+            "title": "Applied",
+            "type": "string"
+          },
+          "ratio": {
+            "description": "Worst contrast of the applied colour on the theme",
+            "title": "Ratio",
+            "type": "number"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/ColorRole"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "required": [
+          "role",
+          "theme",
+          "requested",
+          "applied",
+          "ratio"
+        ],
+        "title": "BrandingAdjustment",
+        "type": "object"
+      },
+      "BrandingCatalogue": {
+        "properties": {
+          "fonts": {
+            "items": {
+              "$ref": "#/components/schemas/FontPairRead"
+            },
+            "title": "Fonts",
+            "type": "array"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/PresetRead"
+            },
+            "title": "Presets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fonts",
+          "presets"
+        ],
+        "title": "BrandingCatalogue",
+        "type": "object"
+      },
+      "BrandingInput": {
+        "additionalProperties": false,
+        "description": "The charter as typed: three colours (any, fixed for contrast when served), two fonts.",
+        "properties": {
+          "accent": {
+            "description": "Highlights: score, status badges, what changed",
+            "examples": [
+              "#0069B4"
+            ],
+            "title": "Accent",
+            "type": "string"
+          },
+          "font_heading": {
+            "$ref": "#/components/schemas/FontKey",
+            "default": "reem-kufi-kufam"
+          },
+          "font_text": {
+            "$ref": "#/components/schemas/FontKey",
+            "default": "inter-cairo"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The preset it started from"
+          },
+          "primary": {
+            "description": "Actions: buttons, focus ring",
+            "examples": [
+              "#0069B4"
+            ],
+            "title": "Primary",
+            "type": "string"
+          },
+          "secondary": {
+            "description": "Selection: tabs, segments, active item, links",
+            "examples": [
+              "#0069B4"
+            ],
+            "title": "Secondary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary",
+          "secondary",
+          "accent"
+        ],
+        "title": "BrandingInput",
+        "type": "object"
+      },
+      "BrandingPalette": {
+        "properties": {
+          "adjustments": {
+            "items": {
+              "$ref": "#/components/schemas/BrandingAdjustment"
+            },
+            "title": "Adjustments",
+            "type": "array"
+          },
+          "day": {
+            "$ref": "#/components/schemas/ThemeTokens"
+          },
+          "night": {
+            "$ref": "#/components/schemas/ThemeTokens"
+          },
+          "print": {
+            "$ref": "#/components/schemas/ThemeTokens"
+          }
+        },
+        "required": [
+          "night",
+          "day",
+          "print",
+          "adjustments"
+        ],
+        "title": "BrandingPalette",
+        "type": "object"
+      },
+      "BrandingRead": {
+        "properties": {
+          "accent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accent"
+          },
+          "custom": {
+            "description": "false: no charter, the Zellige defaults",
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "font_heading": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "font_text": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "palette": {
+            "$ref": "#/components/schemas/BrandingPalette"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "primary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As typed; null without a charter",
+            "title": "Primary"
+          },
+          "secondary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondary"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "custom",
+          "primary",
+          "secondary",
+          "accent",
+          "font_heading",
+          "font_text",
+          "preset",
+          "palette",
+          "logo",
+          "updated_at"
+        ],
+        "title": "BrandingRead",
+        "type": "object"
+      },
       "Change": {
         "properties": {
           "after": {
@@ -179,6 +418,15 @@
           "changed"
         ],
         "title": "ChangeKind",
+        "type": "string"
+      },
+      "ColorRole": {
+        "enum": [
+          "primary",
+          "secondary",
+          "accent"
+        ],
+        "title": "ColorRole",
         "type": "string"
       },
       "Criterion": {
@@ -1144,6 +1392,43 @@
         "title": "ExportStatus",
         "type": "string"
       },
+      "FontKey": {
+        "enum": [
+          "inter-cairo",
+          "reem-kufi-kufam",
+          "poppins-tajawal",
+          "montserrat-alexandria"
+        ],
+        "title": "FontKey",
+        "type": "string"
+      },
+      "FontPairRead": {
+        "properties": {
+          "arabic": {
+            "title": "Arabic",
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "latin": {
+            "title": "Latin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "latin",
+          "arabic"
+        ],
+        "title": "FontPairRead",
+        "type": "object"
+      },
       "Group": {
         "additionalProperties": false,
         "description": "A tutorial group of a section.\n\n``size`` is required for a group without subgroups, and forbidden for a group with\nsubgroups (its size is then the sum of theirs); checked on ``Instance``.\nEvery group belongs to a section; a group taught alone is the only group of its\nsection (``solver.legacy`` converts documents written before sections existed).",
@@ -2061,6 +2346,30 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "LogoInfo": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "sha256": {
+            "description": "Fingerprint of the PNG: changes with the logo",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sha256",
+          "width",
+          "height"
+        ],
+        "title": "LogoInfo",
+        "type": "object"
+      },
       "Me": {
         "description": "The signed-in user.",
         "properties": {
@@ -2414,6 +2723,53 @@
         "title": "Placement",
         "type": "object"
       },
+      "PresetKey": {
+        "enum": [
+          "ocean"
+        ],
+        "title": "PresetKey",
+        "type": "string"
+      },
+      "PresetRead": {
+        "properties": {
+          "accent": {
+            "title": "Accent",
+            "type": "string"
+          },
+          "font_heading": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "font_text": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "key": {
+            "$ref": "#/components/schemas/PresetKey"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "primary": {
+            "title": "Primary",
+            "type": "string"
+          },
+          "secondary": {
+            "title": "Secondary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "primary",
+          "secondary",
+          "accent",
+          "font_heading",
+          "font_text"
+        ],
+        "title": "PresetRead",
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "detail": {
@@ -2459,6 +2815,43 @@
           "detail"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "PublicBranding": {
+        "properties": {
+          "custom": {
+            "description": "false: no charter, the Zellige defaults",
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "day": {
+            "$ref": "#/components/schemas/ThemeTokens"
+          },
+          "font_heading": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "font_text": {
+            "$ref": "#/components/schemas/FontKey"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "custom",
+          "day",
+          "font_heading",
+          "font_text",
+          "logo"
+        ],
+        "title": "PublicBranding",
         "type": "object"
       },
       "PublicChange": {
@@ -2565,6 +2958,9 @@
       },
       "PublicIndex": {
         "properties": {
+          "branding": {
+            "$ref": "#/components/schemas/PublicBranding"
+          },
           "establishment": {
             "title": "Establishment",
             "type": "string"
@@ -2583,7 +2979,8 @@
         "required": [
           "establishment",
           "term",
-          "groups"
+          "groups",
+          "branding"
         ],
         "title": "PublicIndex",
         "type": "object"
@@ -4449,6 +4846,31 @@
         "title": "SubjectUpdate",
         "type": "object"
       },
+      "SwatchModel": {
+        "properties": {
+          "color": {
+            "examples": [
+              "#0069B4"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "ink": {
+            "description": "Text colour on it (AA)",
+            "examples": [
+              "#FFFFFF"
+            ],
+            "title": "Ink",
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "ink"
+        ],
+        "title": "SwatchModel",
+        "type": "object"
+      },
       "Teacher": {
         "additionalProperties": false,
         "description": "``unavailable`` slots are forbidden; ``avoid`` slots are allowed but penalised.",
@@ -4728,6 +5150,35 @@
           }
         },
         "title": "TermUpdate",
+        "type": "object"
+      },
+      "Theme": {
+        "enum": [
+          "night",
+          "day",
+          "print"
+        ],
+        "title": "Theme",
+        "type": "string"
+      },
+      "ThemeTokens": {
+        "properties": {
+          "accent": {
+            "$ref": "#/components/schemas/SwatchModel"
+          },
+          "primary": {
+            "$ref": "#/components/schemas/SwatchModel"
+          },
+          "secondary": {
+            "$ref": "#/components/schemas/SwatchModel"
+          }
+        },
+        "required": [
+          "primary",
+          "secondary",
+          "accent"
+        ],
+        "title": "ThemeTokens",
         "type": "object"
       },
       "TileName": {
@@ -5820,6 +6271,77 @@
         ]
       }
     },
+    "/branding/catalogue": {
+      "get": {
+        "operationId": "catalogue_branding_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingCatalogue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Fonts and ready-made charters to choose from",
+        "tags": [
+          "branding"
+        ]
+      }
+    },
     "/establishments": {
       "get": {
         "operationId": "list_establishments_establishments_get",
@@ -6220,6 +6742,602 @@
         "summary": "Update",
         "tags": [
           "establishments"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/branding": {
+      "delete": {
+        "operationId": "delete_branding_establishments__establishment_id__branding_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Back to the Zellige defaults (admins)",
+        "tags": [
+          "branding"
+        ]
+      },
+      "get": {
+        "operationId": "read_branding_establishments__establishment_id__branding_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "The charter: as typed, and the colours served on each theme",
+        "tags": [
+          "branding"
+        ]
+      },
+      "put": {
+        "description": "Any colour is accepted: below AA on a theme, it is served with its lightness moved (same hue); `palette.adjustments` lists every such fix.",
+        "operationId": "write_branding_establishments__establishment_id__branding_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Set the charter (admins)",
+        "tags": [
+          "branding"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/branding/logo": {
+      "delete": {
+        "operationId": "delete_logo_establishments__establishment_id__branding_logo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Remove the logo (admins)",
+        "tags": [
+          "branding"
+        ]
+      },
+      "get": {
+        "operationId": "read_logo_establishments__establishment_id__branding_logo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "The logo (PNG; 404 `no_logo`)",
+        "tags": [
+          "branding"
+        ]
+      },
+      "put": {
+        "description": "Checked, then re-encoded (metadata dropped). SVG is not accepted.",
+        "operationId": "upload_logo_establishments__establishment_id__branding_logo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Upload the logo (admins): PNG, 256 KB and 1024x1024 pixels at most",
+        "tags": [
+          "branding"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/branding/preview": {
+      "post": {
+        "operationId": "preview_branding_establishments__establishment_id__branding_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingPalette"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "The colours a charter would be served with, without saving it (admins)",
+        "tags": [
+          "branding"
         ]
       }
     },
@@ -14942,6 +16060,99 @@
         ]
       }
     },
+    "/public/{token}/branding": {
+      "get": {
+        "description": "Read by the server that renders the page, so that the first HTML already carries the colours.",
+        "operationId": "public_branding_of_public__token__branding_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBranding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests from this IP"
+          }
+        },
+        "summary": "The establishment's charter on the public pages (day theme, fonts, logo)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/public/{token}/groups/{group_id}": {
       "get": {
         "description": "Its sessions, where today falls in the term (week A or B, holidays) and what changed for it at the last publication.",
@@ -15173,6 +16384,94 @@
           "public"
         ]
       }
+    },
+    "/public/{token}/logo": {
+      "get": {
+        "operationId": "public_logo_public__token__logo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests from this IP"
+          }
+        },
+        "summary": "The establishment's logo (PNG; 404 when there is none)",
+        "tags": [
+          "public"
+        ]
+      }
     }
   },
   "tags": [
@@ -15235,6 +16534,10 @@
     {
       "description": "Pages publiques des étudiants, sans compte : lien à jeton par établissement (révocable), emploi du temps publié par groupe, abonnement calendrier.",
       "name": "public"
+    },
+    {
+      "description": "Charte d'un établissement : couleurs (corrigées pour le contraste AA), polices d'un catalogue fermé, logo PNG.",
+      "name": "branding"
     },
     {
       "description": "Export d'un emploi du temps en PDF ou en Excel (job du worker d'export).",
