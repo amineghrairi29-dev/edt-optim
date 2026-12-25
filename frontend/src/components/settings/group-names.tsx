@@ -2,7 +2,7 @@
 
 import { CircleAlert, Check, History } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import type { NamingChoices, NamingReport, Schemas } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -155,9 +155,10 @@ export function GroupNames({
                   <legend className="sr-only">{t("aliasLegend", { spelling: a.spelling })}</legend>
                   <p className="flex flex-wrap items-center gap-2">
                     <span>
-                      {t("alias", {
+                      {t.rich("alias", {
                         spelling: a.spelling,
                         group: `${group.group_name} (${group.group_id})`,
+                        n: isolate,
                       })}
                     </span>
                     <Badge>{t(a.confidence)}</Badge>
@@ -209,7 +210,11 @@ export function GroupNames({
                   <Radio
                     key={option.groups.join(",")}
                     name={radio}
-                    label={t("option", { name: option.name, groups: option.groups.join(", ") })}
+                    label={t.rich("option", {
+                      name: option.name,
+                      groups: option.groups.join(", "),
+                      n: isolate,
+                    })}
                     hint={
                       option.reason === "shared_lectures"
                         ? t("reason.shared_lectures", { count: option.shared })
@@ -270,7 +275,12 @@ export function GroupNames({
   );
 }
 
-function Badge({ children }: { children: React.ReactNode }) {
+/** A name inside a sentence: isolated, so Latin names stay whole in an Arabic one. */
+export function isolate(chunks: ReactNode) {
+  return <bdi>{chunks}</bdi>;
+}
+
+function Badge({ children }: { children: ReactNode }) {
   return (
     <span className="rounded-sm border border-border px-1.5 py-0.5 text-[12px]">{children}</span>
   );
@@ -294,7 +304,7 @@ function Radio({
   onChange,
 }: {
   name: string;
-  label: string;
+  label: ReactNode;
   hint?: string;
   checked: boolean;
   disabled: boolean;

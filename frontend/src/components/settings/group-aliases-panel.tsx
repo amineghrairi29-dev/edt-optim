@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 import { toast } from "sonner";
 
 import type { ApiProblem, GroupAlias } from "@/api/client";
@@ -18,6 +19,8 @@ import {
 } from "@/components/ui/table";
 import { useErrorText } from "@/lib/use-error-text";
 
+import { isolate } from "./group-names";
+
 /**
  * Group-name decisions remembered from the Excel imports. Forgetting one makes the next
  * import propose it again.
@@ -27,18 +30,32 @@ export function GroupAliasesPanel({ establishmentId: e }: { establishmentId: str
   const rows = useGroupAliases(e);
   const forget = useForgetGroupAlias(e);
   const text = useErrorText();
+  const id = useId();
 
+  const values = (row: GroupAlias) => ({
+    alias: row.alias_key ?? "",
+    group: row.group_key ?? "",
+    name: row.section_name ?? "",
+    groups: (row.group_keys ?? []).join(", "),
+  });
+  const key = (row: GroupAlias) =>
+    row.kind === "alias" ? "aliasDetail" : row.section_name ? "sectionDetail" : null;
+  // Shown with the names isolated (Arabic text), read as plain text by the button label.
   const detail = (row: GroupAlias) => {
-    if (row.kind === "alias")
-      return t("aliasDetail", { alias: row.alias_key ?? "", group: row.group_key ?? "" });
-    const groups = (row.group_keys ?? []).join(", ");
-    return row.section_name ? t("sectionDetail", { name: row.section_name, groups }) : groups;
+    const k = key(row);
+    return k ? t.rich(k, { ...values(row), n: isolate }) : <bdi>{values(row).groups}</bdi>;
+  };
+  const plain = (row: GroupAlias) => {
+    const k = key(row);
+    return k ? t.markup(k, { ...values(row), n: (chunks) => chunks }) : values(row).groups;
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <section aria-labelledby={id} className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[20px] font-bold">{t("title")}</h2>
+        <h2 id={id} className="text-[20px] font-bold">
+          {t("title")}
+        </h2>
         <p className="text-[13px] text-muted-foreground">{t("intro")}</p>
       </div>
       {rows.isPending ? (
@@ -71,7 +88,7 @@ export function GroupAliasesPanel({ establishmentId: e }: { establishmentId: str
                     variant="outline"
                     size="sm"
                     disabled={forget.isPending}
-                    aria-label={t("forgetLabel", { detail: detail(row) })}
+                    aria-label={t("forgetLabel", { detail: plain(row) })}
                     onClick={() =>
                       forget.mutate(row.id, {
                         onSuccess: () => toast.success(t("forgotten")),
@@ -91,6 +108,6 @@ export function GroupAliasesPanel({ establishmentId: e }: { establishmentId: str
           </TableBody>
         </Table>
       )}
-    </div>
+    </section>
   );
 }

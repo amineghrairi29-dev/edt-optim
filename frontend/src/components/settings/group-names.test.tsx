@@ -105,6 +105,13 @@ describe("GroupNames", () => {
 
     const step = await screen.findByRole("region", { name: "Noms des groupes" });
     expect(step).toHaveTextContent("« 1fin_24 » = 1 Fin 24 (1Fin24)");
+    // Names are isolated: Latin names stay whole inside an Arabic sentence.
+    expect([...step.querySelectorAll("bdi")].map((b) => b.textContent).slice(0, 4)).toEqual([
+      "1fin_24",
+      "1 Fin 24 (1Fin24)",
+      "1Fn24",
+      "1 Fin 24 (1Fin24)",
+    ]);
     expect(step).toHaveTextContent(
       "Les cours partagés et les noms ne proposent pas la même section : choisissez.",
     );
