@@ -47,3 +47,64 @@ def test_a_term_of_another_establishment_is_not_found(client: TestClient) -> Non
         404,
         "not-found",
     )
+
+
+def test_a_term_calendar_end_and_holiday_weeks(client: TestClient) -> None:
+    eid = new_establishment(client)
+    base = f"/establishments/{eid}/terms"
+    term = client.post(
+        base,
+        json={
+            "label": "S1",
+            "starts_on": "2026-09-14",
+            "ends_on": "2027-01-15",
+            # Any day of a week names it; kept as its Monday, once, in order.
+            "holiday_weeks": ["2026-12-30", "2026-10-29", "2026-12-21", "2026-10-26"],
+        },
+    )
+    assert term.status_code == 201
+    assert term.json()["ends_on"] == "2027-01-15"
+    assert term.json()["holiday_weeks"] == ["2026-10-26", "2026-12-21", "2026-12-28"]
+
+    cleared = client.patch(f"{base}/{term.json()['id']}", json={"holiday_weeks": []})
+    assert cleared.json()["holiday_weeks"] == []
+
+
+def test_a_term_calendar_is_checked(client: TestClient) -> None:
+    eid = new_establishment(client)
+    base = f"/establishments/{eid}/terms"
+    body = assert_problem(
+        client.post(base, json={"label": "S1", "starts_on": "2026-09-14", "ends_on": "2026-09-01"}),
+        422,
+        "invalid-data",
+    )
+    assert body["errors"][0]["code"] == "term_ends_before_start"
+
+    body = assert_problem(
+        client.post(base, json={"label": "S1", "holiday_weeks": ["2026-10-26"]}),
+        422,
+        "invalid-data",
+    )
+    assert body["errors"][0]["code"] == "holidays_need_dates"
+
+    term = client.post(
+        base, json={"label": "S1", "starts_on": "2026-09-16", "ends_on": "2027-01-15"}
+    ).json()
+    body = assert_problem(
+        client.patch(f"{base}/{term['id']}", json={"holiday_weeks": ["2026-09-14", "2027-01-18"]}),
+        422,
+        "invalid-data",
+    )
+    # The first week counts from its Monday (the term starts on a Wednesday).
+    assert [(e["code"], e["loc"]) for e in body["errors"]] == [
+        ("holiday_outside_term", ["body", "holiday_weeks", 1])
+    ]
+    body = assert_problem(
+        client.patch(f"{base}/{term['id']}", json={"ends_on": "2026-09-01"}),
+        422,
+        "invalid-data",
+    )
+    assert body["errors"][0]["code"] == "term_ends_before_start"
+    listed = client.get(base)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()[0]["ends_on"] == "2027-01-15"  # nothing written

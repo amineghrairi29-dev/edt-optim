@@ -7,10 +7,11 @@ validated again by the solver model. Cross-entity rules stay on ``Instance``.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, ClassVar, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -398,16 +399,38 @@ Label = Annotated[
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 
+def _mondays(days: list[date] | None) -> list[date] | None:
+    """Any day of each holiday week, kept as its Monday, once, in order."""
+    if days is None:
+        return None
+    return sorted({d - timedelta(days=d.weekday()) for d in days})
+
+
+HolidayWeeks = Annotated[
+    list[date],
+    AfterValidator(_mondays),
+    Field(
+        max_length=52,
+        description="Weeks without classes (any day of each; kept as its Monday). They do "
+        "not count in the A/B cycle.",
+    ),
+]
+
+
 class TermCreate(_Strict):
     label: Label
     starts_on: date | None = None
+    ends_on: date | None = None
+    holiday_weeks: HolidayWeeks = []
 
 
 class TermUpdate(_Update):
-    nullable: ClassVar[frozenset[str]] = frozenset({"starts_on"})
+    nullable: ClassVar[frozenset[str]] = frozenset({"starts_on", "ends_on"})
 
     label: Label | None = None
     starts_on: date | None = None
+    ends_on: date | None = None
+    holiday_weeks: HolidayWeeks | None = None
 
 
 class TermRead(BaseModel):
@@ -416,6 +439,8 @@ class TermRead(BaseModel):
     id: uuid.UUID
     label: str
     starts_on: date | None
+    ends_on: date | None
+    holiday_weeks: list[date]
     created_at: datetime
 
 
