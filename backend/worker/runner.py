@@ -18,6 +18,7 @@ from solver.cpsat import solve
 from solver.models import Instance
 from solver.result import Progress, SolveMode, SolveReason, SolveResult
 from solver.verify import verify
+from worker.diagnose import diagnosis_data
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +85,10 @@ def run_solve(
                 f"verification failed: {len(violations)} violation(s), "
                 f"first: {violations[0].message}"
             )
-        _store_result(sessions, run_id, result)
+        diagnosis = None
+        if not result.status.has_solution and result.reason is not SolveReason.CANCELLED:
+            diagnosis = diagnosis_data(instance, result.status)
+        _store_result(sessions, run_id, result, diagnosis)
     except Exception as exc:
         log.exception("run %s failed", run_id)
         _store_failure(sessions, run_id, f"{type(exc).__name__}: {exc}")
@@ -117,7 +121,12 @@ def _publish_progress(events: EventSink, progress: Progress) -> None:
         log.warning("cannot publish progress", exc_info=True)
 
 
-def _store_result(sessions: SessionFactory, run_id: uuid.UUID, result: SolveResult) -> None:
+def _store_result(
+    sessions: SessionFactory,
+    run_id: uuid.UUID,
+    result: SolveResult,
+    diagnosis: dict[str, Any] | None = None,
+) -> None:
     cancelled = result.reason is SolveReason.CANCELLED
     values: dict[str, Any] = {
         "job_status": db.JobStatus.CANCELLED if cancelled else db.JobStatus.SUCCEEDED,
@@ -129,6 +138,7 @@ def _store_result(sessions: SessionFactory, run_id: uuid.UUID, result: SolveResu
         "objective_value": result.objective_value,
         "best_bound": result.best_bound,
         "score": result.score.model_dump(mode="json") if result.score else None,
+        "diagnosis": diagnosis,
         "finished_at": func.now(),
     }
     with sessions() as session:

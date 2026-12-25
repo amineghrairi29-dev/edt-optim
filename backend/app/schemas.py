@@ -34,6 +34,7 @@ from app.errors import ErrorItem
 from app.export.tiles import TileName
 from app.versions.diff import Change
 from app.versions.edits import Edit, EditKind, Effect
+from solver.diagnosis import CauseCode
 from solver.models import (
     Hours,
     Id,
@@ -391,9 +392,29 @@ class SolveRunSummary(BaseModel):
     finished_at: datetime | None = None
 
 
+class CauseRead(BaseModel):
+    """A reason why no timetable exists (solver.diagnosis). ``needed`` and ``available`` are
+    periods per week (sessions for a lesson); ``changes`` are positions in a scenario's
+    list of changes: removing any one is enough, or all of them if ``together``."""
+
+    code: CauseCode
+    entity: str
+    id: str
+    needed: float = 0
+    available: float = 0
+    changes: list[int] = Field(default_factory=list)
+    together: bool = False
+
+
+class Diagnosis(BaseModel):
+    proved: bool = Field(description="The solver proved it impossible (else: time ran out)")
+    causes: list[CauseRead] = Field(description="At most three, the surest first")
+
+
 class SolveRunRead(SolveRunSummary):
     stats: ModelStats | None = None
     score: ScoreReport | None = None
+    diagnosis: Diagnosis | None = None
 
 
 # --- terms and timetable versions ---------------------------------------------------------

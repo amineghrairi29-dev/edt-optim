@@ -139,6 +139,23 @@ def test_infeasible_snapshot_is_a_succeeded_job(client: TestClient, session: Ses
     assert run.status == "INFEASIBLE"
     assert _assignments(session, run_id) == []
     assert events.events[-1][1]["status"] == "INFEASIBLE"
+    # Why, in counts: one session a day at most, and T1 has 4 days.
+    assert run.diagnosis == {
+        "proved": True,
+        "causes": [
+            {
+                "code": "too_few_slots",
+                "entity": "lesson",
+                "id": snapshot["lessons"][0]["id"],
+                "needed": 5,
+                "available": 4,
+                "changes": [],
+                "together": False,
+            }
+        ],
+    }
+    read = client.get(f"/establishments/{eid}/solves/{run_id}").json()
+    assert read["diagnosis"]["causes"][0]["code"] == "too_few_slots"
 
 
 def test_error_marks_the_run_failed(client: TestClient, session: Session) -> None:

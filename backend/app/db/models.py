@@ -521,6 +521,8 @@ class SolveRun(Base):
     objective_value: Mapped[int | None]
     best_bound: Mapped[int | None]
     score: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Why no timetable (solver.diagnosis), when the solver found none.
+    diagnosis: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(  # who started it (null before auth)
         ForeignKey("app_user.id", ondelete="SET NULL")

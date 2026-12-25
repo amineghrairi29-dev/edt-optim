@@ -173,7 +173,9 @@ def _summary(run: db.SolveRun) -> dict[str, Any]:
 
 
 def _read(run: db.SolveRun) -> SolveRunRead:
-    return SolveRunRead.model_validate({**_summary(run), "stats": run.stats, "score": run.score})
+    return SolveRunRead.model_validate(
+        {**_summary(run), "stats": run.stats, "score": run.score, "diagnosis": run.diagnosis}
+    )
 
 
 def _get_run(session: Session, establishment: db.Establishment, run_id: uuid.UUID) -> db.SolveRun:
