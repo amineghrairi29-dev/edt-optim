@@ -13,6 +13,7 @@
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
     "test:e2e": "playwright test",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts",
     "api:schema": "cd ../backend && python -m app.export_openapi ../frontend/openapi.json",
     "api:types": "openapi-typescript openapi.json -o src/api/schema.d.ts"
   },
