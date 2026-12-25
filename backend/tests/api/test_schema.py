@@ -52,7 +52,7 @@ def test_version_and_calendar_logic_do_not_import_api_or_database_code() -> None
 
 def test_charter_logic_does_not_import_api_or_database_code() -> None:
     code = (
-        "import sys, app.branding.colors, app.branding.palette; "
+        "import sys, app.branding.colors, app.branding.palette, app.branding.fonts; "
         "bad = [m for m in ('fastapi', 'sqlalchemy', 'psycopg', 'app.db') if m in sys.modules]; "
         "assert not bad, bad"
     )

@@ -9,8 +9,20 @@ que chaque caractère tombe sur la bonne police, quel que soit l'ordre de la pil
 | `ReemKufi-Latin.ttf` | `reemkufi/ReemKufi[wght].ttf` | latin | titres |
 | `Cairo-Arabic.ttf` | `cairo/Cairo[slnt,wght].ttf` | arabe | texte |
 | `Kufam-Arabic.ttf` | `kufam/Kufam[wght].ttf` | arabe | titres |
+| `Poppins-Latin-{Regular,SemiBold,Bold}.ttf` | `poppins/Poppins-*.ttf` | latin | charte |
+| `Tajawal-Arabic-{Regular,Medium,Bold}.ttf` | `tajawal/Tajawal-*.ttf` | arabe | charte |
+| `Montserrat-Latin.ttf` | `montserrat/Montserrat[wght].ttf` | latin | charte |
+| `Alexandria-Arabic.ttf` | `alexandria/Alexandria[wght].ttf` | arabe | charte |
 
-Les mêmes polices arabes, en woff2, servent à l'interface web (`frontend/src/fonts/`).
+Les quatre paires du catalogue de la charte (`app/branding/fonts.py`) : Inter / Cairo,
+Reem Kufi / Kufam, Poppins / Tajawal, Montserrat / Alexandria. **Une police arabe n'entre au
+catalogue qu'après le test d'extraction** (`tests/test_font_catalogue_pdf.py`) : le texte
+arabe d'un PDF imprimé avec elle doit se relire tel quel. Noto Kufi Arabic échoue (11 mots
+sur 12 illisibles à l'extraction) : elle reste dehors.
+
+Les mêmes polices, en woff2, servent à l'interface web (`frontend/src/fonts/`), avec
+`Inter-Latin.woff2` (taille optique fixée à 14 : `fontTools.varLib.instancer`) et
+`ReemKufi-Latin.woff2`.
 
 Régénérer (fonttools et brotli dans un venv à part, ils ne sont pas des dépendances du projet) :
 
@@ -23,6 +35,7 @@ pyftsubset Kufam[wght].ttf --unicodes=%AR% %OPTS% --output-file=Kufam-Arabic.ttf
 pyftsubset Cairo[slnt,wght].ttf --unicodes=%AR% %OPTS% --output-file=Cairo-Arabic.ttf
 pyftsubset Inter[opsz,wght].ttf --unicodes=%LA% %OPTS% --output-file=Inter-Latin.ttf
 pyftsubset ReemKufi[wght].ttf --unicodes=%LA% %OPTS% --output-file=ReemKufi-Latin.ttf
+rem charte : Poppins-*, Montserrat[wght] avec %LA% ; Tajawal-*, Alexandria[wght] avec %AR%
 rem woff2 de l'interface : mêmes commandes avec --flavor=woff2
 ```
 
