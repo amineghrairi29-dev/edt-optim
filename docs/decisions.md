@@ -1330,3 +1330,54 @@ chaque groupe et chaque enseignant.
 - **Remplacement ponctuel d'un enseignant sur une seule séance** (absence, rattrapage) :
   aujourd'hui le changement d'enseignant porte sur tout le cours. Il demandera une
   affectation d'enseignant par séance dans la version, vérifiée par `verify()` comme le reste.
+
+## 2026-12-25 — Vue étudiant publique (phase C, item 2)
+
+Les étudiants consultent l'EDT publié de leur groupe sans compte, sur téléphone, depuis un
+lien ou un QR code affiché dans l'établissement, et s'abonnent à leur calendrier.
+
+### Accès par jeton
+- Un jeton par établissement (`public_link`) : 32 octets aléatoires (`secrets.token_urlsafe`),
+  lien `/p/<jeton>`, QR d'un groupe `/p/<jeton>?g=<groupe>`. Un admin le crée, le régénère
+  (l'ancien cesse aussitôt de marcher : les QR imprimés aussi) ou le révoque.
+- Stocké **en clair** : l'admin doit pouvoir réafficher le lien et réimprimer les QR. Il ne
+  donne que la lecture de ce qui est déjà affiché au mur ; un haché obligerait à régénérer
+  (donc à réimprimer) à chaque impression.
+- Pas d'énumération : jeton inconnu ou révoqué, groupe inconnu, aucune version publiée,
+  même réponse 404. Les groupes ne sont listés qu'avec un jeton valide ; les établissements,
+  jamais.
+- Seulement la version publiée, par un schéma public en liste blanche : grille, séances
+  (jour, créneau, semaine, matière, type, salle, enseignant, public), date de publication.
+  Ni brouillon, ni score, ni journal, ni note, ni auteur, ni indisponibilités. Les noms des
+  enseignants sont affichés, comme sur les PDF.
+
+### Calendrier du semestre : semaines de cours et vacances
+- `term` reçoit `ends_on` et `holiday_weeks` (les lundis des semaines sans cours).
+- **Les semaines A/B se comptent sur les semaines de cours**, pas sur le calendrier : la
+  première semaine de cours (celle de `starts_on`) est A, la suivante B, et une semaine de
+  vacances ne compte pas. Compter sur le calendrier inverserait A et B pour tout le reste du
+  semestre après une vacance d'un nombre impair de semaines.
+- Un seul module pur (`app.public.calendar`) dit, pour une date, si l'on est avant, pendant
+  (semaine de cours n, A ou B), en vacances ou après le semestre, et donne les occurrences
+  datées de chaque séance. La vue publique (« semaine A/B », « semaine prochaine »,
+  « Vacances ») et l'abonnement .ics l'utilisent tous deux.
+- `.ics` : un `VEVENT` par occurrence datée, pas de `RRULE` (`INTERVAL=2` ne sait pas sauter
+  une vacance). UID stable : (semestre, cours, séance, semaine de cours) ; une republication
+  met à jour les mêmes événements. Fuseau `Africa/Tunis` (UTC+1, sans heure d'été). Générateur
+  écrit à la main (RFC 5545) : pas de dépendance.
+- Pas de `.ics` pour un semestre sans date de début ou de fin. Jours fériés isolés : plus tard.
+
+### Protection
+- **Limite par IP large** : tous les étudiants d'un campus peuvent sortir par une seule IP
+  (Wi-Fi, NAT) et, juste après une publication, des centaines d'appels arrivent dans la même
+  minute. Limite par IP de l'ordre de quelques milliers d'appels par minute (pages et 304
+  compris) : elle arrête un robot qui boucle, pas une classe. Redis indisponible : on sert
+  quand même (fail-open), contrairement à la connexion (fail-closed).
+- Cache : `ETag` (jeton, versions publiées, groupe, sous-groupe), `Cache-Control: private,
+  no-cache` : revalidation à chaque fois (304 bon marché), révocation immédiate, aucun cache
+  partagé ne garde une réponse liée au jeton.
+- En-têtes : `X-Robots-Tag: noindex, nofollow, noarchive`, `Referrer-Policy: no-referrer` (le
+  jeton est dans l'URL), `X-Content-Type-Options: nosniff`, `frame-ancestors 'none'`.
+  `robots.txt` exclut `/p/`. Le jeton est masqué dans le journal d'accès.
+- QR codes : `segno` (pur Python, sans dépendance), en SVG à l'écran et dans le PDF imprimable
+  (une page par groupe, worker d'export).
