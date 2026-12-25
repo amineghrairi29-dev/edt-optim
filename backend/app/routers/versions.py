@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from fastapi import APIRouter, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -18,9 +18,28 @@ from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, ApiError, ErrorItem, conflict, not_found
 from app.routers.deps import CurrentUserDep, EstablishmentDep, MembershipDep, SessionDep
 from app.routers.terms import get_term
-from app.schemas import PublishRequest, VersionCreate, VersionRead, VersionSummary
+from app.schemas import (
+    EditPreview,
+    EditRead,
+    EditRequest,
+    EditResult,
+    PublishRequest,
+    VersionCreate,
+    VersionRead,
+    VersionSummary,
+)
+from app.versions.edits import (
+    Applied,
+    Edit,
+    EditError,
+    EditKind,
+    apply_edit,
+    effect,
+    new_violations,
+    score_summary,
+)
 from solver.models import Instance
-from solver.result import Assignment, SolveStatus
+from solver.result import Assignment, ScoreReport, SolveStatus
 from solver.score import score
 from solver.verify import Violation, verify
 
@@ -367,3 +386,173 @@ def publish_version(
         raise conflict(message, [ErrorItem(code="published_changed", message=message)]) from exc
     session.refresh(version)
     return _read(version)
+
+
+# --- manual edits ----------------------------------------------------------------------
+
+
+def _prepare(
+    session: Session, version: db.TimetableVersion, edit: Edit
+) -> tuple[Instance, list[Assignment], ScoreReport, Applied, list[Violation]]:
+    instance = Instance.model_validate(version.instance_snapshot)
+    items = assignments_of(session, version.id)
+    try:
+        applied = apply_edit(instance, items, edit)
+    except EditError as exc:
+        raise ApiError(
+            422,
+            "invalid-edit",
+            "Invalid edit",
+            str(exc),
+            [ErrorItem(code=exc.code, message=str(exc))],
+        ) from exc
+    report = ScoreReport.model_validate(version.score)
+    return instance, items, report, applied, new_violations(instance, items, applied)
+
+
+@router.post(
+    "/{version_id}/edits/preview",
+    summary="What an edit of a draft would do",
+    description="Nothing is written. Refused (`allowed` false) if the verifier finds a new "
+    "hard-constraint violation (conflict of a teacher, a group or a room, an unavailable "
+    "slot of the new teacher...); otherwise the effect on the score, computed by the "
+    "independent scorer: change per criterion, and the audiences concerned.",
+)
+def preview_edit(
+    version_id: uuid.UUID,
+    body: Edit,
+    establishment: EstablishmentDep,
+    membership: MembershipDep,
+    session: SessionDep,
+) -> EditPreview:
+    version = get_version(session, establishment, membership, version_id)
+    _require_draft(version)
+    instance, _, report, applied, violations = _prepare(session, version, body)
+    if violations:
+        return EditPreview(allowed=False, violations=violation_items(violations), effect=None)
+    _, change = effect(instance, report, applied, body.lesson_id)
+    return EditPreview(allowed=True, violations=[], effect=change)
+
+
+@router.post(
+    "/{version_id}/edits",
+    status_code=status.HTTP_201_CREATED,
+    summary="Edit a draft",
+    description="Move a session (day, start, week, room), change its room, or change the "
+    "teacher of its lesson. `revision` is the draft's revision as read: if it changed "
+    "since, 409 `stale_revision` and nothing is written. A new hard-constraint violation: "
+    "409 with the violations, nothing written. Every edit is logged with the scores "
+    "before and after.",
+)
+def edit_version(
+    version_id: uuid.UUID,
+    body: EditRequest,
+    establishment: EstablishmentDep,
+    membership: MembershipDep,
+    user: CurrentUserDep,
+    session: SessionDep,
+) -> EditResult:
+    version = get_version(session, establishment, membership, version_id)
+    _require_draft(version)
+    if body.revision != version.revision:
+        raise _stale(version)
+    edit = Edit.model_validate(body.model_dump(exclude={"revision", "reason"}))
+    instance, _, report, applied, violations = _prepare(session, version, edit)
+    if violations:
+        raise _has_conflicts(violations)
+    after, _ = effect(instance, report, applied, edit.lesson_id)
+    # The revision guard: the row is locked by this UPDATE; a concurrent edit that read
+    # the same revision then finds it changed and writes nothing.
+    revision = session.scalar(
+        update(db.TimetableVersion)
+        .where(
+            db.TimetableVersion.id == version.id,
+            db.TimetableVersion.revision == body.revision,
+            db.TimetableVersion.status == db.VersionStatus.DRAFT,
+        )
+        .values(
+            revision=db.TimetableVersion.revision + 1,
+            instance_snapshot=applied.instance.model_dump(mode="json"),
+            score=after.model_dump(mode="json"),
+        )
+        .returning(db.TimetableVersion.revision)
+    )
+    if revision is None:
+        session.rollback()
+        raise _stale(version)
+    if edit.kind is not EditKind.TEACHER:
+        row = session.get_one(
+            db.VersionAssignment, (version.id, edit.lesson_id, edit.session_index)
+        )
+        moved = next(
+            a
+            for a in applied.assignments
+            if (a.lesson_id, a.session_index) == (edit.lesson_id, edit.session_index)
+        )
+        row.day, row.start_period, row.room_id, row.week = (
+            moved.day,
+            moved.start_period,
+            moved.room_id,
+            moved.week,
+        )
+    parent = (
+        session.get(db.TimetableVersion, version.parent_version_id)
+        if version.parent_version_id
+        else None
+    )
+    log = db.TimetableEdit(
+        establishment_id=establishment.id,
+        version_id=version.id,
+        user_id=user.id,
+        kind=edit.kind,
+        lesson_id=edit.lesson_id,
+        session_index=edit.session_index,
+        before=applied.before,
+        after=applied.after,
+        after_publication=parent is not None and parent.status is not db.VersionStatus.DRAFT,
+        revision=revision,
+        score_before=score_summary(report),
+        score_after=score_summary(after),
+        reason=body.reason,
+    )
+    session.add(log)
+    session.commit()
+    session.refresh(version)
+    return EditResult(version=_read(version), edit=_edit_read(log))
+
+
+def _stale(version: db.TimetableVersion) -> ApiError:
+    message = "the draft was changed meanwhile: reload it"
+    return conflict(
+        message,
+        [ErrorItem(code="stale_revision", message=message, entity="version", id=str(version.id))],
+    )
+
+
+def _edit_read(log: db.TimetableEdit) -> EditRead:
+    return EditRead.model_validate(
+        {
+            **{c: getattr(log, c) for c in EditRead.model_fields if c != "user"},
+            "user": log.user.name if log.user else None,
+        }
+    )
+
+
+@router.get(
+    "/{version_id}/edits",
+    summary="Manual edits of a version (oldest first)",
+    description="The edits made on the version while it was a draft.",
+)
+def list_edits(
+    version_id: uuid.UUID,
+    establishment: EstablishmentDep,
+    membership: MembershipDep,
+    session: SessionDep,
+) -> list[EditRead]:
+    version = get_version(session, establishment, membership, version_id)
+    rows = session.scalars(
+        select(db.TimetableEdit)
+        .where(db.TimetableEdit.version_id == version.id)
+        .order_by(db.TimetableEdit.revision)
+    )
+    return [_edit_read(r) for r in rows]

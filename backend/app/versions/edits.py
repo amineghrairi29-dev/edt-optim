@@ -14,7 +14,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
-from solver.models import Day, Id, Instance, Week
+from solver.models import Day, Id, Instance, Lesson, Week
 from solver.result import Assignment, Criterion, ScoreReport
 from solver.score import score
 from solver.verify import Violation, verify
@@ -101,10 +101,10 @@ def apply_edit(instance: Instance, assignments: Sequence[Assignment], edit: Edit
             raise EditError("unknown_teacher", f"teacher '{edit.teacher_id}' does not exist")
         if edit.teacher_id == lesson.teacher_id:
             raise EditError("no_change", "the lesson already has this teacher")
-        lessons = [
+        lessons = tuple(
             x.model_copy(update={"teacher_id": edit.teacher_id}) if x.id == lesson.id else x
             for x in instance.lessons
-        ]
+        )
         instance = instance.model_copy(update={"lessons": lessons})
         after = {**before, "teacher_id": edit.teacher_id}
         return Applied(instance=instance, assignments=list(assignments), before=before, after=after)
@@ -207,15 +207,9 @@ def effect(
 
     edited: set[tuple[AudienceKind, str]] = set()
     for inst in (instance, applied.instance):
-        lesson = next(x for x in inst.lessons if x.id == lesson_id)
-        edited.add(("teacher", lesson.teacher_id))
-        if lesson.section_id:
-            edited.add(("section", lesson.section_id))
-        if lesson.group_id:
-            edited.add(("group", lesson.group_id))
-        if lesson.subgroup_id:
-            edited.add(("subgroup", lesson.subgroup_id))
-    points_before, points_after = _points(report), _points(after)
+        edited |= _audience(next(x for x in inst.lessons if x.id == lesson_id))
+    points_before = _points(report, instance)
+    points_after = _points(after, applied.instance)
     names = _names(applied.instance)
     keys = edited | {
         k
@@ -243,17 +237,37 @@ def effect(
     )
 
 
-def _points(report: ScoreReport) -> dict[tuple[AudienceKind, str], int]:
+def _points(report: ScoreReport, instance: Instance) -> dict[tuple[AudienceKind, str], int]:
+    """Penalty points per audience. A penalty of a lesson alone (late slot, Saturday,
+    sessions on consecutive days) counts for its teacher and its audience."""
     weight = {c.criterion: c.weight for c in report.criteria}
+    lessons = {x.id: x for x in instance.lessons}
     out: dict[tuple[AudienceKind, str], int] = defaultdict(int)
     for p in report.penalties:
         w = weight.get(p.criterion, 0)
+        keys: list[tuple[AudienceKind, str]] = []
         if p.teacher_id:
-            out[("teacher", p.teacher_id)] += w
+            keys.append(("teacher", p.teacher_id))
         if p.group_id:
-            out[("group", p.group_id)] += w
+            keys.append(("group", p.group_id))
         if p.subgroup_id:
-            out[("subgroup", p.subgroup_id)] += w
+            keys.append(("subgroup", p.subgroup_id))
+        if not keys and p.lesson_id in lessons:
+            keys = sorted(_audience(lessons[p.lesson_id]))
+        for key in keys:
+            out[key] += w
+    return out
+
+
+def _audience(lesson: Lesson) -> set[tuple[AudienceKind, str]]:
+    """The lesson's teacher and its audience (section, group or subgroup)."""
+    out: set[tuple[AudienceKind, str]] = {("teacher", lesson.teacher_id)}
+    if lesson.section_id:
+        out.add(("section", lesson.section_id))
+    if lesson.group_id:
+        out.add(("group", lesson.group_id))
+    if lesson.subgroup_id:
+        out.add(("subgroup", lesson.subgroup_id))
     return out
 
 
