@@ -47,6 +47,14 @@ export type EditKind = Schemas["EditKind"];
 export type EditRead = Schemas["EditRead"];
 export type EditPreview = Schemas["EditPreview"];
 export type Effect = Schemas["Effect"];
+export type PublicLink = Schemas["PublicLinkRead"];
+export type PublicIndex = Schemas["PublicIndex"];
+export type PublicGroup = Schemas["PublicGroup"];
+export type PublicTimetable = Schemas["PublicTimetable"];
+export type PublicSession = Schemas["PublicSession"];
+export type PublicChange = Schemas["PublicChange"];
+export type PublicPlacement = Schemas["PublicPlacement"];
+export type PublicWeek = Schemas["PublicWeek"];
 
 /** An API answer other than 2xx, as RFC 9457 problem details (or built from the status). */
 export class ApiProblem extends Error {

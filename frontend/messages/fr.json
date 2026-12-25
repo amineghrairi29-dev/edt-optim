@@ -192,7 +192,19 @@
       "labelField": "Libellé",
       "placeholder": "2025-2026 S1",
       "startsOn": "Début (facultatif)",
-      "create": "Créer le semestre"
+      "create": "Créer le semestre",
+      "endsOn": "Fin (facultative)",
+      "holidays": "Semaines de vacances",
+      "holidaysHint": "Elles ne comptent pas dans l'alternance A/B. Choisissez n'importe quel jour de la semaine.",
+      "addHoliday": "Ajouter",
+      "removeHoliday": "Retirer la semaine du {date}",
+      "holidayWeek": "Semaine du {date}",
+      "noHoliday": "Aucune vacance.",
+      "edit": "Modifier le semestre",
+      "editTitle": "Modifier « {label} »",
+      "save": "Enregistrer",
+      "saved": "Semestre enregistré",
+      "dates": "{start} → {end}"
     },
     "list": {
       "empty": "Aucune version dans ce semestre.",
@@ -502,7 +514,31 @@
     "rhythmRemove": "Retirer la ligne {volume} h",
     "rhythmReset": "Revenir à la table par défaut",
     "rhythmInvalid": "Rythme attendu : 2, Q, 1+Q.",
-    "rhythmLabel": "Ligne {n}"
+    "rhythmLabel": "Ligne {n}",
+    "publicLink": {
+      "title": "Accès public",
+      "intro": "Les étudiants consultent l'emploi du temps publié de leur groupe, sans compte, depuis ce lien ou un QR code affiché dans l'établissement.",
+      "none": "Aucun lien public pour l'instant.",
+      "create": "Créer le lien public",
+      "link": "Lien public",
+      "copy": "Copier",
+      "copied": "Lien copié",
+      "open": "Ouvrir",
+      "regenerate": "Régénérer",
+      "regenerateTitle": "Régénérer le lien ?",
+      "regenerateBody": "L'ancien lien et tous les QR codes déjà imprimés cesseront de fonctionner immédiatement.",
+      "revoke": "Révoquer",
+      "revokeTitle": "Révoquer le lien ?",
+      "revokeBody": "Les pages publiques ne seront plus accessibles, ni par le lien ni par les QR codes.",
+      "regenerated": "Nouveau lien créé",
+      "revoked": "Lien révoqué",
+      "qrTitle": "QR codes",
+      "qrGroup": "Groupe",
+      "qrAlt": "QR code de la page de {group}",
+      "print": "Imprimer les QR codes (PDF)",
+      "printHint": "Une page A4 par groupe de l'emploi du temps publié, en français et en arabe.",
+      "printing": "Préparation du PDF…"
+    }
   },
   "states": {
     "loading": "Chargement des données",
@@ -592,7 +628,13 @@
       "crosses_break": "La séance déborderait sur une pause.",
       "same_day_repeat": "Ce cours a déjà une séance ce jour-là.",
       "bad_week": "Semaine incorrecte pour cette séance.",
-      "bad_against": "Version de comparaison incorrecte."
+      "bad_against": "Version de comparaison incorrecte.",
+      "term_ends_before_start": "La fin du semestre doit venir après son début.",
+      "holidays_need_dates": "Les vacances demandent les dates de début et de fin du semestre.",
+      "holiday_outside_term": "Une semaine de vacances est en dehors du semestre.",
+      "no_public_link": "Aucun lien public pour l'instant.",
+      "nothing_published": "Aucun emploi du temps publié : publiez une version d'abord.",
+      "too_many_requests": "Trop de visites en ce moment : réessayez dans une minute."
     },
     "fieldMessage": "{field} : {message}"
   },
@@ -767,5 +809,53 @@
       "B": "B"
     },
     "resolved": "· {rhythm}"
+  },
+  "public": {
+    "title": "Emploi du temps",
+    "chooseGroup": "Votre groupe",
+    "chooseSubgroup": "Votre sous-groupe",
+    "wholeGroup": "Tout le groupe",
+    "changeGroup": "Changer de groupe",
+    "back": "Retour",
+    "published": "Publié le {date}",
+    "unavailable": "Cette page n'existe pas ou n'est plus disponible.",
+    "unavailableHint": "Demandez le nouveau lien à votre établissement.",
+    "tooMany": "Trop de visites en ce moment : réessayez dans une minute.",
+    "loading": "Chargement de l'emploi du temps…",
+    "week": {
+      "current": "Cette semaine",
+      "next": "Semaine prochaine",
+      "letter": "Semaine {week}",
+      "of": "semaine du {date}",
+      "holiday": "Vacances",
+      "resume": "Reprise le {date} (semaine {week})",
+      "before": "Le semestre commence le {date} (semaine {week})",
+      "after": "Le semestre est terminé.",
+      "label": "Semaine affichée"
+    },
+    "days": "Jours",
+    "noSession": "Pas de cours ce jour-là.",
+    "weekOnly": "Sem. {week}",
+    "session": "{subject} · {kind}",
+    "changes": {
+      "title": "Ce qui a changé",
+      "intro": "Depuis la publication précédente, le {date}",
+      "none": "Rien n'a changé pour votre groupe.",
+      "added": "Nouvelle séance",
+      "removed": "Séance supprimée",
+      "moved": "Déplacée",
+      "room": "Salle changée",
+      "teacher": "Enseignant changé",
+      "before": "Avant",
+      "after": "Après"
+    },
+    "calendar": {
+      "title": "Dans votre agenda",
+      "intro": "Abonnez-vous : votre agenda se met à jour à chaque publication.",
+      "subscribe": "S'abonner au calendrier",
+      "copy": "Copier le lien",
+      "copied": "Lien copié",
+      "none": "L'abonnement sera disponible quand les dates du semestre seront saisies."
+    }
   }
 }

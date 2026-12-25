@@ -19,7 +19,25 @@
   --z-accent-ink: #1a1406;
   --z-success: #4ade80;
   --z-danger: #ff6b6b;
+  color-scheme: dark;
+}
 
+[data-theme="day"] {
+  --z-bg: #fff8ec;
+  --z-surface: #fff8ec;
+  --z-surface-2: #f6ead3;
+  --z-border: #e2cfa6;
+  --z-text: #0a2a66;
+  --z-text-muted: #5b4a2e;
+  --z-accent: #e2582b;
+  --z-accent-ink: #ffffff;
+  --z-danger: #c2410c;
+  color-scheme: light;
+}
+
+/* Recomputed where a theme is set: the day theme may cover a subtree only (public pages). */
+:root,
+[data-theme="day"] {
   --background: var(--z-bg);
   --foreground: var(--z-text);
   --card: var(--z-surface);
@@ -39,21 +57,6 @@
   --input: var(--z-border);
   --ring: var(--z-accent);
   --radius: 6px;
-
-  color-scheme: dark;
-}
-
-[data-theme="day"] {
-  --z-bg: #fff8ec;
-  --z-surface: #fff8ec;
-  --z-surface-2: #f6ead3;
-  --z-border: #e2cfa6;
-  --z-text: #0a2a66;
-  --z-text-muted: #5b4a2e;
-  --z-accent: #e2582b;
-  --z-accent-ink: #ffffff;
-  --z-danger: #c2410c;
-  color-scheme: light;
 }
 
 @theme inline {

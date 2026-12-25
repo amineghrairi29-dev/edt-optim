@@ -2,13 +2,15 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { ApiProblem, ValidationReport } from "./client";
+import { ApiProblem, type ValidationReport } from "./client";
 import {
   auth,
   entityEndpoints,
   members,
   establishments,
   instance,
+  publicLink,
+  publicPages,
   settings,
   subjectColours,
   solves,
@@ -46,6 +48,10 @@ export const keys = {
   versionEdits: (e: string, id: string) => ["e", e, "versions", id, "edits"] as const,
   versionDiff: (e: string, id: string, against: string) =>
     ["e", e, "versions", id, "diff", against] as const,
+  publicLink: (e: string) => ["e", e, "public-link"] as const,
+  publicIndex: (token: string) => ["public", token] as const,
+  publicGroup: (token: string, group: string, subgroup: string | null) =>
+    ["public", token, group, subgroup] as const,
 };
 
 /** The signed-in user. */
@@ -232,6 +238,70 @@ export function useCancelSolve(e: string) {
 
 export function useTerms(e: string) {
   return useQuery({ queryKey: keys.terms(e), queryFn: () => terms.list(e) });
+}
+
+export function useUpdateTerm(e: string) {
+  const client = useQueryClient();
+  return useMutation<
+    Awaited<ReturnType<typeof terms.update>>,
+    ApiProblem,
+    { id: string; body: Parameters<typeof terms.update>[2] }
+  >({
+    mutationFn: ({ id, body }) => terms.update(e, id, body),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.terms(e) }),
+  });
+}
+
+/** The public link, or null when there is none (404 `no_public_link`). */
+export function usePublicLink(e: string) {
+  return useQuery({
+    queryKey: keys.publicLink(e),
+    queryFn: async () => {
+      try {
+        return await publicLink.get(e);
+      } catch (error) {
+        if (error instanceof ApiProblem && error.status === 404) return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function useRegeneratePublicLink(e: string) {
+  const client = useQueryClient();
+  return useMutation<Awaited<ReturnType<typeof publicLink.regenerate>>, ApiProblem, void>({
+    mutationFn: () => publicLink.regenerate(e),
+    onSuccess: (link) => client.setQueryData(keys.publicLink(e), link),
+  });
+}
+
+export function useRevokePublicLink(e: string) {
+  const client = useQueryClient();
+  return useMutation<unknown, ApiProblem, void>({
+    mutationFn: () => publicLink.revoke(e),
+    onSuccess: () => client.setQueryData(keys.publicLink(e), null),
+  });
+}
+
+/** Public pages: a 404 is final (no retry). */
+const noRetryOn404 = (count: number, error: unknown) =>
+  !(error instanceof ApiProblem && (error.status === 404 || error.status === 429)) && count < 2;
+
+export function usePublicIndex(token: string) {
+  return useQuery({
+    queryKey: keys.publicIndex(token),
+    queryFn: () => publicPages.index(token),
+    retry: noRetryOn404,
+  });
+}
+
+export function usePublicGroup(token: string, group: string | null, subgroup: string | null) {
+  return useQuery({
+    queryKey: keys.publicGroup(token, group ?? "", subgroup),
+    queryFn: () => publicPages.group(token, group ?? "", subgroup),
+    enabled: group !== null,
+    retry: noRetryOn404,
+  });
 }
 
 export function useCreateTerm(e: string) {

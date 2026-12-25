@@ -303,6 +303,35 @@ export const exportJobs = {
     `/api/establishments/${encodeURIComponent(e)}/exports/${encodeURIComponent(id)}/file`,
 };
 
+/** The public link of an establishment (admins) and its QR codes. */
+export const publicLink = {
+  get: (e: string) => unwrap(api.GET(`${E}/public-link`, at(e))),
+  regenerate: (e: string) => unwrap(api.POST(`${E}/public-link`, at(e))),
+  revoke: (e: string) => unwrap(api.DELETE(`${E}/public-link`, at(e))),
+  qrUrl: (e: string, groupId?: string) =>
+    `/api/establishments/${encodeURIComponent(e)}/public-link/qr.svg` +
+    (groupId ? `?group_id=${encodeURIComponent(groupId)}` : ""),
+  printQrCodes: (e: string, groupIds: string[] | null = null) =>
+    unwrap(api.POST(`${E}/public-link/qr-codes`, { ...at(e), body: { group_ids: groupIds } })),
+};
+
+/** Public pages: no account, the establishment's token. */
+export const publicPages = {
+  index: (token: string) => unwrap(api.GET("/public/{token}", { params: { path: { token } } })),
+  group: (token: string, groupId: string, subgroup: string | null) =>
+    unwrap(
+      api.GET("/public/{token}/groups/{group_id}", {
+        params: {
+          path: { token, group_id: groupId },
+          query: subgroup ? { subgroup } : {},
+        },
+      }),
+    ),
+  calendarPath: (token: string, groupId: string, subgroup: string | null) =>
+    `/api/public/${encodeURIComponent(token)}/groups/${encodeURIComponent(groupId)}/calendar.ics` +
+    (subgroup ? `?subgroup=${encodeURIComponent(subgroup)}` : ""),
+};
+
 /** Session and single-use links. */
 export const auth = {
   login: (body: Schemas["LoginRequest"]) => unwrap(api.POST("/auth/login", { body })),
