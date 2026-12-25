@@ -591,8 +591,8 @@
       "section": "Section",
       "accepted": "Acceptée",
       "refused": "Refusée",
-      "aliasDetail": "« {alias} » → {group}",
-      "sectionDetail": "{name} : {groups}",
+      "aliasDetail": "« <n>{alias}</n> » → <n>{group}</n>",
+      "sectionDetail": "<n>{name}</n> : <n>{groups}</n>",
       "forget": "Oublier",
       "forgetLabel": "Oublier : {detail}",
       "forgotten": "Décision oubliée."
@@ -768,14 +768,15 @@
       "excel_too_large": "Le fichier dépasse 5 Mo.",
       "excel_too_many_rows": "Une feuille dépasse 2 000 lignes de données.",
       "excel_unreadable": "Le fichier est abîmé ou illisible.",
-      "excel_no_file": "Aucun fichier reçu."
+      "excel_no_file": "Aucun fichier reçu.",
+      "excel_group_alias": "« {value} » lu comme le groupe « {fixed} » (orthographe confirmée)."
     },
     "naming": {
       "title": "Noms des groupes",
       "intro": "Le fichier écrit certains groupes de plusieurs façons, ou laisse des groupes sans section. Rien n'est appliqué sans votre choix ; vos décisions sont mémorisées pour les prochains imports.",
       "sameGroupTitle": "Même groupe, autre orthographe",
       "aliasLegend": "Orthographe « {spelling} »",
-      "alias": "« {spelling} » = {group}",
+      "alias": "« <n>{spelling}</n> » = <n>{group}</n>",
       "sure": "Sûr",
       "probable": "Probable",
       "known": "Mémorisé",
@@ -786,7 +787,7 @@
       "sectionsTitle": "Sections proposées",
       "sectionLegend": "Proposition de section {index}",
       "conflict": "Les cours partagés et les noms ne proposent pas la même section : choisissez.",
-      "option": "{name} : {groups}",
+      "option": "<n>{name}</n> : <n>{groups}</n>",
       "reason": {
         "shared_lectures": "{count, plural, one {partagent # cours} other {partagent # cours}}",
         "same_track": "même niveau et filière"

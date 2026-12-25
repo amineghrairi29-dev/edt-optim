@@ -1486,6 +1486,9 @@ appliqué sans la décision de l'administration**.
 - Un refus porte sur une option : dans un conflit, refuser le côté « noms » laisse le côté
   « cours partagés » proposé (et inversement).
 - API : `GET` et `DELETE .../group-aliases` (admins).
+- Une orthographe confirmée vaut aussi sur la feuille « Indisponibilités et vœux », qui
+  n'a pas de propositions : même orthographe, ou autre orthographe du même nom. La ligne
+  est lue avec un avertissement (`excel_group_alias`), jamais en silence.
 
 ### Périmètre
 - Import Excel seulement. L'import JSON (notre format) et `pdf_extract` ne changent pas.

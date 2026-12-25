@@ -21,6 +21,7 @@ from app.excel import values as vals
 from app.excel.naming import NamingChoices, NamingReport, naming_pass
 from app.excel.upload import RejectedFileError
 from app.naming.groups import NO_MEMORY, Memory
+from app.naming.names import key as name_key
 from solver.legacy import section_id_for
 from solver.models import (
     CONSISTENCY_ERROR,
@@ -496,7 +497,7 @@ class _Reader:
             return value
         matches = {i for i in ids if isinstance(i, str) and i.casefold() == value.casefold()}
         if len(matches) != 1:
-            return None
+            return self._group_alias(value, ids, at, key) if collection == "groups" else None
         fixed = matches.pop()
         self.warn(
             "excel_reference_case",
@@ -507,6 +508,27 @@ class _Reader:
             fixed,
         )
         return fixed
+
+    def _group_alias(self, value: str, ids: list[Any], at: _Row, key: str) -> str | None:
+        """A group written another way, as a confirmed decision says: the same spelling, or
+        another spelling of the same name. Read on sheets without proposals too."""
+        applied = self.naming.applied.aliases
+        target = next((a.group_id for a in applied if a.spelling == value), None)
+        if target is None:
+            target = next(
+                (a.group_id for a in applied if name_key(a.spelling) == name_key(value)), None
+            )
+        if target is None or target not in ids:
+            return None
+        self.warn(
+            "excel_group_alias",
+            f"'{value}' read as group '{target}' (confirmed spelling)",
+            at,
+            key,
+            value,
+            target,
+        )
+        return target
 
     def _own_sections(self) -> None:
         """A group without a section forms its own (same id and name), said by a warning."""

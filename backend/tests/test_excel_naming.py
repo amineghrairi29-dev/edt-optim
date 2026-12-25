@@ -3,12 +3,13 @@
 import json
 from typing import Any
 
+from app.excel import layout
 from app.excel.naming import AliasChoice, NamingChoices, SectionChoice
 from app.excel.reader import read_workbook
 from app.naming.groups import Memory, Reason
 from app.naming.names import key
 from tests.conftest import SAMPLES_DIR
-from tests.xlsx import edit, exported
+from tests.xlsx import append, edit, exported
 
 FIN = ("1Fin21", "1Fin22", "1Fin23", "1Fin24")
 
@@ -131,3 +132,31 @@ def test_errors_stay_on_their_row_after_a_merge() -> None:
     result = read_workbook(broken, choices)
     (error,) = [e for e in result.errors if "NOBODY" in e.message]
     assert (error.sheet, error.row) == ("Cours", 2 + lessons)
+
+
+def test_confirmed_spellings_apply_to_the_slot_sheet_too() -> None:
+    """The slot sheet gets no proposals, but a confirmed spelling holds there as well: the
+    same spelling, or another one of the same name."""
+    content = append(
+        exported(_data()),
+        layout.SLOTS.name,
+        [
+            ("Groupe", "1fin_24", "Lundi", None, "Indisponible"),
+            ("Groupe", "1-FIN-24", "Mardi", None, "Indisponible"),
+        ],
+    )
+    # Not decided: both rows refer to an unknown group.
+    unknown = [e for e in read_workbook(content).errors if e.code == "excel_unknown_resource"]
+    assert [e.value for e in unknown] == ["1fin_24", "1-FIN-24"]
+
+    choices = NamingChoices(aliases=[AliasChoice(spelling="1fin_24", group_id="1Fin24")])
+    result = read_workbook(content, choices)
+    assert result.valid, result.errors
+    assert result.instance is not None
+    (group,) = [g for g in result.instance.groups if g.id == "1Fin24"]
+    assert {s.day.value for s in group.unavailable} == {"MON", "TUE"}
+    said = [w for w in result.warnings if w.code == "excel_group_alias"]
+    assert [(w.sheet, w.value, w.fixed) for w in said] == [
+        (layout.SLOTS.name, "1fin_24", "1Fin24"),
+        (layout.SLOTS.name, "1-FIN-24", "1Fin24"),
+    ]
