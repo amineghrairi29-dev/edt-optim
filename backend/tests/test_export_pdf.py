@@ -106,3 +106,25 @@ def test_alternating_sessions_pdf() -> None:
     (text,) = _text(reader)
     for word in ("Informatique", "Mathématiques", "Q · sem. A", "Q · sem. B", "76,5 par semaine"):
         assert word in text
+
+
+def test_qr_code_sheets() -> None:
+    from datetime import UTC, datetime
+
+    from app.export.jobs import render_payload
+    from app.export.qr import QrInput, QrSheet
+
+    data = QrInput(
+        establishment="Centre",
+        term="S1",
+        sheets=[
+            QrSheet(group="Groupe 1", url="https://edt.example/p/abc?g=G1"),
+            QrSheet(group="Groupe 2", url="https://edt.example/p/abc?g=G2"),
+        ],
+        generated_at=datetime(2026, 9, 1, tzinfo=UTC),
+    )
+    reader = PdfReader(io.BytesIO(render_payload({"qr": data.model_dump(mode="json")})))
+    assert len(reader.pages) == 2
+    text = _text(reader)
+    assert "Groupe 1" in text[0] and "Groupe 2" in text[1]
+    assert "Cairo" in " ".join(_fonts(reader))  # the Arabic line

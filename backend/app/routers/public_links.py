@@ -6,6 +6,8 @@ link, and every QR code printed with it, stops working.
 
 import io
 import secrets
+import uuid
+from datetime import UTC, datetime
 
 import segno
 from fastapi import APIRouter, Response, status
@@ -13,9 +15,13 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import models as db
-from app.errors import PROBLEM_RESPONSES, coded, not_found
+from app.errors import PROBLEM_RESPONSES, ApiError, ErrorItem, coded, not_found, unprocessable
+from app.export.jobs import ExportJob, ExportStatus, save_job
+from app.export.qr import QrInput, QrSheet, qr_file_name
 from app.routers.deps import AdminEstablishmentDep, CurrentUserDep, SessionDep
-from app.schemas import PublicLinkRead
+from app.routers.exports import ExportDispatcherDep, ExportRedisDep
+from app.routers.public import TodayDep, current_published, published_versions
+from app.schemas import PublicLinkRead, QrCodesRequest
 
 router = APIRouter(
     prefix="/establishments/{establishment_id}/public-link",
@@ -106,3 +112,78 @@ def public_link_qr(
         media_type="image/svg+xml",
         headers={"Cache-Control": "private, no-store"},
     )
+
+
+@router.post(
+    "/qr-codes",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Print the QR codes of the groups (PDF)",
+    description="One A4 page per group of the published timetable (all of them, or "
+    "`group_ids` in this order), in French and Arabic. A job of the export worker: follow "
+    "and download it as any export. 409 `nothing_published`.",
+    responses={503: {"description": "Task queue unreachable"}},
+)
+def print_qr_codes(
+    body: QrCodesRequest,
+    establishment: AdminEstablishmentDep,
+    session: SessionDep,
+    client: ExportRedisDep,
+    dispatch: ExportDispatcherDep,
+    today: TodayDep,
+    response: Response,
+) -> ExportJob:
+    link = _link(session, establishment)
+    published = published_versions(session, establishment.id)
+    if not published:
+        raise coded(
+            409, "conflict", "Conflict", "nothing_published", "no timetable is published yet"
+        )
+    current = current_published(published, today)
+    groups = {g.id: g.name for g in current.instance.groups}
+    wanted = list(dict.fromkeys(body.group_ids)) if body.group_ids else list(groups)
+    unknown = [g for g in wanted if g not in groups]
+    if unknown:
+        raise unprocessable(
+            "unknown groups",
+            [
+                ErrorItem(
+                    code="unknown_export_id",
+                    message=f"group '{g}' is not in the published timetable",
+                    entity="group",
+                    id=g,
+                )
+                for g in unknown
+            ],
+        )
+    now = datetime.now(UTC)
+    data = QrInput(
+        establishment=establishment.name,
+        term=current.term.label,
+        sheets=[QrSheet(group=groups[g], url=public_url(link.token, g)) for g in wanted],
+        generated_at=now,
+    )
+    job = ExportJob(
+        id=uuid.uuid4(),
+        establishment_id=establishment.id,
+        status=ExportStatus.QUEUED,
+        format="pdf",
+        view="group",
+        locale="fr",
+        pages=len(wanted),
+        file_name=qr_file_name(now),
+    )
+    save_job(client, job)
+    try:
+        dispatch(job.id, {"qr": data.model_dump(mode="json")})
+    except Exception as exc:
+        save_job(
+            client,
+            job.model_copy(
+                update={"status": ExportStatus.FAILED, "error": "the task queue is not reachable"}
+            ),
+        )
+        raise ApiError(
+            503, "queue-unavailable", "Service unavailable", "the task queue is not reachable"
+        ) from exc
+    response.headers["Location"] = f"/establishments/{establishment.id}/exports/{job.id}"
+    return job

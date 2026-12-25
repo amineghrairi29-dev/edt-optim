@@ -107,7 +107,7 @@ class _Published:
         return Instance.model_validate(self.version.instance_snapshot)
 
 
-def _published(session: Session, establishment_id: object) -> list[_Published]:
+def published_versions(session: Session, establishment_id: object) -> list[_Published]:
     rows = session.execute(
         select(db.TimetableVersion, db.Term)
         .join(db.Term, db.Term.id == db.TimetableVersion.term_id)
@@ -119,7 +119,7 @@ def _published(session: Session, establishment_id: object) -> list[_Published]:
     return [_Published(v, t) for v, t in rows]
 
 
-def _current(published: list[_Published], today: date) -> _Published:
+def current_published(published: list[_Published], today: date) -> _Published:
     """The term holding today, else the latest one (by start, then publication)."""
 
     def holds(p: _Published) -> bool:
@@ -146,7 +146,7 @@ def get_site(token: str, session: SessionDep) -> _Site:
     if link is None:
         raise _gone()
     establishment = session.get(db.Establishment, link.establishment_id)
-    published = _published(session, link.establishment_id)
+    published = published_versions(session, link.establishment_id)
     if establishment is None or not published:
         raise _gone()
     return _Site(establishment, published)
@@ -198,7 +198,7 @@ def _versions_key(site: _Site) -> list[str]:
     response_model=public.PublicIndex,
 )
 def public_index(token: str, site: SiteDep, request: Request, today: TodayDep) -> Response:
-    current = _current(site.published, today)
+    current = current_published(site.published, today)
     return _cached(
         request,
         _etag("index", token, site.establishment.name, _versions_key(site), today),
@@ -240,7 +240,7 @@ def public_group(
     today: TodayDep,
     subgroup: str | None = None,
 ) -> Response:
-    current = _current(site.published, today)
+    current = current_published(site.published, today)
     instance = current.instance
     found = public.find(instance, group_id, subgroup)
     if found is None:
@@ -319,7 +319,7 @@ def public_calendar(
     today: TodayDep,
     subgroup: str | None = None,
 ) -> Response:
-    current = _current(site.published, today)
+    current = current_published(site.published, today)
     found = public.find(current.instance, group_id, subgroup)
     if found is None:
         raise _gone()

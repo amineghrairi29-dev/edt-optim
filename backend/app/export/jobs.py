@@ -69,6 +69,15 @@ def load_file(client: redis.Redis, export_id: uuid.UUID) -> bytes | None:
     return raw if isinstance(raw, bytes) else None
 
 
+def render_payload(payload: dict[str, Any]) -> bytes:
+    """A timetable, or the QR code sheets (``{"qr": QrInput}``)."""
+    if "qr" in payload:
+        from app.export.qr import QrInput, render_qr_pdf
+
+        return render_qr_pdf(QrInput.model_validate(payload["qr"]))
+    return render(ExportInput.model_validate(payload))
+
+
 def render(data: ExportInput) -> bytes:
     doc = build_document(data)
     if data.request.format == "pdf":
@@ -87,7 +96,7 @@ def run_export(client: redis.Redis, export_id: uuid.UUID, payload: dict[str, Any
         return job.status if job else ExportStatus.FAILED  # expired, or delivered twice
     save_job(client, job.model_copy(update={"status": ExportStatus.RUNNING}))
     try:
-        content = render(ExportInput.model_validate(payload))
+        content = render_payload(payload)
     except Exception as exc:
         log.exception("export %s failed", export_id)
         save_job(

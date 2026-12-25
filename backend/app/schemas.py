@@ -450,6 +450,15 @@ class PublicLinkRead(BaseModel):
     created_at: datetime
 
 
+class QrCodesRequest(_Strict):
+    group_ids: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=500,
+        description="Groups to print, in this order; null: every group",
+    )
+
+
 class VersionCreate(_Strict):
     """A draft from a finished solve (``run_id``) or a copy of a version
     (``from_version_id``: "revise"; its term by default)."""
