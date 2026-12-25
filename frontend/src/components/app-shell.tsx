@@ -6,6 +6,7 @@ import {
   CalendarDays,
   DoorOpen,
   GraduationCap,
+  History,
   Layers,
   Settings,
   Split,
@@ -29,6 +30,7 @@ import { cn } from "@/lib/utils";
 
 type NavKey =
   | "timetable"
+  | "versions"
   | "teachers"
   | "rooms"
   | "sections"
@@ -41,6 +43,7 @@ type NavKey =
 
 const NAV: { key: NavKey; icon: LucideIcon; href: (e: string) => string; admin?: true }[] = [
   { key: "timetable", icon: CalendarDays, href: routes.establishment },
+  { key: "versions", icon: History, href: routes.versions },
   { key: "teachers", icon: GraduationCap, href: (e) => routes.entities(e, "teachers") },
   { key: "rooms", icon: DoorOpen, href: (e) => routes.entities(e, "rooms") },
   { key: "sections", icon: Boxes, href: (e) => routes.entities(e, "sections") },

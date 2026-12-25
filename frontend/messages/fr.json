@@ -20,6 +20,7 @@
   "nav": {
     "label": "Navigation principale",
     "timetable": "Emploi du temps",
+    "versions": "Versions",
     "teachers": "Enseignants",
     "rooms": "Salles",
     "sections": "Sections",
@@ -172,6 +173,131 @@
       "preparing": "Préparation du fichier…",
       "failed": "L'export a échoué. Réessayez.",
       "timeout": "Le service d'export ne répond pas. Réessayez dans un instant."
+    }
+  },
+  "versions": {
+    "title": "Versions",
+    "intro": "Un emploi du temps devient celui de l'établissement une fois publié. Une seule version publiée par semestre ; les précédentes restent archivées.",
+    "loading": "Chargement des versions…",
+    "status": {
+      "draft": "Brouillon",
+      "published": "Publiée",
+      "archived": "Archivée"
+    },
+    "number": "v{n}",
+    "term": {
+      "label": "Semestre",
+      "none": "Aucun semestre pour l'instant.",
+      "new": "Nouveau semestre",
+      "labelField": "Libellé",
+      "placeholder": "2025-2026 S1",
+      "startsOn": "Début (facultatif)",
+      "create": "Créer le semestre"
+    },
+    "list": {
+      "empty": "Aucune version dans ce semestre.",
+      "emptyReader": "Aucune version publiée pour l'instant.",
+      "created": "Créée par {name} le {date}",
+      "published": "Publiée par {name} le {date}",
+      "score": "Score {score}",
+      "edits": "{n, plural, =0 {aucune modification} one {# modification} other {# modifications}}",
+      "open": "Ouvrir la v{n}"
+    },
+    "create": {
+      "button": "Nouveau brouillon",
+      "title": "Nouveau brouillon",
+      "description": "Le brouillon garde sa propre copie des données et des séances du calcul choisi.",
+      "run": "Calcul",
+      "runOption": "{date} · score {score}",
+      "noRun": "Aucun calcul terminé avec un emploi du temps : lancez d'abord une génération.",
+      "note": "Note (facultative)",
+      "submit": "Créer le brouillon",
+      "fromRun": "Créer une version"
+    },
+    "detail": {
+      "back": "Toutes les versions",
+      "revision": "{n, plural, =0 {aucune modification} one {# modification} other {# modifications}}",
+      "publish": "Publier",
+      "revise": "Réviser",
+      "delete": "Supprimer le brouillon",
+      "deleteConfirm": "Supprimer ce brouillon ?",
+      "deleteHint": "Ses séances sont supprimées ; son journal de modifications est conservé.",
+      "changes": "Changements",
+      "readOnly": "Version {status} : elle ne change plus. « Réviser » en fait un brouillon modifiable.",
+      "editHint": "Cliquez une séance pour la déplacer, changer sa salle ou son enseignant.",
+      "edits": "Journal des modifications",
+      "noEdits": "Aucune modification manuelle."
+    },
+    "publish": {
+      "title": "Publier la v{n}",
+      "description": "Vérifiez les changements avant de publier : enseignants et étudiants verront cette version.",
+      "first": "Première publication de ce semestre : toutes les séances sont nouvelles.",
+      "against": "Changements par rapport à la v{n}, publiée aujourd'hui :",
+      "none": "Aucun changement par rapport à la version publiée.",
+      "replaced": "La v{n} sera archivée.",
+      "confirm": "Publier la v{n}",
+      "stale": "Une autre version a été publiée entre-temps : les changements ont été recalculés, vérifiez-les.",
+      "done": "v{n} publiée"
+    },
+    "kinds": {
+      "added": "Ajoutée",
+      "removed": "Supprimée",
+      "moved": "Déplacée",
+      "room": "Salle",
+      "teacher": "Enseignant"
+    },
+    "diff": {
+      "title": "Changements de la v{n}",
+      "against": "Par rapport à la v{n}",
+      "nothing": "Rien à comparer : aucune version publiée avant celle-ci.",
+      "none": "Aucun changement.",
+      "byGroup": "Par groupe",
+      "byTeacher": "Par enseignant",
+      "all": "Tous",
+      "count": "{n, plural, one {# changement} other {# changements}}",
+      "before": "Avant",
+      "after": "Après",
+      "slot": "{day} {time}",
+      "week": "sem. {week}"
+    },
+    "edit": {
+      "title": "Modifier la séance",
+      "session": "{subject} · {audience}",
+      "move": "Déplacer",
+      "room": "Salle",
+      "teacher": "Enseignant",
+      "teacherHint": "L'enseignant change pour toutes les séances de ce cours.",
+      "day": "Jour",
+      "period": "Début",
+      "week": "Semaine",
+      "roomField": "Salle",
+      "keepRoom": "Même salle",
+      "teacherField": "Nouvel enseignant",
+      "reason": "Motif (facultatif)",
+      "effect": "Effet sur le score",
+      "checking": "Vérification…",
+      "choose": "Choisissez une modification pour voir son effet.",
+      "refused": "Modification impossible :",
+      "total": "Score par semaine",
+      "criterion": "Critère",
+      "audiences": "Publics concernés",
+      "audience": {
+        "teacher": "Enseignant",
+        "section": "Section",
+        "group": "Groupe",
+        "subgroup": "Sous-groupe"
+      },
+      "edited": "concerné par la séance",
+      "submit": "Valider",
+      "stale": "Le brouillon a changé entre-temps : il vient d'être rechargé, recommencez.",
+      "done": "Modification enregistrée"
+    },
+    "log": {
+      "move": "{session} : {before} → {after}",
+      "room": "{session} : salle {before} → {after}",
+      "teacher": "{session} : {before} → {after}",
+      "by": "{name}, {date}",
+      "afterPublication": "après publication"
     }
   },
   "entities": {
@@ -446,7 +572,27 @@
       "already_member": "Cette personne est déjà membre.",
       "last_admin": "L'établissement doit garder au moins un administrateur.",
       "reset_not_allowed": "Impossible : ce membre appartient aussi à des établissements que vous n'administrez pas.",
-      "email_taken": "Un compte utilise déjà cette adresse."
+      "email_taken": "Un compte utilise déjà cette adresse.",
+      "term_label_taken": "Un semestre porte déjà ce nom.",
+      "run_without_timetable": "Ce calcul n'a pas d'emploi du temps.",
+      "version_not_draft": "Seul un brouillon se modifie ou se supprime.",
+      "published_changed": "Une autre version a été publiée entre-temps.",
+      "stale_revision": "Le brouillon a changé entre-temps : rechargez-le.",
+      "unknown_session": "Cette séance n'existe pas dans cette version.",
+      "unknown_room": "Cette salle n'existe pas.",
+      "not_fortnightly": "Seule une séance de quinzaine a une semaine A ou B.",
+      "no_change": "La séance est déjà ainsi.",
+      "teacher_conflict": "L'enseignant a déjà cours à ce moment.",
+      "group_conflict": "Le groupe a déjà cours à ce moment.",
+      "room_conflict": "La salle est déjà occupée à ce moment.",
+      "unavailable": "Créneau indisponible pour l'enseignant ou le groupe.",
+      "closed_slot": "L'établissement est fermé sur ce créneau.",
+      "room_incompatible": "Salle trop petite ou d'un autre type.",
+      "outside_grid": "En dehors de la grille horaire.",
+      "crosses_break": "La séance déborderait sur une pause.",
+      "same_day_repeat": "Ce cours a déjà une séance ce jour-là.",
+      "bad_week": "Semaine incorrecte pour cette séance.",
+      "bad_against": "Version de comparaison incorrecte."
     },
     "fieldMessage": "{field} : {message}"
   },

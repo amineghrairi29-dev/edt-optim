@@ -35,6 +35,18 @@ export type Role = Schemas["Role"];
 export type Member = Schemas["MemberRead"];
 export type LinkCreated = Schemas["LinkCreated"];
 export type LinkInfo = Schemas["LinkInfo"];
+export type Term = Schemas["TermRead"];
+export type Version = Schemas["VersionSummary"];
+export type VersionDetail = Schemas["VersionRead"];
+export type VersionStatus = Schemas["VersionStatus"];
+export type VersionDiff = Schemas["VersionDiff"];
+export type Change = Schemas["Change"];
+export type ChangePlacement = Schemas["Placement"];
+export type Edit = Schemas["Edit"];
+export type EditKind = Schemas["EditKind"];
+export type EditRead = Schemas["EditRead"];
+export type EditPreview = Schemas["EditPreview"];
+export type Effect = Schemas["Effect"];
 
 /** An API answer other than 2xx, as RFC 9457 problem details (or built from the status). */
 export class ApiProblem extends Error {

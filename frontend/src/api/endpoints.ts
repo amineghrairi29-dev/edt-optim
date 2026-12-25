@@ -231,6 +231,63 @@ export const solves = {
   },
 };
 
+const term = (establishment_id: string, term_id: string) => ({
+  params: { path: { establishment_id, term_id } },
+});
+const version = (establishment_id: string, version_id: string) => ({
+  params: { path: { establishment_id, version_id } },
+});
+
+/** Terms (semesters): the versions of a timetable belong to one. */
+export const terms = {
+  list: (e: string) => unwrap(api.GET(`${E}/terms`, at(e))),
+  create: (e: string, body: Schemas["TermCreate"]) =>
+    unwrap(api.POST(`${E}/terms`, { ...at(e), body })),
+  update: (e: string, id: string, body: Schemas["TermUpdate"]) =>
+    unwrap(api.PATCH(`${E}/terms/{term_id}`, { ...term(e, id), body })),
+};
+
+/** Versions of a timetable: drafts, publication, manual edits, changes. */
+export const versions = {
+  list: (e: string, termId?: string) =>
+    unwrap(
+      api.GET(`${E}/versions`, {
+        params: { path: { establishment_id: e }, query: termId ? { term_id: termId } : {} },
+      }),
+    ),
+  create: (e: string, body: Schemas["VersionCreate"]) =>
+    unwrap(api.POST(`${E}/versions`, { ...at(e), body })),
+  get: (e: string, id: string) => unwrap(api.GET(`${E}/versions/{version_id}`, version(e, id))),
+  remove: (e: string, id: string) =>
+    unwrap(api.DELETE(`${E}/versions/{version_id}`, version(e, id))),
+  assignments: (e: string, id: string) =>
+    unwrap(api.GET(`${E}/versions/{version_id}/assignments`, version(e, id))),
+  instance: (e: string, id: string) =>
+    unwrap(api.GET(`${E}/versions/{version_id}/instance`, version(e, id))),
+  publish: (e: string, id: string, expectedPublishedId: string | null) =>
+    unwrap(
+      api.POST(`${E}/versions/{version_id}/publish`, {
+        ...version(e, id),
+        body: { expected_published_id: expectedPublishedId },
+      }),
+    ),
+  diff: (e: string, id: string, against?: string) =>
+    unwrap(
+      api.GET(`${E}/versions/{version_id}/diff`, {
+        params: {
+          path: { establishment_id: e, version_id: id },
+          query: against ? { against } : {},
+        },
+      }),
+    ),
+  edits: (e: string, id: string) =>
+    unwrap(api.GET(`${E}/versions/{version_id}/edits`, version(e, id))),
+  preview: (e: string, id: string, body: Schemas["Edit"]) =>
+    unwrap(api.POST(`${E}/versions/{version_id}/edits/preview`, { ...version(e, id), body })),
+  edit: (e: string, id: string, body: Schemas["EditRequest"]) =>
+    unwrap(api.POST(`${E}/versions/{version_id}/edits`, { ...version(e, id), body })),
+};
+
 const exportJob = (establishment_id: string, export_id: string) => ({
   params: { path: { establishment_id, export_id } },
 });
@@ -239,6 +296,8 @@ const exportJob = (establishment_id: string, export_id: string) => ({
 export const exportJobs = {
   start: (e: string, runId: string, body: Schemas["ExportRequest"]) =>
     unwrap(api.POST(`${E}/solves/{run_id}/exports`, { ...run(e, runId), body })),
+  startVersion: (e: string, versionId: string, body: Schemas["ExportRequest"]) =>
+    unwrap(api.POST(`${E}/versions/{version_id}/exports`, { ...version(e, versionId), body })),
   get: (e: string, id: string) => unwrap(api.GET(`${E}/exports/{export_id}`, exportJob(e, id))),
   fileUrl: (e: string, id: string) =>
     `/api/establishments/${encodeURIComponent(e)}/exports/${encodeURIComponent(id)}/file`,

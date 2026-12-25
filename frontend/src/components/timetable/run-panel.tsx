@@ -1,19 +1,24 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { History } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { Instance, SolveRunDetail } from "@/api/client";
 import {
   keys,
+  useCanEdit,
   useSolve,
   useSolveAssignments,
   useSolveInstance,
   useSubjectColours,
 } from "@/api/queries";
 import { ErrorState, LoadingState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { routes } from "@/lib/routes";
 import { displayStatus, hasTimetable, isActive, type DisplayStatus } from "@/lib/runs";
 import { matchSessions, type KeyedPlacement } from "@/lib/match-sessions";
 import type { StreamState } from "@/lib/solve-stream";
@@ -115,6 +120,8 @@ function RunView({
   placements: readonly Placement[];
 }) {
   const t = useTranslations("timetable");
+  const tv = useTranslations("versions");
+  const canEdit = useCanEdit(establishmentId);
   const reduce = useReducedMotion() ?? false;
   const [chosen, setChosen] = useState<View | null>(null);
   const [penalty, setPenalty] = useState<number | null>(null);
@@ -217,7 +224,17 @@ function RunView({
           )}
           <ViewPicker instance={instance} view={view} onChange={setChosen} />
           {stored && (
-            <ExportControls establishmentId={establishmentId} runId={run.id} view={view} />
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <ExportControls establishmentId={establishmentId} runId={run.id} view={view} />
+              {canEdit && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`${routes.versions(establishmentId)}?fromRun=${run.id}`}>
+                    <History aria-hidden="true" />
+                    {tv("create.fromRun")}
+                  </Link>
+                </Button>
+              )}
+            </div>
           )}
           <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
             <motion.div

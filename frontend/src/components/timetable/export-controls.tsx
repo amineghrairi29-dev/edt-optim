@@ -25,10 +25,13 @@ type State =
 export function ExportControls({
   establishmentId,
   runId,
+  versionId,
   view,
 }: {
   establishmentId: string;
-  runId: string;
+  /** The solve exported, or the version (`versionId`). */
+  runId?: string;
+  versionId?: string;
   view: View;
 }) {
   const t = useTranslations("timetable.export");
@@ -41,12 +44,15 @@ export function ExportControls({
   const run = async (scope: Scope, format: Format) => {
     setState({ phase: "running", key: `${scope}:${format}` });
     try {
-      const first = await exportJobs.start(establishmentId, runId, {
+      const body: ExportRequest = {
         format,
         view: view.kind,
         ids: scope === "view" ? [view.id] : null,
         locale,
-      });
+      };
+      const first = versionId
+        ? await exportJobs.startVersion(establishmentId, versionId, body)
+        : await exportJobs.start(establishmentId, runId ?? "", body);
       const outcome = await waitForExport(first, (id) => exportJobs.get(establishmentId, id));
       if (outcome.kind === "done") {
         download(exportJobs.fileUrl(establishmentId, outcome.job.id), outcome.job.file_name);

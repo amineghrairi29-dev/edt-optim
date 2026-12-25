@@ -12,6 +12,8 @@ import {
   settings,
   subjectColours,
   solves,
+  terms,
+  versions,
   type EntityKind,
   type EntityRow,
 } from "./endpoints";
@@ -36,6 +38,14 @@ export const keys = {
   solve: (e: string, id: string) => ["e", e, "solves", id] as const,
   solveAssignments: (e: string, id: string) => ["e", e, "solves", id, "assignments"] as const,
   solveInstance: (e: string, id: string) => ["e", e, "solves", id, "instance"] as const,
+  terms: (e: string) => ["e", e, "terms"] as const,
+  versions: (e: string) => ["e", e, "versions"] as const,
+  version: (e: string, id: string) => ["e", e, "versions", id] as const,
+  versionAssignments: (e: string, id: string) => ["e", e, "versions", id, "assignments"] as const,
+  versionInstance: (e: string, id: string) => ["e", e, "versions", id, "instance"] as const,
+  versionEdits: (e: string, id: string) => ["e", e, "versions", id, "edits"] as const,
+  versionDiff: (e: string, id: string, against: string) =>
+    ["e", e, "versions", id, "diff", against] as const,
 };
 
 /** The signed-in user. */
@@ -217,5 +227,107 @@ export function useCancelSolve(e: string) {
   return useMutation<Awaited<ReturnType<typeof solves.cancel>>, ApiProblem, string>({
     mutationFn: (id) => solves.cancel(e, id),
     onSettled: () => client.invalidateQueries({ queryKey: keys.solves(e), exact: true }),
+  });
+}
+
+export function useTerms(e: string) {
+  return useQuery({ queryKey: keys.terms(e), queryFn: () => terms.list(e) });
+}
+
+export function useCreateTerm(e: string) {
+  const client = useQueryClient();
+  return useMutation<
+    Awaited<ReturnType<typeof terms.create>>,
+    ApiProblem,
+    Parameters<typeof terms.create>[1]
+  >({
+    mutationFn: (body) => terms.create(e, body),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.terms(e) }),
+  });
+}
+
+export function useVersions(e: string) {
+  return useQuery({ queryKey: keys.versions(e), queryFn: () => versions.list(e) });
+}
+
+export function useVersion(e: string, id: string) {
+  return useQuery({ queryKey: keys.version(e, id), queryFn: () => versions.get(e, id) });
+}
+
+export function useVersionAssignments(e: string, id: string) {
+  return useQuery({
+    queryKey: keys.versionAssignments(e, id),
+    queryFn: () => versions.assignments(e, id),
+  });
+}
+
+export function useVersionInstance(e: string, id: string | null) {
+  return useQuery({
+    queryKey: keys.versionInstance(e, id ?? ""),
+    queryFn: () => versions.instance(e, id ?? ""),
+    enabled: id !== null,
+  });
+}
+
+export function useVersionEdits(e: string, id: string) {
+  return useQuery({ queryKey: keys.versionEdits(e, id), queryFn: () => versions.edits(e, id) });
+}
+
+/** Changes of a version from `against` (a version id, or "published": the default). */
+export function useVersionDiff(e: string, id: string, against = "published", enabled = true) {
+  return useQuery({
+    queryKey: keys.versionDiff(e, id, against),
+    queryFn: () => versions.diff(e, id, against),
+    enabled,
+  });
+}
+
+/** After a change to versions: lists, details, diffs, all of them. */
+function useInvalidateVersions(e: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.versions(e) });
+}
+
+export function useCreateVersion(e: string) {
+  const invalidate = useInvalidateVersions(e);
+  return useMutation<
+    Awaited<ReturnType<typeof versions.create>>,
+    ApiProblem,
+    Parameters<typeof versions.create>[1]
+  >({
+    mutationFn: (body) => versions.create(e, body),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function usePublishVersion(e: string) {
+  const invalidate = useInvalidateVersions(e);
+  return useMutation<
+    Awaited<ReturnType<typeof versions.publish>>,
+    ApiProblem,
+    { id: string; expected: string | null }
+  >({
+    mutationFn: ({ id, expected }) => versions.publish(e, id, expected),
+    onSettled: () => void invalidate(),
+  });
+}
+
+export function useDeleteVersion(e: string) {
+  const invalidate = useInvalidateVersions(e);
+  return useMutation<unknown, ApiProblem, string>({
+    mutationFn: (id) => versions.remove(e, id),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useEditVersion(e: string, id: string) {
+  const invalidate = useInvalidateVersions(e);
+  return useMutation<
+    Awaited<ReturnType<typeof versions.edit>>,
+    ApiProblem,
+    Parameters<typeof versions.edit>[2]
+  >({
+    mutationFn: (body) => versions.edit(e, id, body),
+    onSettled: () => void invalidate(),
   });
 }
