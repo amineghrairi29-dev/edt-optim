@@ -11,6 +11,7 @@ from app.errors import install_error_handlers
 from app.public.http import install_public_headers, redact_access_log
 from app.routers import (
     auth,
+    branding,
     entities,
     establishments,
     excel,
@@ -51,6 +52,7 @@ ROUTERS = (
     terms.router,
     versions.router,
     public_links.router,
+    branding.router,
     public.router,
     exports.router,
     system.router,
@@ -68,6 +70,8 @@ PUBLIC_ROUTES = frozenset(
         ("GET", "/public/{token}"),
         ("GET", "/public/{token}/groups/{group_id}"),
         ("GET", "/public/{token}/groups/{group_id}/calendar.ics"),
+        ("GET", "/public/{token}/branding"),
+        ("GET", "/public/{token}/logo"),
     }
 )
 
@@ -103,6 +107,11 @@ TAGS = [
         "name": "public",
         "description": "Pages publiques des étudiants, sans compte : lien à jeton par "
         "établissement (révocable), emploi du temps publié par groupe, abonnement calendrier.",
+    },
+    {
+        "name": "branding",
+        "description": "Charte d'un établissement : couleurs (corrigées pour le contraste AA), "
+        "polices d'un catalogue fermé, logo PNG.",
     },
     {
         "name": "exports",

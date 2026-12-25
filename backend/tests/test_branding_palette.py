@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.branding.colors import fix_contrast, from_oklch, normalise, oklch, worst_contrast
-from app.branding.palette import BACKGROUNDS, DEFAULT, TARGET, Colors, Role, Theme, palette
+from app.branding.palette import BACKGROUNDS, DEFAULT, TARGET, ColorRole, Colors, Theme, palette
 from app.export.tiles import contrast
 
 GLOBALS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "app" / "globals.css"
@@ -39,10 +39,10 @@ def test_ocean_is_lightened_at_night_and_darkened_on_paper() -> None:
     result = palette(OCEAN)
     changed = {(a.role, a.theme) for a in result.adjustments}
     # #0069B4: 5.7:1 on white, 3.0:1 on the night background.
-    assert (Role.PRIMARY, Theme.NIGHT) in changed
-    assert (Role.PRIMARY, Theme.DAY) not in changed
+    assert (ColorRole.PRIMARY, Theme.NIGHT) in changed
+    assert (ColorRole.PRIMARY, Theme.DAY) not in changed
     # #33AACF and #F09028: below 3:1 on paper.
-    for role in (Role.SECONDARY, Role.ACCENT):
+    for role in (ColorRole.SECONDARY, ColorRole.ACCENT):
         assert (role, Theme.DAY) in changed and (role, Theme.PRINT) in changed
         assert (role, Theme.NIGHT) not in changed
     night = result.themes[Theme.NIGHT].primary.color
@@ -54,7 +54,7 @@ def test_ocean_is_lightened_at_night_and_darkened_on_paper() -> None:
 def test_ocean_values_are_pinned() -> None:
     """The served colours change only with this test (screenshots, PDFs, printed sheets)."""
     themes = palette(OCEAN).themes
-    assert {t.value: [themes[t].of(r).color for r in Role] for t in Theme} == {
+    assert {t.value: [themes[t].of(r).color for r in ColorRole] for t in Theme} == {
         "night": ["#4A9FEE", "#33AACF", "#F09028"],
         "day": ["#0069B4", "#007492", "#9F5900"],
         "print": ["#0069B4", "#00728F", "#9C5700"],

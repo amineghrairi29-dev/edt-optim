@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.branding.models import PublicBranding
 from app.colours import stored_colours
 from app.config import get_settings
 from app.db import models as db
@@ -29,6 +30,7 @@ from app.events import redis_client
 from app.public import ics
 from app.public import view as public
 from app.public.calendar import TermCalendar, week_state
+from app.routers.branding import logo_response, public_branding
 from app.routers.deps import SessionDep
 from app.routers.versions import assignments_of
 from app.versions.diff import diff, for_audience, lessons_of
@@ -197,19 +199,50 @@ def _versions_key(site: _Site) -> list[str]:
     summary="The establishment's public page: its term and groups",
     response_model=public.PublicIndex,
 )
-def public_index(token: str, site: SiteDep, request: Request, today: TodayDep) -> Response:
+def public_index(
+    token: str, site: SiteDep, request: Request, today: TodayDep, session: SessionDep
+) -> Response:
     current = current_published(site.published, today)
+    brand = public_branding(session, site.establishment.id)
     return _cached(
         request,
-        _etag("index", token, site.establishment.name, _versions_key(site), today),
+        _etag("index", token, site.establishment.name, _versions_key(site), today, brand),
         lambda: _json(
             public.PublicIndex(
                 establishment=site.establishment.name,
                 term=_term(current.term),
                 groups=public.groups(current.instance),
+                branding=brand,
             )
         ),
     )
+
+
+@router.get(
+    "/branding",
+    summary="The establishment's charter on the public pages (day theme, fonts, logo)",
+    description="Read by the server that renders the page, so that the first HTML already "
+    "carries the colours.",
+    response_model=PublicBranding,
+)
+def public_branding_of(
+    token: str, site: SiteDep, request: Request, session: SessionDep
+) -> Response:
+    brand = public_branding(session, site.establishment.id)
+    return _cached(request, _etag("branding", token, brand), lambda: _json(brand))
+
+
+@router.get(
+    "/logo",
+    summary="The establishment's logo (PNG; 404 when there is none)",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+)
+def public_logo(site: SiteDep, request: Request, session: SessionDep) -> Response:
+    logo = session.get(db.EstablishmentLogo, site.establishment.id)
+    if logo is None:
+        raise _gone()
+    return logo_response(request, logo)
 
 
 def _previous(session: Session, version: db.TimetableVersion) -> db.TimetableVersion | None:

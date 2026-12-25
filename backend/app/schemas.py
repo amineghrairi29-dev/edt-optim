@@ -13,6 +13,7 @@ from typing import Annotated, Any, ClassVar, Self
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     NonNegativeInt,
@@ -20,8 +21,14 @@ from pydantic import (
     StringConstraints,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from app.auth.passwords import MAX_LENGTH as PASSWORD_MAX_LENGTH
+from app.branding.colors import normalise
+from app.branding.fonts import DEFAULT_HEADING, DEFAULT_TEXT, FontKey
+from app.branding.models import LogoInfo, ThemeTokens
+from app.branding.palette import ColorRole, Theme
+from app.branding.presets import PresetKey
 from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind, VersionStatus
 from app.errors import ErrorItem
 from app.export.tiles import TileName
@@ -548,3 +555,84 @@ class VersionDiff(BaseModel):
         description="The version compared with (null: none to compare with)"
     )
     changes: list[Change]
+
+
+# --- charter (phase C, item 4) ---------------------------------------------------------
+
+
+def _hex(value: object) -> str:
+    try:
+        return normalise(str(value))
+    except ValueError:
+        raise PydanticCustomError("invalid_color", "a colour is written #RRGGBB") from None
+
+
+def _font(value: object) -> object:
+    if value not in {k.value for k in FontKey}:
+        raise PydanticCustomError("unknown_font", "this font is not in the catalogue")
+    return value
+
+
+HexColor = Annotated[str, BeforeValidator(_hex), Field(examples=["#0069B4"])]
+FontChoice = Annotated[FontKey, BeforeValidator(_font)]
+
+
+class BrandingInput(_Strict):
+    """The charter as typed: three colours (any, fixed for contrast when served), two fonts."""
+
+    primary: HexColor = Field(description="Actions: buttons, focus ring")
+    secondary: HexColor = Field(description="Selection: tabs, segments, active item, links")
+    accent: HexColor = Field(description="Highlights: score, status badges, what changed")
+    font_heading: FontChoice = DEFAULT_HEADING
+    font_text: FontChoice = DEFAULT_TEXT
+    preset: PresetKey | None = Field(default=None, description="The preset it started from")
+
+
+class BrandingAdjustment(BaseModel):
+    role: ColorRole
+    theme: Theme
+    requested: str
+    applied: str = Field(description="Same hue, lightness moved until AA on the theme")
+    ratio: float = Field(description="Worst contrast of the applied colour on the theme")
+
+
+class BrandingPalette(BaseModel):
+    night: ThemeTokens
+    day: ThemeTokens
+    print: ThemeTokens
+    adjustments: list[BrandingAdjustment]
+
+
+class BrandingRead(BaseModel):
+    custom: bool = Field(description="false: no charter, the Zellige defaults")
+    primary: str | None = Field(description="As typed; null without a charter")
+    secondary: str | None
+    accent: str | None
+    font_heading: FontKey
+    font_text: FontKey
+    preset: PresetKey | None
+    palette: BrandingPalette
+    logo: LogoInfo | None
+    updated_at: datetime | None
+
+
+class FontPairRead(BaseModel):
+    key: FontKey
+    label: str
+    latin: str
+    arabic: str
+
+
+class PresetRead(BaseModel):
+    key: PresetKey
+    label: str
+    primary: str
+    secondary: str
+    accent: str
+    font_heading: FontKey
+    font_text: FontKey
+
+
+class BrandingCatalogue(BaseModel):
+    fonts: list[FontPairRead]
+    presets: list[PresetRead]

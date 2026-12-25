@@ -18,6 +18,7 @@ from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, ApiError, ErrorItem, coded, not_found, unprocessable
 from app.export.jobs import ExportJob, ExportStatus, save_job
 from app.export.qr import QrInput, QrSheet, qr_file_name
+from app.routers.branding import print_branding
 from app.routers.deps import AdminEstablishmentDep, CurrentUserDep, SessionDep
 from app.routers.exports import ExportDispatcherDep, ExportRedisDep
 from app.routers.public import TodayDep, current_published, published_versions
@@ -161,6 +162,7 @@ def print_qr_codes(
         term=current.term.label,
         sheets=[QrSheet(group=groups[g], url=public_url(link.token, g)) for g in wanted],
         generated_at=now,
+        branding=print_branding(session, establishment.id),
     )
     job = ExportJob(
         id=uuid.uuid4(),

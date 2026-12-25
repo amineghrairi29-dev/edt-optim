@@ -11,6 +11,7 @@ import segno
 from markupsafe import Markup
 from pydantic import AwareDatetime, BaseModel, Field
 
+from app.branding.models import PrintBranding
 from app.export.pdf import COLORS, EXPORT_DIR, _environment
 
 
@@ -26,6 +27,7 @@ class QrInput(BaseModel):
     term: str
     sheets: list[QrSheet] = Field(min_length=1, max_length=500)
     generated_at: AwareDatetime
+    branding: PrintBranding = Field(default_factory=PrintBranding)
 
 
 def _svg(url: str) -> Markup:
@@ -43,6 +45,7 @@ def render_qr_html(data: QrInput) -> str:
         data=data,
         codes=[_svg(s.url) for s in data.sheets],
         colors=COLORS,
+        brand=data.branding,
         date=data.generated_at.strftime("%d/%m/%Y"),
     )
 

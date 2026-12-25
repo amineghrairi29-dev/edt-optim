@@ -106,6 +106,7 @@ def render_html(doc: Document) -> str:
         layout=LAYOUT,
         layouts=[page_layout(p) for p in doc.pages],
         colors=COLORS,
+        brand=doc.branding,
     )
 
 

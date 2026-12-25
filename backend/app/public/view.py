@@ -6,6 +6,7 @@ from datetime import date, datetime, time
 
 from pydantic import BaseModel
 
+from app.branding.models import PublicBranding
 from app.public.calendar import Phase, TeachingWeek, WeekState
 from app.versions.diff import Change, ChangeKind, Placement, lessons_of
 from solver.models import Day, Instance, SessionKind, Week
@@ -34,6 +35,7 @@ class PublicIndex(BaseModel):
     establishment: str
     term: PublicTerm
     groups: list[PublicGroup]
+    branding: PublicBranding
 
 
 class PublicPeriod(BaseModel):

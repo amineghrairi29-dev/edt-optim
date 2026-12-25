@@ -7,12 +7,13 @@ not change: each role is fixed against the backgrounds of its theme (colors.fix_
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import lru_cache
 
 from app.branding.colors import fix_contrast, ink_on, normalise
 from app.export.tiles import ACCENT, BAND, PAPER
 
 
-class Role(StrEnum):
+class ColorRole(StrEnum):
     PRIMARY = "primary"
     SECONDARY = "secondary"
     ACCENT = "accent"
@@ -45,14 +46,14 @@ class Tokens:
     secondary: Swatch
     accent: Swatch
 
-    def of(self, role: Role) -> Swatch:
+    def of(self, role: ColorRole) -> Swatch:
         swatch: Swatch = getattr(self, role.value)
         return swatch
 
 
 @dataclass(frozen=True)
 class Adjustment:
-    role: Role
+    role: ColorRole
     theme: Theme
     requested: str
     applied: str
@@ -68,10 +69,10 @@ class Colors:
     accent: str
 
     def __post_init__(self) -> None:
-        for role in Role:
+        for role in ColorRole:
             object.__setattr__(self, role.value, normalise(getattr(self, role.value)))
 
-    def of(self, role: Role) -> str:
+    def of(self, role: ColorRole) -> str:
         value: str = getattr(self, role.value)
         return value
 
@@ -82,13 +83,14 @@ class Palette:
     adjustments: tuple[Adjustment, ...] = field(default=())
 
 
+@lru_cache(maxsize=512)  # served on every public page: computed once per charter
 def palette(colors: Colors) -> Palette:
     """The colours served for each theme, and every correction made."""
     themes: dict[Theme, Tokens] = {}
     adjustments: list[Adjustment] = []
     for theme in Theme:
-        swatches: dict[Role, Swatch] = {}
-        for role in Role:
+        swatches: dict[ColorRole, Swatch] = {}
+        for role in ColorRole:
             fixed = fix_contrast(colors.of(role), BACKGROUNDS[theme], TARGET)
             swatches[role] = Swatch(fixed.color, ink_on(fixed.color))
             if fixed.changed:

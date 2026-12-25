@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
 
+from app.branding.models import PrintBranding
 from app.export.labels import LABELS, Labels, Locale, ViewKind
 from app.export.tiles import Tile, TileName, tiles_of
 from solver.models import Day, Group, Instance, Lesson, Room, Teacher, Week
@@ -53,6 +54,9 @@ class ExportInput(BaseModel):
         default_factory=dict,
         description="Stored colour of each subject (the same as the screen); a subject "
         "without one gets the next free colour (tiles.complete_colours)",
+    )
+    branding: PrintBranding = Field(
+        default_factory=PrintBranding, description="The establishment's charter (print theme)"
     )
 
 
@@ -133,6 +137,7 @@ class Document:
     score: str | None  # per week for a two-week cycle: "2579,5 par semaine"
     optimal: bool
     pages: tuple[Page, ...] = field(default=())
+    branding: PrintBranding = field(default_factory=PrintBranding)
 
     @property
     def subtitle(self) -> str:
@@ -165,6 +170,7 @@ def build_document(data: ExportInput) -> Document:
         pages=tuple(
             _page(instance, data.assignments, request.view, i, names[i], tiles, labels) for i in ids
         ),
+        branding=data.branding,
     )
 
 

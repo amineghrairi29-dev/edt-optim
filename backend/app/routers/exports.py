@@ -32,6 +32,7 @@ from app.export.jobs import (
 from app.export.model import ExportInput, ExportRequest, entity_ids, file_name
 from app.export.pdf import PDF_MEDIA_TYPE
 from app.export.xlsx import XLSX_MEDIA_TYPE
+from app.routers.branding import print_branding
 from app.routers.deps import (
     EstablishmentDep,
     MemberEstablishmentDep,
@@ -233,6 +234,7 @@ def _export(
         optimal=source.optimal,
         generated_at=source.generated_at,
         colours=stored_colours(session, establishment.id),  # the colours of the screen
+        branding=print_branding(session, establishment.id),
     )
     job = ExportJob(
         id=uuid.uuid4(),
