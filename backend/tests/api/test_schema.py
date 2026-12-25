@@ -58,3 +58,12 @@ def test_charter_logic_does_not_import_api_or_database_code() -> None:
         "assert not bad, bad"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_group_naming_does_not_import_api_or_database_code() -> None:
+    code = (
+        "import sys, app.naming.names, app.naming.groups; "
+        "bad = [m for m in ('fastapi', 'sqlalchemy', 'psycopg', 'app.db') if m in sys.modules]; "
+        "assert not bad, bad"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
