@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # A run still "running" after time_limit + this margin is marked failed (reaper); the
     # Celery hard time limit is time_limit + this margin too (prefork pool only).
     stale_margin_s: int = 120
+    # Scenarios: a relative difference with the control below it is "not significant" (two
+    # identical runs differ by 2 to 3 %; docs/decisions.md, phase D).
+    scenario_noise_threshold: float = Field(default=0.03, ge=0, le=1)
     # Interactive API documentation (/docs, /redoc, /openapi.json). Off in production: the
     # schema maps every route for whoever looks.
     api_docs: bool = True

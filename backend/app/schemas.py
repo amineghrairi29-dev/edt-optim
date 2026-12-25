@@ -29,12 +29,13 @@ from app.branding.fonts import DEFAULT_HEADING, DEFAULT_TEXT, FontKey
 from app.branding.models import LogoInfo, ThemeTokens
 from app.branding.palette import ColorRole, Theme
 from app.branding.presets import PresetKey
-from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind, VersionStatus
+from app.db.models import EMAIL_LENGTH, JobStatus, Role, RunKind, TokenKind, VersionStatus
 from app.errors import ErrorItem
 from app.export.tiles import TileName
 from app.versions.diff import Change
 from app.versions.edits import Edit, EditKind, Effect
 from solver.diagnosis import CauseCode
+from solver.metrics import Verdict
 from solver.models import (
     Hours,
     Id,
@@ -46,6 +47,8 @@ from solver.models import (
     TimeSlot,
 )
 from solver.result import ModelStats, ScoreReport, SolveMode, SolveReason, SolveStatus
+from solver.scenario import MAX_CHANGES, ChangeIssueCode
+from solver.scenario import Change as ScenarioChange
 
 
 class _Strict(BaseModel):
@@ -367,6 +370,12 @@ class SolveRunSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    kind: RunKind = Field(
+        default=RunKind.REGULAR,
+        description="regular: the establishment's data; scenario: a what-if scenario; "
+        "control: a scenario's base without its changes, solved with the same duration",
+    )
+    scenario_id: uuid.UUID | None = None
     job_status: JobStatus
     requested_mode: SolveMode
     params: SolveParams
@@ -520,6 +529,9 @@ class VersionSummary(BaseModel):
     published_at: datetime | None
     score_total: int = Field(description="Score of the whole cycle (per week: / weeks)")
     weeks: int
+    from_scenario: bool = Field(
+        default=False, description="Made from a scenario's solve: depends on its changes"
+    )
 
 
 class VersionRead(VersionSummary):
@@ -530,6 +542,12 @@ class PublishRequest(_Strict):
     expected_published_id: uuid.UUID | None = Field(
         description="The term's published version as the user saw it (null: none). If "
         "another one was published since, 409 `published_changed`."
+    )
+    confirm_scenario_changes: bool = Field(
+        default=False,
+        description="A version made from a scenario depends on its changes: those not "
+        "true of the establishment's data are refused (409 `scenario_changes_pending`, one "
+        "item per change) unless confirmed here.",
     )
 
 
@@ -576,6 +594,106 @@ class VersionDiff(BaseModel):
         description="The version compared with (null: none to compare with)"
     )
     changes: list[Change]
+
+
+# --- what-if scenarios (phase D, item 1) -------------------------------------------------
+
+ScenarioName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    Field(examples=["Sans la salle B12"]),
+]
+ScenarioChanges = Annotated[list[ScenarioChange], Field(max_length=MAX_CHANGES)]
+
+
+class ScenarioCreate(_Strict):
+    name: ScenarioName
+    base_version_id: uuid.UUID | None = Field(
+        default=None,
+        description="The version whose data is copied (frozen); null: the term's published version",
+    )
+    changes: ScenarioChanges = []
+
+
+class ScenarioUpdate(_Strict):
+    """PATCH body: absent fields are kept (``null`` is refused)."""
+
+    name: ScenarioName | None = None
+    changes: ScenarioChanges | None = None
+
+    @model_validator(mode="after")
+    def _no_null(self) -> Self:
+        if nulls := sorted(f for f in self.model_fields_set if getattr(self, f) is None):
+            raise ValueError(f"fields cannot be null: {', '.join(nulls)}")
+        return self
+
+
+class ChangeIssueRead(BaseModel):
+    index: int = Field(description="Position of the change in the list")
+    code: ChangeIssueCode
+    message: str
+
+
+class ScenarioSummary(BaseModel):
+    id: uuid.UUID
+    term_id: uuid.UUID
+    name: str
+    base_version_id: uuid.UUID | None = Field(description="Null if that version was deleted")
+    base_version_number: int
+    change_count: int
+    created_by: str | None
+    created_at: datetime
+    updated_at: datetime
+    latest_run: SolveRunSummary | None = Field(description="Its last solve, if any")
+    stale: bool = Field(
+        description="The changes were edited after the last solve: its result is obsolete"
+    )
+
+
+class ScenarioRead(ScenarioSummary):
+    changes: list[ScenarioChange]
+    issues: list[ChangeIssueRead] = Field(
+        description="Changes that cannot apply to the base (skipped)"
+    )
+    errors: list[ErrorItem] = Field(
+        description="Why the base with its changes is not a valid instance (empty: valid)"
+    )
+
+
+class ScenarioSolves(BaseModel):
+    scenario: SolveRunRead
+    control: SolveRunRead
+    control_reused: bool = Field(
+        description="The control was already solved (or queued) for this base and duration"
+    )
+
+
+class IndicatorDelta(BaseModel):
+    indicator: str
+    control: float
+    scenario: float
+    relative: float = Field(description="(scenario - control) / max(|control|, 1)")
+    verdict: Verdict = Field(
+        description="not_significant below the noise threshold; neutral: no better side"
+    )
+    published: float | None = Field(
+        description="The term's published version, for information (not compared)"
+    )
+
+
+class ScenarioComparison(BaseModel):
+    scenario_run_id: uuid.UUID | None
+    control_run_id: uuid.UUID | None
+    ready: bool = Field(description="Both solves finished with a timetable")
+    feasible: bool | None = Field(
+        description="The scenario has a timetable (null: not finished or never solved)"
+    )
+    stale: bool
+    threshold: float = Field(description="Relative difference under which it is noise")
+    deltas: list[IndicatorDelta]
+    published_version_id: uuid.UUID | None
+    published_version_number: int | None
+    diagnosis: Diagnosis | None = Field(description="Why the scenario has no timetable")
 
 
 # --- charter (phase C, item 4) ---------------------------------------------------------

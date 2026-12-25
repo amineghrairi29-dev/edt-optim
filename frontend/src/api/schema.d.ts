@@ -833,7 +833,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List solves (newest first) */
+        /**
+         * List solves (newest first)
+         * @description Solves of the establishment's data; those of scenarios and their controls are listed with their scenario.
+         */
         get: operations["list_solves_establishments__establishment_id__solves_get"];
         put?: never;
         /**
@@ -1182,6 +1185,92 @@ export interface paths {
         patch: operations["update_term_establishments__establishment_id__terms__term_id__patch"];
         trace?: never;
     };
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a term's scenarios (latest first) */
+        get: operations["list_scenarios_establishments__establishment_id__terms__term_id__scenarios_get"];
+        put?: never;
+        /**
+         * Create a scenario
+         * @description Copies the data of a version of the term (the published one by default; 409 `no_published_version` if there is none): the copy is frozen, neither the version nor the establishment's data change. Changes that cannot apply are reported in `issues`, an invalid result in `errors`: the scenario is kept, to be fixed.
+         */
+        post: operations["create_scenario_establishments__establishment_id__terms__term_id__scenarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios/{scenario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a scenario: changes, issues, last solve */
+        get: operations["read_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a scenario and its solves
+         * @description 409 `solve_in_progress` while one of its solves is queued or running. Drafts made from it are kept.
+         */
+        delete: operations["delete_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a scenario or change its changes
+         * @description Earlier solves are kept; once the changes differ from those they were solved with, they are marked obsolete (`stale`).
+         */
+        patch: operations["update_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__patch"];
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios/{scenario_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare a scenario with its control
+         * @description The last solve of the scenario against its control (same base, same duration): a relative difference under the noise threshold (configurable, `SCENARIO_NOISE_THRESHOLD`) is `not_significant`. The term's published version is given beside, for information, never compared. Without a timetable: the diagnosis.
+         */
+        get: operations["compare_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios/{scenario_id}/solves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solve a scenario (and its control)
+         * @description Validates the base with its changes (422: the changes that cannot apply, then the instance's problems), then sends the scenario to the worker. Its control (the base without changes, same duration, seed and mode) is reused if it exists, else sent first. At most one queued or running solve per establishment, scenario or not (409); the control does not count.
+         */
+        post: operations["solve_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__solves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/validate": {
         parameters: {
             query?: never;
@@ -1379,7 +1468,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a draft
-         * @description Admins only. The term's published version, if any, becomes archived: one published version per term. `expected_published_id` is the published version the user saw: if another one was published since, 409 `published_changed` and nothing changes. The verifier checks the version again first (409 with its violations).
+         * @description Admins only. The term's published version, if any, becomes archived: one published version per term. `expected_published_id` is the published version the user saw: if another one was published since, 409 `published_changed` and nothing changes. The verifier checks the version again first (409 with its violations). A version made from a scenario depends on its changes: those not true of the establishment's data are listed (409 `scenario_changes_pending`, one item per change) until `confirm_scenario_changes` is sent.
          */
         post: operations["publish_version_establishments__establishment_id__versions__version_id__publish_post"];
         delete?: never;
@@ -1544,6 +1633,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AddGroup
+         * @description A group like ``like_group_id``: same section, its subgroups and its lessons (same
+         *     teachers), with new ids suffixed by the new group's id. ``size`` only for a group
+         *     without subgroups (the subgroups' sizes are copied).
+         */
+        AddGroup: {
+            /** Group Id */
+            group_id: string;
+            /** Label */
+            label?: string | null;
+            /** Like Group Id */
+            like_group_id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "add_group";
+        };
+        /** AddRoom */
+        AddRoom: {
+            /** Label */
+            label?: string | null;
+            room: components["schemas"]["Room"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "add_room";
+        };
         /** AliasChoice */
         AliasChoice: {
             /**
@@ -1773,10 +1896,40 @@ export interface components {
             teacher_ids: string[];
         };
         /**
+         * ChangeIssueCode
+         * @enum {string}
+         */
+        ChangeIssueCode: "scenario_unknown_room" | "scenario_room_exists" | "scenario_unknown_teacher" | "scenario_unknown_day" | "scenario_unknown_period" | "scenario_unknown_group" | "scenario_id_exists" | "scenario_size_with_subgroups";
+        /** ChangeIssueRead */
+        ChangeIssueRead: {
+            code: components["schemas"]["ChangeIssueCode"];
+            /**
+             * Index
+             * @description Position of the change in the list
+             */
+            index: number;
+            /** Message */
+            message: string;
+        };
+        /**
          * ChangeKind
          * @enum {string}
          */
         ChangeKind: "added" | "removed" | "changed";
+        /**
+         * CloseSlot
+         * @description Closed to everyone (the grid's ``closed``).
+         */
+        CloseSlot: {
+            /** Label */
+            label?: string | null;
+            slot: components["schemas"]["DaySlot"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "close_slot";
+        };
         /**
          * ColorRole
          * @enum {string}
@@ -1829,6 +1982,15 @@ export interface components {
          * @enum {string}
          */
         Day: "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
+        /**
+         * DaySlot
+         * @description A period of a day, or the whole day (``period`` None).
+         */
+        DaySlot: {
+            day: components["schemas"]["Day"];
+            /** Period */
+            period?: number | null;
+        };
         /** Diagnosis */
         Diagnosis: {
             /**
@@ -2364,6 +2526,27 @@ export interface components {
             /** Teachers */
             teachers: number;
         };
+        /** IndicatorDelta */
+        IndicatorDelta: {
+            /** Control */
+            control: number;
+            /** Indicator */
+            indicator: string;
+            /**
+             * Published
+             * @description The term's published version, for information (not compared)
+             */
+            published: number | null;
+            /**
+             * Relative
+             * @description (scenario - control) / max(|control|, 1)
+             */
+            relative: number;
+            /** Scenario */
+            scenario: number;
+            /** @description not_significant below the noise threshold; neutral: no better side */
+            verdict: components["schemas"]["Verdict"];
+        };
         /**
          * Instance
          * @description Complete solver input.
@@ -2759,6 +2942,21 @@ export interface components {
             /** Sections */
             sections?: components["schemas"]["SectionProposalRead"][];
         };
+        /**
+         * OpenSlot
+         * @description Opened to everyone. A day outside the grid is added to it (only the period given,
+         *     or the whole day).
+         */
+        OpenSlot: {
+            /** Label */
+            label?: string | null;
+            slot: components["schemas"]["DaySlot"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "open_slot";
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -3075,6 +3273,12 @@ export interface components {
         /** PublishRequest */
         PublishRequest: {
             /**
+             * Confirm Scenario Changes
+             * @description A version made from a scenario depends on its changes: those not true of the establishment's data are refused (409 `scenario_changes_pending`, one item per change) unless confirmed here.
+             * @default false
+             */
+            confirm_scenario_changes: boolean;
+            /**
              * Expected Published Id
              * @description The term's published version as the user saw it (null: none). If another one was published since, 409 `published_changed`.
              */
@@ -3093,6 +3297,18 @@ export interface components {
          * @enum {string}
          */
         Reason: "shared_lectures" | "same_track";
+        /** RemoveRoom */
+        RemoveRoom: {
+            /** Label */
+            label?: string | null;
+            /** Room Id */
+            room_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "remove_room";
+        };
         /**
          * Rhythm
          * @description A line of the rhythm table: ``volume_h`` hours per semester, for sessions of one
@@ -3156,6 +3372,11 @@ export interface components {
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
         };
+        /**
+         * RunKind
+         * @enum {string}
+         */
+        RunKind: "regular" | "scenario" | "control";
         /** SameGroupRead */
         SameGroupRead: {
             /** Aliases */
@@ -3164,6 +3385,174 @@ export interface components {
             group_id: string;
             /** Group Name */
             group_name: string;
+        };
+        /** ScenarioComparison */
+        ScenarioComparison: {
+            /** Control Run Id */
+            control_run_id: string | null;
+            /** Deltas */
+            deltas: components["schemas"]["IndicatorDelta"][];
+            /** @description Why the scenario has no timetable */
+            diagnosis: components["schemas"]["Diagnosis"] | null;
+            /**
+             * Feasible
+             * @description The scenario has a timetable (null: not finished or never solved)
+             */
+            feasible: boolean | null;
+            /** Published Version Id */
+            published_version_id: string | null;
+            /** Published Version Number */
+            published_version_number: number | null;
+            /**
+             * Ready
+             * @description Both solves finished with a timetable
+             */
+            ready: boolean;
+            /** Scenario Run Id */
+            scenario_run_id: string | null;
+            /** Stale */
+            stale: boolean;
+            /**
+             * Threshold
+             * @description Relative difference under which it is noise
+             */
+            threshold: number;
+        };
+        /** ScenarioCreate */
+        ScenarioCreate: {
+            /**
+             * Base Version Id
+             * @description The version whose data is copied (frozen); null: the term's published version
+             */
+            base_version_id?: string | null;
+            /**
+             * Changes
+             * @default []
+             */
+            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
+            /**
+             * Name
+             * @example Sans la salle B12
+             */
+            name: string;
+        };
+        /** ScenarioRead */
+        ScenarioRead: {
+            /**
+             * Base Version Id
+             * @description Null if that version was deleted
+             */
+            base_version_id: string | null;
+            /** Base Version Number */
+            base_version_number: number;
+            /** Change Count */
+            change_count: number;
+            /** Changes */
+            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Errors
+             * @description Why the base with its changes is not a valid instance (empty: valid)
+             */
+            errors: components["schemas"]["ErrorItem"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Issues
+             * @description Changes that cannot apply to the base (skipped)
+             */
+            issues: components["schemas"]["ChangeIssueRead"][];
+            /** @description Its last solve, if any */
+            latest_run: components["schemas"]["SolveRunSummary"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Stale
+             * @description The changes were edited after the last solve: its result is obsolete
+             */
+            stale: boolean;
+            /**
+             * Term Id
+             * Format: uuid
+             */
+            term_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ScenarioSolves */
+        ScenarioSolves: {
+            control: components["schemas"]["SolveRunRead"];
+            /**
+             * Control Reused
+             * @description The control was already solved (or queued) for this base and duration
+             */
+            control_reused: boolean;
+            scenario: components["schemas"]["SolveRunRead"];
+        };
+        /** ScenarioSummary */
+        ScenarioSummary: {
+            /**
+             * Base Version Id
+             * @description Null if that version was deleted
+             */
+            base_version_id: string | null;
+            /** Base Version Number */
+            base_version_number: number;
+            /** Change Count */
+            change_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** @description Its last solve, if any */
+            latest_run: components["schemas"]["SolveRunSummary"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Stale
+             * @description The changes were edited after the last solve: its result is obsolete
+             */
+            stale: boolean;
+            /**
+             * Term Id
+             * Format: uuid
+             */
+            term_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ScenarioUpdate
+         * @description PATCH body: absent fields are kept (``null`` is refused).
+         */
+        ScenarioUpdate: {
+            /** Changes */
+            changes?: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[] | null;
+            /** Name */
+            name?: string | null;
         };
         /**
          * ScoreReport
@@ -3434,6 +3823,23 @@ export interface components {
              */
             TP: string;
         };
+        /** SetWeight */
+        SetWeight: {
+            /**
+             * Criterion
+             * @enum {string}
+             */
+            criterion: "group_gap" | "teacher_gap" | "teacher_day" | "teacher_avoid" | "lesson_spread" | "late_slot" | "saturday";
+            /** Label */
+            label?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "set_weight";
+            /** Value */
+            value: number;
+        };
         /**
          * SheetIssue
          * @description An error or a warning of a workbook, located on its cell when possible.
@@ -3599,12 +4005,19 @@ export interface components {
              */
             id: string;
             job_status: components["schemas"]["JobStatus"];
+            /**
+             * @description regular: the establishment's data; scenario: a what-if scenario; control: a scenario's base without its changes, solved with the same duration
+             * @default regular
+             */
+            kind: components["schemas"]["RunKind"];
             mode?: components["schemas"]["SolveMode"] | null;
             /** Objective Value */
             objective_value?: number | null;
             params: components["schemas"]["SolveParams"];
             reason?: components["schemas"]["SolveReason"] | null;
             requested_mode: components["schemas"]["SolveMode"];
+            /** Scenario Id */
+            scenario_id?: string | null;
             score?: components["schemas"]["ScoreReport"] | null;
             /** Started At */
             started_at?: string | null;
@@ -3649,12 +4062,19 @@ export interface components {
              */
             id: string;
             job_status: components["schemas"]["JobStatus"];
+            /**
+             * @description regular: the establishment's data; scenario: a what-if scenario; control: a scenario's base without its changes, solved with the same duration
+             * @default regular
+             */
+            kind: components["schemas"]["RunKind"];
             mode?: components["schemas"]["SolveMode"] | null;
             /** Objective Value */
             objective_value?: number | null;
             params: components["schemas"]["SolveParams"];
             reason?: components["schemas"]["SolveReason"] | null;
             requested_mode: components["schemas"]["SolveMode"];
+            /** Scenario Id */
+            scenario_id?: string | null;
             /** Started At */
             started_at?: string | null;
             /**
@@ -3798,6 +4218,20 @@ export interface components {
              */
             unavailable: components["schemas"]["TimeSlot"][];
         };
+        /** TeacherUnavailable */
+        TeacherUnavailable: {
+            /** Label */
+            label?: string | null;
+            /** Slots */
+            slots: components["schemas"]["DaySlot"][];
+            /** Teacher Id */
+            teacher_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "teacher_unavailable";
+        };
         /**
          * TeacherUpdate
          * @example {
@@ -3930,6 +4364,11 @@ export interface components {
             valid: boolean;
         };
         /**
+         * Verdict
+         * @enum {string}
+         */
+        Verdict: "better" | "worse" | "not_significant" | "neutral";
+        /**
          * VersionCreate
          * @description A draft from a finished solve (``run_id``) or a copy of a version
          *     (``from_version_id``: "revise"; its term by default).
@@ -3971,6 +4410,12 @@ export interface components {
              * @description Name of its author (null if deleted)
              */
             created_by: string | null;
+            /**
+             * From Scenario
+             * @description Made from a scenario's solve: depends on its changes
+             * @default false
+             */
+            from_scenario: boolean;
             /**
              * Id
              * Format: uuid
@@ -4025,6 +4470,12 @@ export interface components {
              * @description Name of its author (null if deleted)
              */
             created_by: string | null;
+            /**
+             * From Scenario
+             * @description Made from a scenario's solve: depends on its changes
+             * @default false
+             */
+            from_scenario: boolean;
             /**
              * Id
              * Format: uuid
@@ -10842,6 +11293,504 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    list_scenarios_establishments__establishment_id__terms__term_id__scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioSummary"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_scenario_establishments__establishment_id__terms__term_id__scenarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                scenario_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                scenario_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                scenario_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    compare_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                scenario_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioComparison"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    solve_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__solves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                scenario_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioSolves"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Task queue unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

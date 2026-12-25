@@ -28,6 +28,7 @@ export function version(overrides: Partial<VersionDetail> = {}): VersionDetail {
     published_at: null,
     score_total: 76,
     weeks: 1,
+    from_scenario: false,
     score: run().score!,
     ...overrides,
   };

@@ -287,11 +287,11 @@ export const versions = {
     unwrap(api.GET(`${E}/versions/{version_id}/assignments`, version(e, id))),
   instance: (e: string, id: string) =>
     unwrap(api.GET(`${E}/versions/{version_id}/instance`, version(e, id))),
-  publish: (e: string, id: string, expectedPublishedId: string | null) =>
+  publish: (e: string, id: string, expectedPublishedId: string | null, confirm = false) =>
     unwrap(
       api.POST(`${E}/versions/{version_id}/publish`, {
         ...version(e, id),
-        body: { expected_published_id: expectedPublishedId },
+        body: { expected_published_id: expectedPublishedId, confirm_scenario_changes: confirm },
       }),
     ),
   diff: (e: string, id: string, against?: string) =>

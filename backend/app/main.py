@@ -20,6 +20,7 @@ from app.routers import (
     members,
     public,
     public_links,
+    scenarios,
     solves,
     system,
     terms,
@@ -51,6 +52,7 @@ ROUTERS = (
     solves.router,
     terms.router,
     versions.router,
+    scenarios.router,
     public_links.router,
     branding.router,
     public.router,
@@ -103,6 +105,12 @@ TAGS = [
         "name": "versions",
         "description": "Versions d'un emploi du temps : brouillon, publication (une par "
         "semestre), modifications manuelles journalisées, changements entre deux versions.",
+    },
+    {
+        "name": "scenarios",
+        "description": "Scénarios « et si » d'un semestre : copie figée d'une version et "
+        "changements nommés, résolus et comparés à un témoin (même base, même durée) ; "
+        "diagnostic quand aucun emploi du temps n'existe.",
     },
     {
         "name": "public",

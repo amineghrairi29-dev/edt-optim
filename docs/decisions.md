@@ -1518,7 +1518,9 @@ données de l'établissement.
 - Comparer un scénario re-résolu à la version publiée (modifiée à la main, autre run) n'est
   pas équitable : un scénario paraîtrait meilleur parce que le solveur repart de zéro.
 - Chaque scénario est comparé à un **témoin** : la même base, sans changement, résolue avec
-  la même durée. Le témoin est calculé une fois par base figée et par durée, puis réutilisé.
+  la même durée. Le témoin est calculé une fois par base figée et par durée, puis réutilisé
+  (même empreinte de la base, même durée, même graine, même mode ; un témoin échoué ou
+  annulé est recalculé). Il est envoyé au worker avant le scénario.
 - La version publiée est affichée à titre d'information, dans une colonne séparée.
 - **Bruit** : deux runs identiques diffèrent de 2 à 3 %. Un écart relatif sous le seuil
   (`SCENARIO_NOISE_THRESHOLD`, défaut 0,03) est affiché « écart non significatif ». L'écart
@@ -1529,14 +1531,25 @@ données de l'établissement.
   mécaniquement). Calculés à la lecture, non stockés.
 
 ### Infaisabilité expliquée, sans LLM
-- Contrôles avant calcul (des comptes) ; si CP-SAT prouve l'infaisabilité, un noyau
-  d'hypothèses sur des familles de contraintes, traduit en phrases simples ; trois causes
-  au plus, noyau non minimisé en V1.
+- Comptes sûrs (`solver.diagnosis.prechecks`) : un cours sans créneau possible, moins de
+  jours possibles que de séances (une séance par jour au plus), un enseignant ou un public
+  chargé au-delà de ses créneaux libres, pas assez de salles d'un type.
+- Pour un scénario : quels **changements** bloquent. On retire chaque changement seul et on
+  reteste (10 s chacun, 60 s en tout) ; sinon tous ensemble (« ensemble »). C'est un noyau,
+  mais exprimé dans les termes de l'admin (ses changements).
+- Pas de noyau d'hypothèses CP-SAT sur les familles de contraintes : les indisponibilités
+  et les créneaux fermés filtrent les domaines (`solver.domain`), ce ne sont pas des
+  contraintes. Il faudrait un autre modèle, plus lent pour chaque calcul.
+- Trois causes au plus, la plus sûre d'abord. Un test indécis (temps écoulé) ne conclut
+  jamais à « faisable ».
 - Temps écoulé sans solution : « aucune solution trouvée dans le temps donné », jamais
   « impossible ».
 
 ### Calculs, accès, brouillon
-- Un seul calcul actif par établissement, scénario ou non (index unique existant).
+- Un seul calcul actif par établissement, scénario ou non (index unique existant) ; le
+  témoin n'en fait pas partie (il tourne à côté de son scénario).
+- La liste des calculs de l'écran « Générer » ne montre que ceux des données ; ceux des
+  scénarios sont dans leur scénario.
 - Lecteurs : lecture du tableau de bord et des scénarios ; admins : création et calculs.
 - Un scénario appartient à un semestre (supprimé avec lui).
 - Un scénario devient un brouillon par le flux existant (`POST .../versions` avec le

@@ -3,7 +3,7 @@
 import logging
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
@@ -17,6 +17,7 @@ from app.solves import final_data
 from solver.cpsat import solve
 from solver.models import Instance
 from solver.result import Progress, SolveMode, SolveReason, SolveResult
+from solver.scenario import CHANGES, Change
 from solver.verify import verify
 from worker.diagnose import diagnosis_data
 
@@ -50,14 +51,19 @@ def run_solve(
             .where(db.SolveRun.id == run_id, db.SolveRun.job_status == db.JobStatus.QUEUED)
             .values(job_status=db.JobStatus.RUNNING, started_at=func.now())
             .returning(
-                db.SolveRun.instance_snapshot, db.SolveRun.params, db.SolveRun.requested_mode
+                db.SolveRun.instance_snapshot,
+                db.SolveRun.params,
+                db.SolveRun.requested_mode,
+                db.SolveRun.scenario_id,
+                db.SolveRun.scenario_changes,
             )
         ).first()
         session.commit()
+        scenario = _scenario(session, claimed) if claimed is not None else None
     if claimed is None:
         log.info("run %s is not queued any more: skipped", run_id)
         return None
-    snapshot, params, requested_mode = claimed
+    snapshot, params, requested_mode = claimed[:3]
     events.publish(EventType.STATUS, {"job_status": db.JobStatus.RUNNING.value})
 
     stop = threading.Event()
@@ -87,7 +93,7 @@ def run_solve(
             )
         diagnosis = None
         if not result.status.has_solution and result.reason is not SolveReason.CANCELLED:
-            diagnosis = diagnosis_data(instance, result.status)
+            diagnosis = diagnosis_data(instance, result.status, scenario)
         _store_result(sessions, run_id, result, diagnosis)
     except Exception as exc:
         log.exception("run %s failed", run_id)
@@ -100,6 +106,17 @@ def run_solve(
         run = session.get_one(db.SolveRun, run_id)
         events.publish(EventType.FINAL, final_data(run))
         return run.job_status
+
+
+def _scenario(session: Session, claimed: Any) -> tuple[Mapping[str, Any], Sequence[Change]] | None:
+    """A scenario run's base and changes (as at launch), for its diagnosis."""
+    scenario_id, changes = claimed[3], claimed[4]
+    if scenario_id is None or changes is None:
+        return None
+    scenario = session.get(db.Scenario, scenario_id)
+    if scenario is None:
+        return None
+    return scenario.base_snapshot, CHANGES.validate_python(changes)
 
 
 def _watch_cancel(

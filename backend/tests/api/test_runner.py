@@ -12,6 +12,7 @@ from app.db import models as db
 from app.events import EventType
 from solver.models import Instance
 from solver.result import Assignment
+from solver.scenario import CHANGES, scenario_instance
 from solver.verify import verify
 from tests.api.conftest import imported, sample
 from worker.runner import RunOptions, run_solve
@@ -156,6 +157,49 @@ def test_infeasible_snapshot_is_a_succeeded_job(client: TestClient, session: Ses
     }
     read = client.get(f"/establishments/{eid}/solves/{run_id}").json()
     assert read["diagnosis"]["causes"][0]["code"] == "too_few_slots"
+
+
+def test_a_scenario_without_timetable_names_the_change_that_blocks(
+    client: TestClient, session: Session
+) -> None:
+    eid = imported(client)
+    base = sample("mini.json")
+    changes: list[dict[str, Any]] = [
+        {"type": "set_weight", "criterion": "group_gap", "value": 5},  # harmless
+        {  # T1, already off on Friday, keeps Thursday only: L1 needs two days
+            "type": "teacher_unavailable",
+            "teacher_id": "T1",
+            "slots": [{"day": "MON"}, {"day": "TUE"}, {"day": "WED"}],
+        },
+    ]
+    term = db.Term(establishment_id=uuid.UUID(eid), label="S1")
+    session.add(term)
+    session.flush()
+    scenario = db.Scenario(
+        establishment_id=uuid.UUID(eid),
+        term_id=term.id,
+        name="Sans T1",
+        base_version_number=1,
+        base_snapshot=base,
+        base_digest="0" * 64,
+        changes=changes,
+    )
+    session.add(scenario)
+    session.flush()
+    snapshot = scenario_instance(base, CHANGES.validate_python(changes)).model_dump(mode="json")
+    run_id = _queued_run(session, eid, snapshot)
+    run = session.get_one(db.SolveRun, run_id)
+    run.kind, run.scenario_id, run.scenario_changes = db.RunKind.SCENARIO, scenario.id, changes
+    session.commit()
+
+    status, _ = _run(session, run_id)
+
+    run = session.get_one(db.SolveRun, run_id)
+    assert (status, run.status) == (db.JobStatus.SUCCEEDED, "INFEASIBLE")
+    assert run.diagnosis is not None
+    first = run.diagnosis["causes"][0]
+    assert (first["code"], first["changes"], first["together"]) == ("changes", [1], False)
+    assert {c["code"] for c in run.diagnosis["causes"][1:]} == {"too_few_slots"}
 
 
 def test_error_marks_the_run_failed(client: TestClient, session: Session) -> None:

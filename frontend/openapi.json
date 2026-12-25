@@ -1,6 +1,102 @@
 {
   "components": {
     "schemas": {
+      "AddGroup": {
+        "additionalProperties": false,
+        "description": "A group like ``like_group_id``: same section, its subgroups and its lessons (same\nteachers), with new ids suffixed by the new group's id. ``size`` only for a group\nwithout subgroups (the subgroups' sizes are copied).",
+        "properties": {
+          "group_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "like_group_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Like Group Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "type": {
+            "const": "add_group",
+            "default": "add_group",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "like_group_id"
+        ],
+        "title": "AddGroup",
+        "type": "object"
+      },
+      "AddRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "type": {
+            "const": "add_room",
+            "default": "add_room",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "title": "AddRoom",
+        "type": "object"
+      },
       "AliasChoice": {
         "additionalProperties": false,
         "properties": {
@@ -522,6 +618,43 @@
         "title": "Change",
         "type": "object"
       },
+      "ChangeIssueCode": {
+        "enum": [
+          "scenario_unknown_room",
+          "scenario_room_exists",
+          "scenario_unknown_teacher",
+          "scenario_unknown_day",
+          "scenario_unknown_period",
+          "scenario_unknown_group",
+          "scenario_id_exists",
+          "scenario_size_with_subgroups"
+        ],
+        "title": "ChangeIssueCode",
+        "type": "string"
+      },
+      "ChangeIssueRead": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ChangeIssueCode"
+          },
+          "index": {
+            "description": "Position of the change in the list",
+            "title": "Index",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "code",
+          "message"
+        ],
+        "title": "ChangeIssueRead",
+        "type": "object"
+      },
       "ChangeKind": {
         "enum": [
           "added",
@@ -530,6 +663,39 @@
         ],
         "title": "ChangeKind",
         "type": "string"
+      },
+      "CloseSlot": {
+        "additionalProperties": false,
+        "description": "Closed to everyone (the grid's ``closed``).",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/DaySlot"
+          },
+          "type": {
+            "const": "close_slot",
+            "default": "close_slot",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "title": "CloseSlot",
+        "type": "object"
       },
       "ColorRole": {
         "enum": [
@@ -666,6 +832,32 @@
         ],
         "title": "Day",
         "type": "string"
+      },
+      "DaySlot": {
+        "additionalProperties": false,
+        "description": "A period of a day, or the whole day (``period`` None).",
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/Day"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DaySlot",
+        "type": "object"
       },
       "Diagnosis": {
         "properties": {
@@ -1926,6 +2118,53 @@
         "title": "ImportSummary",
         "type": "object"
       },
+      "IndicatorDelta": {
+        "properties": {
+          "control": {
+            "title": "Control",
+            "type": "number"
+          },
+          "indicator": {
+            "title": "Indicator",
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The term's published version, for information (not compared)",
+            "title": "Published"
+          },
+          "relative": {
+            "description": "(scenario - control) / max(|control|, 1)",
+            "title": "Relative",
+            "type": "number"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "number"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict",
+            "description": "not_significant below the noise threshold; neutral: no better side"
+          }
+        },
+        "required": [
+          "indicator",
+          "control",
+          "scenario",
+          "relative",
+          "verdict",
+          "published"
+        ],
+        "title": "IndicatorDelta",
+        "type": "object"
+      },
       "Instance": {
         "additionalProperties": false,
         "description": "Complete solver input.",
@@ -2834,6 +3073,39 @@
         "title": "NamingReport",
         "type": "object"
       },
+      "OpenSlot": {
+        "additionalProperties": false,
+        "description": "Opened to everyone. A day outside the grid is added to it (only the period given,\nor the whole day).",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/DaySlot"
+          },
+          "type": {
+            "const": "open_slot",
+            "default": "open_slot",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "title": "OpenSlot",
+        "type": "object"
+      },
       "PasswordChange": {
         "additionalProperties": false,
         "properties": {
@@ -3699,6 +3971,12 @@
       "PublishRequest": {
         "additionalProperties": false,
         "properties": {
+          "confirm_scenario_changes": {
+            "default": false,
+            "description": "A version made from a scenario depends on its changes: those not true of the establishment's data are refused (409 `scenario_changes_pending`, one item per change) unless confirmed here.",
+            "title": "Confirm Scenario Changes",
+            "type": "boolean"
+          },
           "expected_published_id": {
             "anyOf": [
               {
@@ -3750,6 +4028,42 @@
         ],
         "title": "Reason",
         "type": "string"
+      },
+      "RemoveRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "room_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Room Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "remove_room",
+            "default": "remove_room",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id"
+        ],
+        "title": "RemoveRoom",
+        "type": "object"
       },
       "Rhythm": {
         "additionalProperties": false,
@@ -3908,6 +4222,15 @@
         "title": "RoomUpdate",
         "type": "object"
       },
+      "RunKind": {
+        "enum": [
+          "regular",
+          "scenario",
+          "control"
+        ],
+        "title": "RunKind",
+        "type": "string"
+      },
       "SameGroupRead": {
         "properties": {
           "aliases": {
@@ -3932,6 +4255,527 @@
           "aliases"
         ],
         "title": "SameGroupRead",
+        "type": "object"
+      },
+      "ScenarioComparison": {
+        "properties": {
+          "control_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control Run Id"
+          },
+          "deltas": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorDelta"
+            },
+            "title": "Deltas",
+            "type": "array"
+          },
+          "diagnosis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Diagnosis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the scenario has no timetable"
+          },
+          "feasible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scenario has a timetable (null: not finished or never solved)",
+            "title": "Feasible"
+          },
+          "published_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version Id"
+          },
+          "published_version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version Number"
+          },
+          "ready": {
+            "description": "Both solves finished with a timetable",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "scenario_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Run Id"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "threshold": {
+            "description": "Relative difference under which it is noise",
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scenario_run_id",
+          "control_run_id",
+          "ready",
+          "feasible",
+          "stale",
+          "threshold",
+          "deltas",
+          "published_version_id",
+          "published_version_number",
+          "diagnosis"
+        ],
+        "title": "ScenarioComparison",
+        "type": "object"
+      },
+      "ScenarioCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "base_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version whose data is copied (frozen); null: the term's published version",
+            "title": "Base Version Id"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_group": "#/components/schemas/AddGroup",
+                  "add_room": "#/components/schemas/AddRoom",
+                  "close_slot": "#/components/schemas/CloseSlot",
+                  "open_slot": "#/components/schemas/OpenSlot",
+                  "remove_room": "#/components/schemas/RemoveRoom",
+                  "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AddRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/CloseSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/OpenSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/SetWeight"
+                },
+                {
+                  "$ref": "#/components/schemas/AddGroup"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "title": "Changes",
+            "type": "array"
+          },
+          "name": {
+            "examples": [
+              "Sans la salle B12"
+            ],
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ScenarioCreate",
+        "type": "object"
+      },
+      "ScenarioRead": {
+        "properties": {
+          "base_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if that version was deleted",
+            "title": "Base Version Id"
+          },
+          "base_version_number": {
+            "title": "Base Version Number",
+            "type": "integer"
+          },
+          "change_count": {
+            "title": "Change Count",
+            "type": "integer"
+          },
+          "changes": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_group": "#/components/schemas/AddGroup",
+                  "add_room": "#/components/schemas/AddRoom",
+                  "close_slot": "#/components/schemas/CloseSlot",
+                  "open_slot": "#/components/schemas/OpenSlot",
+                  "remove_room": "#/components/schemas/RemoveRoom",
+                  "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AddRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/CloseSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/OpenSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/SetWeight"
+                },
+                {
+                  "$ref": "#/components/schemas/AddGroup"
+                }
+              ]
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "errors": {
+            "description": "Why the base with its changes is not a valid instance (empty: valid)",
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "description": "Changes that cannot apply to the base (skipped)",
+            "items": {
+              "$ref": "#/components/schemas/ChangeIssueRead"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolveRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last solve, if any"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stale": {
+            "description": "The changes were edited after the last solve: its result is obsolete",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "term_id": {
+            "format": "uuid",
+            "title": "Term Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "term_id",
+          "name",
+          "base_version_id",
+          "base_version_number",
+          "change_count",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "latest_run",
+          "stale",
+          "changes",
+          "issues",
+          "errors"
+        ],
+        "title": "ScenarioRead",
+        "type": "object"
+      },
+      "ScenarioSolves": {
+        "properties": {
+          "control": {
+            "$ref": "#/components/schemas/SolveRunRead"
+          },
+          "control_reused": {
+            "description": "The control was already solved (or queued) for this base and duration",
+            "title": "Control Reused",
+            "type": "boolean"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/SolveRunRead"
+          }
+        },
+        "required": [
+          "scenario",
+          "control",
+          "control_reused"
+        ],
+        "title": "ScenarioSolves",
+        "type": "object"
+      },
+      "ScenarioSummary": {
+        "properties": {
+          "base_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if that version was deleted",
+            "title": "Base Version Id"
+          },
+          "base_version_number": {
+            "title": "Base Version Number",
+            "type": "integer"
+          },
+          "change_count": {
+            "title": "Change Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolveRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its last solve, if any"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stale": {
+            "description": "The changes were edited after the last solve: its result is obsolete",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "term_id": {
+            "format": "uuid",
+            "title": "Term Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "term_id",
+          "name",
+          "base_version_id",
+          "base_version_number",
+          "change_count",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "latest_run",
+          "stale"
+        ],
+        "title": "ScenarioSummary",
+        "type": "object"
+      },
+      "ScenarioUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH body: absent fields are kept (``null`` is refused).",
+        "properties": {
+          "changes": {
+            "anyOf": [
+              {
+                "items": {
+                  "discriminator": {
+                    "mapping": {
+                      "add_group": "#/components/schemas/AddGroup",
+                      "add_room": "#/components/schemas/AddRoom",
+                      "close_slot": "#/components/schemas/CloseSlot",
+                      "open_slot": "#/components/schemas/OpenSlot",
+                      "remove_room": "#/components/schemas/RemoveRoom",
+                      "set_weight": "#/components/schemas/SetWeight",
+                      "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AddRoom"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RemoveRoom"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TeacherUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CloseSlot"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenSlot"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SetWeight"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AddGroup"
+                    }
+                  ]
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "examples": [
+                  "Sans la salle B12"
+                ],
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "ScenarioUpdate",
         "type": "object"
       },
       "ScoreReport": {
@@ -4387,6 +5231,55 @@
         "title": "SessionRoomKinds",
         "type": "object"
       },
+      "SetWeight": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "enum": [
+              "group_gap",
+              "teacher_gap",
+              "teacher_day",
+              "teacher_avoid",
+              "lesson_spread",
+              "late_slot",
+              "saturday"
+            ],
+            "title": "Criterion",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "type": {
+            "const": "set_weight",
+            "default": "set_weight",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "criterion",
+          "value"
+        ],
+        "title": "SetWeight",
+        "type": "object"
+      },
       "SheetIssue": {
         "description": "An error or a warning of a workbook, located on its cell when possible.",
         "properties": {
@@ -4747,6 +5640,11 @@
           "job_status": {
             "$ref": "#/components/schemas/JobStatus"
           },
+          "kind": {
+            "$ref": "#/components/schemas/RunKind",
+            "default": "regular",
+            "description": "regular: the establishment's data; scenario: a what-if scenario; control: a scenario's base without its changes, solved with the same duration"
+          },
           "mode": {
             "anyOf": [
               {
@@ -4783,6 +5681,18 @@
           },
           "requested_mode": {
             "$ref": "#/components/schemas/SolveMode"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
           },
           "score": {
             "anyOf": [
@@ -4927,6 +5837,11 @@
           "job_status": {
             "$ref": "#/components/schemas/JobStatus"
           },
+          "kind": {
+            "$ref": "#/components/schemas/RunKind",
+            "default": "regular",
+            "description": "regular: the establishment's data; scenario: a what-if scenario; control: a scenario's base without its changes, solved with the same duration"
+          },
           "mode": {
             "anyOf": [
               {
@@ -4963,6 +5878,18 @@
           },
           "requested_mode": {
             "$ref": "#/components/schemas/SolveMode"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
           },
           "started_at": {
             "anyOf": [
@@ -5397,6 +6324,52 @@
         "title": "Teacher",
         "type": "object"
       },
+      "TeacherUnavailable": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/DaySlot"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Slots",
+            "type": "array"
+          },
+          "teacher_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Teacher Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "teacher_unavailable",
+            "default": "teacher_unavailable",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "teacher_id",
+          "slots"
+        ],
+        "title": "TeacherUnavailable",
+        "type": "object"
+      },
       "TeacherUpdate": {
         "additionalProperties": false,
         "examples": [
@@ -5767,6 +6740,16 @@
         "title": "ValidationReport",
         "type": "object"
       },
+      "Verdict": {
+        "enum": [
+          "better",
+          "worse",
+          "not_significant",
+          "neutral"
+        ],
+        "title": "Verdict",
+        "type": "string"
+      },
       "VersionCreate": {
         "additionalProperties": false,
         "description": "A draft from a finished solve (``run_id``) or a copy of a version\n(``from_version_id``: \"revise\"; its term by default).",
@@ -5877,6 +6860,12 @@
             ],
             "description": "Name of its author (null if deleted)",
             "title": "Created By"
+          },
+          "from_scenario": {
+            "default": false,
+            "description": "Made from a scenario's solve: depends on its changes",
+            "title": "From Scenario",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -6018,6 +7007,12 @@
             ],
             "description": "Name of its author (null if deleted)",
             "title": "Created By"
+          },
+          "from_scenario": {
+            "default": false,
+            "description": "Made from a scenario's solve: depends on its changes",
+            "title": "From Scenario",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -12326,6 +13321,7 @@
     },
     "/establishments/{establishment_id}/solves": {
       "get": {
+        "description": "Solves of the establishment's data; those of scenarios and their controls are listed with their scenario.",
         "operationId": "list_solves_establishments__establishment_id__solves_get",
         "parameters": [
           {
@@ -15068,6 +16064,736 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios": {
+      "get": {
+        "operationId": "list_scenarios_establishments__establishment_id__terms__term_id__scenarios_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioSummary"
+                  },
+                  "title": "Response List Scenarios Establishments  Establishment Id  Terms  Term Id  Scenarios Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "List a term's scenarios (latest first)",
+        "tags": [
+          "scenarios"
+        ]
+      },
+      "post": {
+        "description": "Copies the data of a version of the term (the published one by default; 409 `no_published_version` if there is none): the copy is frozen, neither the version nor the establishment's data change. Changes that cannot apply are reported in `issues`, an invalid result in `errors`: the scenario is kept, to be fixed.",
+        "operationId": "create_scenario_establishments__establishment_id__terms__term_id__scenarios_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Create a scenario",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios/{scenario_id}": {
+      "delete": {
+        "description": "409 `solve_in_progress` while one of its solves is queued or running. Drafts made from it are kept.",
+        "operationId": "delete_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Delete a scenario and its solves",
+        "tags": [
+          "scenarios"
+        ]
+      },
+      "get": {
+        "operationId": "read_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Get a scenario: changes, issues, last solve",
+        "tags": [
+          "scenarios"
+        ]
+      },
+      "patch": {
+        "description": "Earlier solves are kept; once the changes differ from those they were solved with, they are marked obsolete (`stale`).",
+        "operationId": "update_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Rename a scenario or change its changes",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios/{scenario_id}/comparison": {
+      "get": {
+        "description": "The last solve of the scenario against its control (same base, same duration): a relative difference under the noise threshold (configurable, `SCENARIO_NOISE_THRESHOLD`) is `not_significant`. The term's published version is given beside, for information, never compared. Without a timetable: the diagnosis.",
+        "operationId": "compare_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__comparison_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Compare a scenario with its control",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/terms/{term_id}/scenarios/{scenario_id}/solves": {
+      "post": {
+        "description": "Validates the base with its changes (422: the changes that cannot apply, then the instance's problems), then sends the scenario to the worker. Its control (the base without changes, same duration, seed and mode) is reused if it exists, else sent first. At most one queued or running solve per establishment, scenario or not (409); the control does not count.",
+        "operationId": "solve_scenario_establishments__establishment_id__terms__term_id__scenarios__scenario_id__solves_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Term Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioSolves"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "503": {
+            "description": "Task queue unreachable"
+          }
+        },
+        "summary": "Solve a scenario (and its control)",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/validate": {
       "post": {
         "description": "Without a body: validates the establishment's stored data. With an Instance body: validates that document, without storing anything (check a file before importing it). Invalid data is a normal answer (200, `valid: false`).",
@@ -16355,7 +18081,7 @@
     },
     "/establishments/{establishment_id}/versions/{version_id}/publish": {
       "post": {
-        "description": "Admins only. The term's published version, if any, becomes archived: one published version per term. `expected_published_id` is the published version the user saw: if another one was published since, 409 `published_changed` and nothing changes. The verifier checks the version again first (409 with its violations).",
+        "description": "Admins only. The term's published version, if any, becomes archived: one published version per term. `expected_published_id` is the published version the user saw: if another one was published since, 409 `published_changed` and nothing changes. The verifier checks the version again first (409 with its violations). A version made from a scenario depends on its changes: those not true of the establishment's data are listed (409 `scenario_changes_pending`, one item per change) until `confirm_scenario_changes` is sent.",
         "operationId": "publish_version_establishments__establishment_id__versions__version_id__publish_post",
         "parameters": [
           {
@@ -17298,6 +19024,10 @@
     {
       "description": "Versions d'un emploi du temps : brouillon, publication (une par semestre), modifications manuelles journalisées, changements entre deux versions.",
       "name": "versions"
+    },
+    {
+      "description": "Scénarios « et si » d'un semestre : copie figée d'une version et changements nommés, résolus et comparés à un témoin (même base, même durée) ; diagnostic quand aucun emploi du temps n'existe.",
+      "name": "scenarios"
     },
     {
       "description": "Pages publiques des étudiants, sans compte : lien à jeton par établissement (révocable), emploi du temps publié par groupe, abonnement calendrier.",

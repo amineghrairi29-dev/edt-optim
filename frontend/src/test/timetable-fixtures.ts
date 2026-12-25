@@ -35,6 +35,8 @@ export const compact = (rows: readonly Assignment[], rooms = true): CompactAssig
 export function run(overrides: Partial<SolveRunDetail> = {}): SolveRunDetail {
   return {
     id: "run-1",
+    kind: "regular",
+    scenario_id: null,
     job_status: "succeeded",
     requested_mode: "auto",
     params: { time_limit_s: 60, seed: 0, num_workers: 8 },

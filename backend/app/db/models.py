@@ -90,6 +90,12 @@ class JobStatus(enum.StrEnum):
 ACTIVE_JOB_STATUSES = (JobStatus.QUEUED, JobStatus.RUNNING)
 
 
+class RunKind(enum.StrEnum):
+    REGULAR = "regular"  # the establishment's data
+    SCENARIO = "scenario"  # a what-if scenario: its base with its changes
+    CONTROL = "control"  # a scenario's base without changes, same duration (the control)
+
+
 def _created_at() -> Mapped[datetime]:
     return mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -499,14 +505,26 @@ class SolveRun(Base):
             "uq_solve_run_one_active",
             "establishment_id",
             unique=True,
-            postgresql_where=text("job_status IN ('queued', 'running')"),
+            # A scenario's control runs beside it (sent together).
+            postgresql_where=text("job_status IN ('queued', 'running') AND kind <> 'control'"),
         ),
+        Index("ix_solve_run_control", "establishment_id", "base_digest"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     establishment_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("establishment.id", ondelete="CASCADE"), index=True
     )
+    kind: Mapped[RunKind] = mapped_column(
+        _str_enum(RunKind, "run_kind"), default=RunKind.REGULAR, server_default="regular"
+    )
+    scenario_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scenario.id", ondelete="CASCADE"), index=True
+    )
+    # SCENARIO: the changes as they were at launch (the scenario may change afterwards).
+    scenario_changes: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # SCENARIO and CONTROL: digest of the frozen base, to find a control to reuse.
+    base_digest: Mapped[str | None] = mapped_column(String(64))
     job_status: Mapped[JobStatus] = mapped_column(
         _str_enum(JobStatus, "job_status"), default=JobStatus.QUEUED
     )
@@ -532,6 +550,37 @@ class SolveRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     creator: Mapped[User | None] = relationship(lazy="joined")
+
+
+class Scenario(Base):
+    """A what-if scenario of a term: a frozen base and a list of changes (solver.scenario).
+    The base is a copy of a version's Instance: neither the version nor the data change."""
+
+    __tablename__ = "scenario"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE"), index=True
+    )
+    term_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("term.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    # use_alter: scenario -> version -> solve run -> scenario is a cycle (create/drop order).
+    base_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("timetable_version.id", ondelete="SET NULL", use_alter=True)
+    )
+    base_version_number: Mapped[int]
+    base_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    base_digest: Mapped[str] = mapped_column(String(64))
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class Assignment(Base):
@@ -619,6 +668,9 @@ class TimetableVersion(Base):
     )
     instance_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     score: Mapped[dict[str, Any]] = mapped_column(JSONB)  # ScoreReport of its sessions
+    # From a scenario: the changes it depends on (publication asks to confirm those
+    # absent from the data).
+    scenario_changes: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     note: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("app_user.id", ondelete="SET NULL")

@@ -85,6 +85,7 @@ describe("PublishDialog", () => {
     await waitFor(() => expect(calls.some((c) => c.url === `${V}/v2/publish`)).toBe(true));
     expect(calls.find((c) => c.url === `${V}/v2/publish`)?.body).toEqual({
       expected_published_id: "v1",
+      confirm_scenario_changes: false,
     });
   });
 

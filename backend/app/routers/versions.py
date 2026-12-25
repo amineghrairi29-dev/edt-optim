@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.db import models as db
 from app.errors import PROBLEM_RESPONSES, ApiError, ErrorItem, conflict, not_found
+from app.mapping import instance_data
 from app.routers.deps import CurrentUserDep, EstablishmentDep, MembershipDep, SessionDep
 from app.routers.terms import get_term
 from app.schemas import (
@@ -42,6 +43,7 @@ from app.versions.edits import (
 )
 from solver.models import Instance
 from solver.result import Assignment, ScoreReport, SolveStatus
+from solver.scenario import CHANGES, describe, pending_changes
 from solver.score import score
 from solver.verify import Violation, verify
 
@@ -74,6 +76,7 @@ def _summary(version: db.TimetableVersion) -> dict[str, Any]:
         "published_at": version.published_at,
         "score_total": version.score["total"],
         "weeks": version.score.get("weeks", 1),
+        "from_scenario": bool(version.scenario_changes),
     }
 
 
@@ -202,6 +205,7 @@ def create_version(
     response: Response,
 ) -> VersionRead:
     parent: db.TimetableVersion | None = None
+    depends_on: list[dict[str, Any]] | None = None  # changes of a scenario
     if body.run_id is not None:
         run = session.get(db.SolveRun, body.run_id)
         if run is None or run.establishment_id != establishment.id:
@@ -220,6 +224,7 @@ def create_version(
                 ],
             )
         snapshot = run.instance_snapshot
+        depends_on = run.scenario_changes if run.kind is db.RunKind.SCENARIO else None
         rows = session.scalars(select(db.Assignment).where(db.Assignment.solve_run_id == run.id))
         items = [
             Assignment(
@@ -238,6 +243,7 @@ def create_version(
         if parent is None or parent.establishment_id != establishment.id:
             raise not_found("version", str(body.from_version_id))
         snapshot = parent.instance_snapshot
+        depends_on = parent.scenario_changes
         items = assignments_of(session, parent.id)
 
     term_id = body.term_id or (parent.term_id if parent else None)
@@ -262,6 +268,7 @@ def create_version(
         source_run_id=body.run_id if body.run_id else (parent.source_run_id if parent else None),
         parent_version_id=parent.id if parent else None,
         instance_snapshot=snapshot,
+        scenario_changes=depends_on or None,
         score=score(instance, items).model_dump(mode="json"),
         note=body.note,
         created_by=user.id,
@@ -336,7 +343,10 @@ def delete_version(
     description="Admins only. The term's published version, if any, becomes archived: one "
     "published version per term. `expected_published_id` is the published version the user "
     "saw: if another one was published since, 409 `published_changed` and nothing changes. "
-    "The verifier checks the version again first (409 with its violations).",
+    "The verifier checks the version again first (409 with its violations). A version made "
+    "from a scenario depends on its changes: those not true of the establishment's data are "
+    "listed (409 `scenario_changes_pending`, one item per change) until "
+    "`confirm_scenario_changes` is sent.",
 )
 def publish_version(
     version_id: uuid.UUID,
@@ -371,6 +381,8 @@ def publish_version(
                 )
             ],
         )
+    if version.scenario_changes and not body.confirm_scenario_changes:
+        _check_scenario_changes(session, establishment, version)
     instance = Instance.model_validate(version.instance_snapshot)
     if violations := verify(instance, assignments_of(session, version.id)):
         raise _has_conflicts(violations)
@@ -388,6 +400,28 @@ def publish_version(
         raise conflict(message, [ErrorItem(code="published_changed", message=message)]) from exc
     session.refresh(version)
     return _read(version)
+
+
+def _check_scenario_changes(
+    session: Session, establishment: db.Establishment, version: db.TimetableVersion
+) -> None:
+    """409 if the version depends on scenario changes absent from the data (a room added
+    in the scenario only, say): publishing it needs an explicit confirmation."""
+    changes = CHANGES.validate_python(version.scenario_changes)
+    pending = pending_changes(instance_data(session, establishment), changes)
+    if pending:
+        raise conflict(
+            "this version depends on scenario changes that are not in the data",
+            [
+                ErrorItem(
+                    code="scenario_changes_pending",
+                    message=describe(changes[i]),
+                    entity="change",
+                    id=str(i),
+                )
+                for i in pending
+            ],
+        )
 
 
 # --- manual edits ----------------------------------------------------------------------

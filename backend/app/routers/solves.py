@@ -223,6 +223,7 @@ def start_solve(
         select(db.SolveRun).where(
             db.SolveRun.establishment_id == establishment.id,
             db.SolveRun.job_status.in_(db.ACTIVE_JOB_STATUSES),
+            db.SolveRun.kind != db.RunKind.CONTROL,  # a scenario's control runs beside
         )
     )
     if active is not None:
@@ -318,12 +319,20 @@ def _session_count(session: Session, establishment: db.Establishment) -> int:
     return total
 
 
-@router.get("", summary="List solves (newest first)")
+@router.get(
+    "",
+    summary="List solves (newest first)",
+    description="Solves of the establishment's data; those of scenarios and their controls "
+    "are listed with their scenario.",
+)
 def list_solves(establishment: EstablishmentDep, session: SessionDep) -> list[SolveRunSummary]:
     _reap(session, establishment.id)
     runs = session.scalars(
         select(db.SolveRun)
-        .where(db.SolveRun.establishment_id == establishment.id)
+        .where(
+            db.SolveRun.establishment_id == establishment.id,
+            db.SolveRun.kind == db.RunKind.REGULAR,
+        )
         .order_by(db.SolveRun.created_at.desc())
     )
     return [SolveRunSummary.model_validate(_summary(r)) for r in runs]

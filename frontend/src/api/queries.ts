@@ -406,9 +406,9 @@ export function usePublishVersion(e: string) {
   return useMutation<
     Awaited<ReturnType<typeof versions.publish>>,
     ApiProblem,
-    { id: string; expected: string | null }
+    { id: string; expected: string | null; confirm?: boolean }
   >({
-    mutationFn: ({ id, expected }) => versions.publish(e, id, expected),
+    mutationFn: ({ id, expected, confirm }) => versions.publish(e, id, expected, confirm),
     onSettled: () => void invalidate(),
   });
 }

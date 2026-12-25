@@ -137,6 +137,7 @@ class World:
             "term_id": str(uuid.uuid4()),
             "version_id": str(uuid.uuid4()),
             "alias_id": str(uuid.uuid4()),
+            "scenario_id": str(uuid.uuid4()),
         }
         return re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], template)
 
