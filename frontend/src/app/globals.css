@@ -5,18 +5,31 @@
 /*
  * Zellige tokens (docs/design.md). The shadcn/ui names point at them:
  *   background = bg, card / popover = surface, muted / secondary = surface-2,
- *   primary = accent (saffron), destructive = danger, ring = accent.
+ *   primary = z-primary (saffron), destructive = danger, ring = z-primary.
  * The night theme is the default; the day theme (exports, print) is [data-theme="day"].
+ *
+ * Three colour roles (docs/decisions.md, charter): primary (actions: buttons, focus ring),
+ * secondary / "select" (selection: active item, tabs, links), accent / "highlight" (score,
+ * status badges, what changed). Without a charter the three are the same Zellige colour; an
+ * establishment's charter overrides them, rendered by the server (components/brand-style.tsx).
  */
 :root {
+  /* Each family covers one script (Arabic: unicode-range), so the order does not matter. */
+  --brand-font-text: var(--font-inter), var(--font-cairo), ui-sans-serif, system-ui, sans-serif;
+  --brand-font-heading:
+    var(--font-kufam), var(--font-reem-kufi), var(--font-inter), ui-sans-serif, sans-serif;
   --z-bg: #071a3d;
   --z-surface: #0e2550;
   --z-surface-2: #16325f;
   --z-border: #24447a;
   --z-text: #f4ecd8;
   --z-text-muted: #9fb3d9;
-  --z-accent: #f2b705;
-  --z-accent-ink: #1a1406;
+  --z-primary: #f2b705;
+  --z-primary-ink: #1a1406;
+  --z-secondary: #f2b705;
+  --z-secondary-ink: #1a1406;
+  --z-highlight: #f2b705;
+  --z-highlight-ink: #1a1406;
   --z-success: #4ade80;
   --z-danger: #ff6b6b;
   color-scheme: dark;
@@ -29,8 +42,12 @@
   --z-border: #e2cfa6;
   --z-text: #0a2a66;
   --z-text-muted: #5b4a2e;
-  --z-accent: #e2582b;
-  --z-accent-ink: #ffffff;
+  --z-primary: #e2582b;
+  --z-primary-ink: #ffffff;
+  --z-secondary: #e2582b;
+  --z-secondary-ink: #ffffff;
+  --z-highlight: #e2582b;
+  --z-highlight-ink: #ffffff;
   --z-danger: #c2410c;
   color-scheme: light;
 }
@@ -44,8 +61,8 @@
   --card-foreground: var(--z-text);
   --popover: var(--z-surface);
   --popover-foreground: var(--z-text);
-  --primary: var(--z-accent);
-  --primary-foreground: var(--z-accent-ink);
+  --primary: var(--z-primary);
+  --primary-foreground: var(--z-primary-ink);
   --secondary: var(--z-surface-2);
   --secondary-foreground: var(--z-text);
   --muted: var(--z-surface-2);
@@ -55,7 +72,7 @@
   --destructive: var(--z-danger);
   --border: var(--z-border);
   --input: var(--z-border);
-  --ring: var(--z-accent);
+  --ring: var(--z-primary);
   --radius: 6px;
 }
 
@@ -82,15 +99,16 @@
   /* Zellige names, for the app's own components. */
   --color-surface: var(--z-surface);
   --color-surface-2: var(--z-surface-2);
-  --color-saffron: var(--z-accent);
-  --color-saffron-ink: var(--z-accent-ink);
+  --color-select: var(--z-secondary);
+  --color-select-ink: var(--z-secondary-ink);
+  --color-highlight: var(--z-highlight);
+  --color-highlight-ink: var(--z-highlight-ink);
   --color-success: var(--z-success);
   --color-danger: var(--z-danger);
 
-  /* Each family covers one script (Arabic: unicode-range), so the order does not matter. */
-  --font-sans: var(--font-inter), var(--font-cairo), ui-sans-serif, system-ui, sans-serif;
-  --font-heading:
-    var(--font-kufam), var(--font-reem-kufi), var(--font-inter), ui-sans-serif, sans-serif;
+  /* Through --brand-font-*: a charter changes the fonts (:root in components/brand-style). */
+  --font-sans: var(--brand-font-text);
+  --font-heading: var(--brand-font-heading);
 
   /* 6 px: tiles, buttons, fields. 8 px: panels. */
   --radius-sm: 4px;
@@ -151,7 +169,7 @@
   :is(h1, h2, h3, .font-heading) {
     word-spacing: 0.12em;
   }
-  /* Visible focus everywhere: 2 px saffron ring. */
+  /* Visible focus everywhere: 2 px ring (primary). */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;

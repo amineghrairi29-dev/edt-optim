@@ -89,8 +89,8 @@ def test_the_default_is_zellige_as_designed() -> None:
         assert found, name
         return found.group(1).upper()
 
-    assert DEFAULT.themes[Theme.NIGHT].primary.color == token(night, "z-accent")
-    assert DEFAULT.themes[Theme.NIGHT].primary.ink == token(night, "z-accent-ink")
-    assert DEFAULT.themes[Theme.DAY].primary.color == token(day, "z-accent")
-    assert DEFAULT.themes[Theme.DAY].primary.ink == token(day, "z-accent-ink")
+    assert DEFAULT.themes[Theme.NIGHT].primary.color == token(night, "z-primary")
+    assert DEFAULT.themes[Theme.NIGHT].primary.ink == token(night, "z-primary-ink")
+    assert DEFAULT.themes[Theme.DAY].primary.color == token(day, "z-primary")
+    assert DEFAULT.themes[Theme.DAY].primary.ink == token(day, "z-primary-ink")
     assert DEFAULT.adjustments == ()

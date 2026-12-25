@@ -402,7 +402,7 @@ function Delta({
         className={cn(
           "text-[13px] font-semibold",
           diff > 0 && "text-danger",
-          diff < 0 && "text-primary",
+          diff < 0 && "text-highlight",
           diff === 0 && "text-muted-foreground",
         )}
       >

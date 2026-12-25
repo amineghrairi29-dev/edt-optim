@@ -94,7 +94,7 @@ export function GridEditor({
           {t("grid")}
         </h2>
         <p className="text-[13px] text-muted-foreground">{t("gridIntro")}</p>
-        {!grid && <p className="mt-2 text-[13px] text-primary">{t("noGrid")}</p>}
+        {!grid && <p className="mt-2 text-[13px] text-select">{t("noGrid")}</p>}
       </div>
 
       {(otherErrors.length > 0 || (save.isError && items.length === 0)) && (

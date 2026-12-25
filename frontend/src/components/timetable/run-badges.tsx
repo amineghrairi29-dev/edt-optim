@@ -32,7 +32,7 @@ export function StatusPill({
       transition={{ duration: 0.5, ease: "easeOut", times: [0, 0.6, 1] }}
       className={cn(
         "relative inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold",
-        status === "optimal" && "bg-primary text-primary-foreground",
+        status === "optimal" && "bg-highlight text-highlight-ink",
         (status === "queued" || status === "running" || status === "cancelled") &&
           "bg-surface-2 text-foreground",
         status === "done" && "border border-border text-foreground",
@@ -45,7 +45,7 @@ export function StatusPill({
           <motion.span
             key={halo}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary"
+            className="pointer-events-none absolute inset-0 rounded-full border-2 border-highlight"
             initial={{ scale: 1, opacity: 0 }}
             animate={{ scale: 1.9, opacity: [0.7, 0] }}
             transition={{ duration: 1.6, delay: 0.5 + halo * 1.6, ease: "easeOut" }}
@@ -82,7 +82,7 @@ export function ScoreValue({
       <span className="label-caps">{t("score")}</span>
       <output
         aria-label={t("score")}
-        className="font-heading text-[44px] leading-none font-bold text-primary tabular-nums"
+        className="font-heading text-[44px] leading-none font-bold text-highlight tabular-nums"
       >
         {value === null || value === undefined ? "–" : perWeek(value, weeks)}
       </output>

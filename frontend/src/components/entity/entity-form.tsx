@@ -283,7 +283,7 @@ export function EntityForm({
             ) : (
               <p className="text-[13px] text-muted-foreground">
                 {ts("noGrid")}{" "}
-                <Link href={settingsHref} className="text-primary underline">
+                <Link href={settingsHref} className="text-select underline">
                   {ts("goToSettings")}
                 </Link>
               </p>

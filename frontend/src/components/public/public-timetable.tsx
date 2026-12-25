@@ -190,7 +190,7 @@ function Days({
             className={cn(
               "min-h-11 min-w-14 flex-1 rounded-md border px-2 text-[15px] font-semibold",
               d === openDay
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-select bg-select text-select-ink"
                 : "border-border bg-surface",
             )}
           >
@@ -306,7 +306,7 @@ function Changes({ page }: { page: Page }) {
   return (
     <details
       open={changes.items.length > 0}
-      className="rounded-xl border-2 border-primary/60 bg-surface p-4"
+      className="rounded-xl border-2 border-highlight/60 bg-surface p-4"
       data-changes={changes.items.length}
     >
       <summary className="cursor-pointer text-[18px] font-bold">
@@ -352,7 +352,7 @@ function ChangeRow({ page, change }: { page: Page; change: PublicChange }) {
         {labels(change).map((label) => (
           <span
             key={label}
-            className="rounded-full bg-primary px-2 text-[12px] text-primary-foreground"
+            className="rounded-full bg-highlight px-2 text-[12px] text-highlight-ink"
           >
             {t(label)}
           </span>

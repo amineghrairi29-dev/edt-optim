@@ -100,7 +100,7 @@ export function AppShell({
                     )}
                   >
                     {active ? (
-                      <span className="diamond size-2 text-primary" aria-hidden="true" />
+                      <span className="diamond size-2 text-select" aria-hidden="true" />
                     ) : (
                       <span className="size-2" aria-hidden="true" />
                     )}

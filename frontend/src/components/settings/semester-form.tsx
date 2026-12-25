@@ -177,7 +177,7 @@ export function SemesterForm({
                       onCheckedChange={(checked) => setLine(i, { toConfirm: checked === true })}
                     />
                     {line.toConfirm && (
-                      <span className="rounded-sm bg-saffron px-1.5 text-[12px] font-semibold text-saffron-ink">
+                      <span className="rounded-sm bg-highlight px-1.5 text-[12px] font-semibold text-highlight-ink">
                         {t("rhythmComputed")}
                       </span>
                     )}

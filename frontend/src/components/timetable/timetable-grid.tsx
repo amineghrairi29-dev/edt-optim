@@ -137,12 +137,12 @@ export function TimetableGrid({
               className={cn(
                 "rounded-md border border-dashed border-border",
                 closed && "flex items-center justify-center border-transparent bg-muted",
-                pointed && "flex items-center justify-center border-2 border-primary bg-primary/10",
+                pointed && "flex items-center justify-center border-2 border-select bg-select/10",
               )}
               style={{ gridColumn: column + 2, gridRow: line }}
             >
               {pointed ? (
-                <span className="label-caps text-primary" role="note">
+                <span className="label-caps text-select" role="note">
                   {t("gap")}
                 </span>
               ) : (
@@ -274,7 +274,7 @@ function TileFace({
         // Half a cell (every other week): two compact lines.
         week ? "min-h-0 gap-0.5 overflow-hidden px-2 py-1" : "min-h-[4.75rem] gap-1 p-2.5",
         dimmed && "opacity-35",
-        highlighted && "ring-[3px] ring-primary ring-offset-2 ring-offset-background",
+        highlighted && "ring-[3px] ring-select ring-offset-2 ring-offset-background",
       )}
       style={tileStyle(colour)}
     >

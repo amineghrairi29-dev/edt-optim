@@ -70,7 +70,7 @@ export function ScoreReport({
         <h2 id="score-report-title" className="text-[20px] font-bold">
           {t("title")}
         </h2>
-        <span className="font-semibold text-primary tabular-nums">
+        <span className="font-semibold text-highlight tabular-nums">
           {twoWeeks
             ? t("perWeek", { total: perWeek(report.total, report.weeks) })
             : t("total", { total: report.total })}
@@ -126,7 +126,7 @@ export function ScoreReport({
                             onClick={() => onSelect(pressed ? null : index)}
                             className={cn(
                               "w-full rounded-md px-2 py-1.5 text-start text-[13px] hover:bg-surface-2",
-                              pressed && "bg-primary/15 font-semibold text-foreground",
+                              pressed && "bg-select/15 font-semibold text-foreground",
                             )}
                           >
                             {text(penalty)}
@@ -145,7 +145,7 @@ export function ScoreReport({
         <button
           type="button"
           onClick={() => onSelect(null)}
-          className="self-start text-[13px] text-primary underline-offset-4 hover:underline"
+          className="self-start text-[13px] text-select underline-offset-4 hover:underline"
         >
           {t("clear")}
         </button>

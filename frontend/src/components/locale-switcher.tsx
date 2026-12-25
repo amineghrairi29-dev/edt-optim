@@ -34,7 +34,7 @@ export function LocaleSwitcher() {
           className={cn(
             "h-8 rounded-md border px-2.5 text-[13px] transition-colors",
             locale === current
-              ? "border-primary text-foreground"
+              ? "border-select text-foreground"
               : "border-border text-muted-foreground hover:bg-surface-2",
           )}
         >

@@ -163,7 +163,7 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
         data-dragging={dragging || undefined}
         className={cn(
           "flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center",
-          dragging ? "border-primary bg-primary/10" : "border-border",
+          dragging ? "border-select bg-select/10" : "border-border",
         )}
       >
         <FileSpreadsheet className="size-8 text-muted-foreground" aria-hidden="true" />

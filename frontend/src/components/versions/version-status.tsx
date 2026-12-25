@@ -13,7 +13,7 @@ export function VersionStatusPill({ status }: { status: VersionStatus }) {
       data-version-status={status}
       className={cn(
         "inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold",
-        status === "published" && "bg-primary text-primary-foreground",
+        status === "published" && "bg-highlight text-highlight-ink",
         status === "draft" && "border border-dashed border-border text-foreground",
         status === "archived" && "bg-surface-2 text-muted-foreground",
       )}

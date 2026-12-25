@@ -81,6 +81,6 @@ describe("night theme text", () => {
   });
 
   it("accent ink on accent reaches 4.5:1", () => {
-    expect(contrast(token("z-accent-ink"), token("z-accent"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token("z-primary-ink"), token("z-primary"))).toBeGreaterThanOrEqual(4.5);
   });
 });

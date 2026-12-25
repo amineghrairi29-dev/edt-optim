@@ -210,7 +210,7 @@ export function EntityScreen<K extends EntityKind>({
                     data-invalid={errors.length > 0 || undefined}
                     className={cn(
                       errors.length > 0 && "bg-danger/15 hover:bg-danger/20",
-                      highlighted && "outline-2 -outline-offset-2 outline-primary",
+                      highlighted && "outline-2 -outline-offset-2 outline-select",
                     )}
                   >
                     {config.columns.map((column, index) => (

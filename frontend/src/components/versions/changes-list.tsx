@@ -76,7 +76,7 @@ function mergeIds(
 }
 
 const LABEL_STYLE: Record<ChangeLabel, string> = {
-  added: "bg-primary text-primary-foreground",
+  added: "bg-highlight text-highlight-ink",
   removed: "border border-danger text-danger",
   moved: "bg-surface-2 text-foreground",
   room: "bg-surface-2 text-foreground",
