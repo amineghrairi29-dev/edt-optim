@@ -950,6 +950,41 @@ export interface paths {
         patch: operations["update_teacher_establishments__establishment_id__teachers__teacher_id__patch"];
         trace?: never;
     };
+    "/establishments/{establishment_id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List terms (latest first) */
+        get: operations["list_terms_establishments__establishment_id__terms_get"];
+        put?: never;
+        /** Create a term */
+        post: operations["create_term_establishments__establishment_id__terms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/terms/{term_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a term or change its start */
+        patch: operations["update_term_establishments__establishment_id__terms__term_id__patch"];
+        trace?: never;
+    };
     "/establishments/{establishment_id}/validate": {
         parameters: {
             query?: never;
@@ -964,6 +999,192 @@ export interface paths {
          * @description Without a body: validates the establishment's stored data. With an Instance body: validates that document, without storing anything (check a file before importing it). Invalid data is a normal answer (200, `valid: false`).
          */
         post: operations["validate_establishments__establishment_id__validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List versions (by term, latest first)
+         * @description Readers see the published and archived versions only.
+         */
+        get: operations["list_versions_establishments__establishment_id__versions_get"];
+        put?: never;
+        /**
+         * Create a draft
+         * @description From a finished solve that found a timetable (`run_id` and `term_id`), or as a copy of a version (`from_version_id`: revise a published version). The draft keeps its own copy of the data and of the sessions, checked again by the verifier.
+         */
+        post: operations["create_version_establishments__establishment_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a version: status, score */
+        get: operations["read_version_establishments__establishment_id__versions__version_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a draft
+         * @description Only a draft: a published or archived version is never deleted (409 `version_not_draft`). Its edit log is kept.
+         */
+        delete: operations["delete_version_establishments__establishment_id__versions__version_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Placed sessions of a version */
+        get: operations["read_version_assignments_establishments__establishment_id__versions__version_id__assignments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes from another version
+         * @description Every session added, removed, moved (day, period, week), or given another room or teacher, from `against` to this version. `against`: a version id, or `published` (the default): the term's published version; for a published or archived version, the one published before it. `against_id` is null when there is nothing to compare with. `group_id` / `teacher_id` keep the changes of a group (its subgroups and its section's lessons included) or of a teacher (old or new).
+         */
+        get: operations["diff_version_establishments__establishment_id__versions__version_id__diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Manual edits of a version (oldest first)
+         * @description The edits made on the version while it was a draft.
+         */
+        get: operations["list_edits_establishments__establishment_id__versions__version_id__edits_get"];
+        put?: never;
+        /**
+         * Edit a draft
+         * @description Move a session (day, start, week, room), change its room, or change the teacher of its lesson. `revision` is the draft's revision as read: if it changed since, 409 `stale_revision` and nothing is written. A new hard-constraint violation: 409 with the violations, nothing written. Every edit is logged with the scores before and after.
+         */
+        post: operations["edit_version_establishments__establishment_id__versions__version_id__edits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/edits/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an edit of a draft would do
+         * @description Nothing is written. Refused (`allowed` false) if the verifier finds a new hard-constraint violation (conflict of a teacher, a group or a room, an unavailable slot of the new teacher...); otherwise the effect on the score, computed by the independent scorer: change per criterion, and the audiences concerned.
+         */
+        post: operations["preview_edit_establishments__establishment_id__versions__version_id__edits_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a version (PDF or Excel)
+         * @description As for a solve: one page or sheet per group, teacher or room. Readers export the published and archived versions (a draft is unknown to them).
+         */
+        post: operations["start_version_export_establishments__establishment_id__versions__version_id__exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/instance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data of a version (its copy)
+         * @description The Instance the version's sessions refer to: the solve's snapshot, with the teacher changes made on the version.
+         */
+        get: operations["read_version_instance_establishments__establishment_id__versions__version_id__instance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft
+         * @description Admins only. The term's published version, if any, becomes archived: one published version per term. `expected_published_id` is the published version the user saw: if another one was published since, 409 `published_changed` and nothing changes. The verifier checks the version again first (409 with its violations).
+         */
+        post: operations["publish_version_establishments__establishment_id__versions__version_id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1052,10 +1273,88 @@ export interface components {
             week?: components["schemas"]["Week"] | null;
         };
         /**
+         * AudienceDelta
+         * @description A teacher or a student audience: its penalty points before and after.
+         */
+        AudienceDelta: {
+            /**
+             * Edited
+             * @description The edited lesson's own audience or teacher
+             */
+            edited: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "teacher" | "section" | "group" | "subgroup";
+            /** Name */
+            name: string;
+            /** Penalty After */
+            penalty_after: number;
+            /** Penalty Before */
+            penalty_before: number;
+        };
+        /** Change */
+        Change: {
+            after?: components["schemas"]["Placement"] | null;
+            before?: components["schemas"]["Placement"] | null;
+            /**
+             * Group Ids
+             * @default []
+             */
+            group_ids: string[];
+            kind: components["schemas"]["ChangeKind"];
+            /** Lesson Id */
+            lesson_id: string;
+            /**
+             * Moved
+             * @default false
+             */
+            moved: boolean;
+            /**
+             * Room Changed
+             * @default false
+             */
+            room_changed: boolean;
+            /** Subject Id */
+            subject_id: string;
+            /**
+             * Teacher Changed
+             * @default false
+             */
+            teacher_changed: boolean;
+            /**
+             * Teacher Ids
+             * @default []
+             */
+            teacher_ids: string[];
+        };
+        /**
+         * ChangeKind
+         * @enum {string}
+         */
+        ChangeKind: "added" | "removed" | "changed";
+        /**
          * Criterion
          * @enum {string}
          */
         Criterion: "GROUP_GAP" | "TEACHER_GAP" | "TEACHER_DAY" | "TEACHER_AVOID" | "LESSON_SPREAD" | "LATE_SLOT" | "SATURDAY";
+        /** CriterionDelta */
+        CriterionDelta: {
+            /** Count After */
+            count_after: number;
+            /** Count Before */
+            count_before: number;
+            criterion: components["schemas"]["Criterion"];
+            /** Penalty After */
+            penalty_after: number;
+            /** Penalty Before */
+            penalty_before: number;
+            /** Weight */
+            weight: number;
+        };
         /**
          * CriterionScore
          * @description ``count`` and ``penalty`` cover the whole cycle; ``count_a`` / ``count_b`` split
@@ -1079,6 +1378,127 @@ export interface components {
          * @enum {string}
          */
         Day: "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
+        /**
+         * Edit
+         * @description One edit of one session. ``move`` keeps the week of a fortnightly session unless
+         *     ``week`` is given, and its room unless ``room_id`` is given.
+         */
+        Edit: {
+            day?: components["schemas"]["Day"] | null;
+            kind: components["schemas"]["EditKind"];
+            /** Lesson Id */
+            lesson_id: string;
+            /** Room Id */
+            room_id?: string | null;
+            /** Session Index */
+            session_index: number;
+            /** Start Period */
+            start_period?: number | null;
+            /** Teacher Id */
+            teacher_id?: string | null;
+            week?: components["schemas"]["Week"] | null;
+        };
+        /**
+         * EditKind
+         * @enum {string}
+         */
+        EditKind: "move" | "room" | "teacher";
+        /**
+         * EditPreview
+         * @description What an edit would do: refused (``violations``) or its effect on the score.
+         */
+        EditPreview: {
+            /** Allowed */
+            allowed: boolean;
+            effect: components["schemas"]["Effect"] | null;
+            /** Violations */
+            violations: components["schemas"]["ErrorItem"][];
+        };
+        /** EditRead */
+        EditRead: {
+            /** After */
+            after: {
+                [key: string]: unknown;
+            };
+            /** After Publication */
+            after_publication: boolean;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["EditKind"];
+            /** Lesson Id */
+            lesson_id: string;
+            /** Reason */
+            reason: string | null;
+            /** Revision */
+            revision: number;
+            /** Score After */
+            score_after: {
+                [key: string]: unknown;
+            };
+            /** Score Before */
+            score_before: {
+                [key: string]: unknown;
+            };
+            /** Session Index */
+            session_index: number;
+            /** User */
+            user?: string | null;
+            /** Version Id */
+            version_id: string | null;
+        };
+        /** EditRequest */
+        EditRequest: {
+            day?: components["schemas"]["Day"] | null;
+            kind: components["schemas"]["EditKind"];
+            /** Lesson Id */
+            lesson_id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Revision
+             * @description The draft's revision as read
+             */
+            revision: number;
+            /** Room Id */
+            room_id?: string | null;
+            /** Session Index */
+            session_index: number;
+            /** Start Period */
+            start_period?: number | null;
+            /** Teacher Id */
+            teacher_id?: string | null;
+            week?: components["schemas"]["Week"] | null;
+        };
+        /** EditResult */
+        EditResult: {
+            edit: components["schemas"]["EditRead"];
+            version: components["schemas"]["VersionRead"];
+        };
+        /** Effect */
+        Effect: {
+            /** Audiences */
+            audiences: components["schemas"]["AudienceDelta"][];
+            /** Criteria */
+            criteria: components["schemas"]["CriterionDelta"][];
+            /** Total After */
+            total_after: number;
+            /** Total Before */
+            total_before: number;
+            /** Weeks */
+            weeks: number;
+        };
         /** ErrorItem */
         ErrorItem: {
             /**
@@ -1263,10 +1683,15 @@ export interface components {
             size?: number | null;
             /**
              * Solve Id
-             * Format: uuid
+             * @description The solve exported, or null
              */
-            solve_id: string;
+            solve_id?: string | null;
             status: components["schemas"]["ExportStatus"];
+            /**
+             * Version Id
+             * @description The version exported, or null
+             */
+            version_id?: string | null;
             /**
              * View
              * @enum {string}
@@ -1822,6 +2247,24 @@ export interface components {
              */
             starts_block: boolean;
         };
+        /**
+         * Placement
+         * @description A session as the users see it.
+         */
+        Placement: {
+            day: components["schemas"]["Day"];
+            /** Duration */
+            duration: number;
+            /** Room Id */
+            room_id: string;
+            /** Session Index */
+            session_index: number;
+            /** Start Period */
+            start_period: number;
+            /** Teacher Id */
+            teacher_id: string;
+            week: components["schemas"]["Week"] | null;
+        };
         /** Problem */
         Problem: {
             /**
@@ -1846,6 +2289,14 @@ export interface components {
              * @example /problems/not-found
              */
             type: string;
+        };
+        /** PublishRequest */
+        PublishRequest: {
+            /**
+             * Expected Published Id
+             * @description The term's published version as the user saw it (null: none). If another one was published since, 409 `published_changed`.
+             */
+            expected_published_id: string | null;
         };
         /**
          * Rhythm
@@ -2506,6 +2957,40 @@ export interface components {
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
         };
+        /** TermCreate */
+        TermCreate: {
+            /**
+             * Label
+             * @example 2025-2026 S1
+             */
+            label: string;
+            /** Starts On */
+            starts_on?: string | null;
+        };
+        /** TermRead */
+        TermRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Starts On */
+            starts_on: string | null;
+        };
+        /** TermUpdate */
+        TermUpdate: {
+            /** Label */
+            label?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
+        };
         /**
          * TileName
          * @description The ten colours, in palette order (the order of the first free colour).
@@ -2556,6 +3041,138 @@ export interface components {
             errors?: components["schemas"]["ErrorItem"][];
             /** Valid */
             valid: boolean;
+        };
+        /**
+         * VersionCreate
+         * @description A draft from a finished solve (``run_id``) or a copy of a version
+         *     (``from_version_id``: "revise"; its term by default).
+         */
+        VersionCreate: {
+            /** From Version Id */
+            from_version_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Run Id */
+            run_id?: string | null;
+            /** Term Id */
+            term_id?: string | null;
+        };
+        /** VersionDiff */
+        VersionDiff: {
+            /**
+             * Against Id
+             * @description The version compared with (null: none to compare with)
+             */
+            against_id: string | null;
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+        };
+        /** VersionRead */
+        VersionRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * @description Name of its author (null if deleted)
+             */
+            created_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: number;
+            /** Parent Version Id */
+            parent_version_id: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Published By */
+            published_by: string | null;
+            /**
+             * Revision
+             * @description Edits of the draft so far: send it with the next edit
+             */
+            revision: number;
+            score: components["schemas"]["ScoreReport"];
+            /**
+             * Score Total
+             * @description Score of the whole cycle (per week: / weeks)
+             */
+            score_total: number;
+            /** Source Run Id */
+            source_run_id: string | null;
+            status: components["schemas"]["VersionStatus"];
+            /**
+             * Term Id
+             * Format: uuid
+             */
+            term_id: string;
+            /** Weeks */
+            weeks: number;
+        };
+        /**
+         * VersionStatus
+         * @enum {string}
+         */
+        VersionStatus: "draft" | "published" | "archived";
+        /** VersionSummary */
+        VersionSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * @description Name of its author (null if deleted)
+             */
+            created_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: number;
+            /** Parent Version Id */
+            parent_version_id: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Published By */
+            published_by: string | null;
+            /**
+             * Revision
+             * @description Edits of the draft so far: send it with the next edit
+             */
+            revision: number;
+            /**
+             * Score Total
+             * @description Score of the whole cycle (per week: / weeks)
+             */
+            score_total: number;
+            /** Source Run Id */
+            source_run_id: string | null;
+            status: components["schemas"]["VersionStatus"];
+            /**
+             * Term Id
+             * Format: uuid
+             */
+            term_id: string;
+            /** Weeks */
+            weeks: number;
         };
         /**
          * Week
@@ -8031,6 +8648,216 @@ export interface operations {
             };
         };
     };
+    list_terms_establishments__establishment_id__terms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermRead"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_term_establishments__establishment_id__terms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_term_establishments__establishment_id__terms__term_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     validate_establishments__establishment_id__validate_post: {
         parameters: {
             query?: never;
@@ -8055,6 +8882,851 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_versions_establishments__establishment_id__versions_get: {
+        parameters: {
+            query?: {
+                term_id?: string | null;
+            };
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummary"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_version_establishments__establishment_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_version_establishments__establishment_id__versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_version_establishments__establishment_id__versions__version_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_version_assignments_establishments__establishment_id__versions__version_id__assignments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    diff_version_establishments__establishment_id__versions__version_id__diff_get: {
+        parameters: {
+            query?: {
+                against?: string;
+                group_id?: string | null;
+                teacher_id?: string | null;
+            };
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDiff"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_edits_establishments__establishment_id__versions__version_id__edits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditRead"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_version_establishments__establishment_id__versions__version_id__edits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditResult"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_edit_establishments__establishment_id__versions__version_id__edits_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Edit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditPreview"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_version_export_establishments__establishment_id__versions__version_id__exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Task queue unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_version_instance_establishments__establishment_id__versions__version_id__instance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    publish_version_establishments__establishment_id__versions__version_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRead"];
                 };
             };
             /** @description Not signed in, or the session expired */
