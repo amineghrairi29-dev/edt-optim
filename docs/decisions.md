@@ -1381,3 +1381,58 @@ lien ou un QR code affiché dans l'établissement, et s'abonnent à leur calendr
   `robots.txt` exclut `/p/`. Le jeton est masqué dans le journal d'accès.
 - QR codes : `segno` (pur Python, sans dépendance), en SVG à l'écran et dans le PDF imprimable
   (une page par groupe, worker d'export).
+
+## 2026-12-25 — Charte par établissement (phase C, item 4)
+
+### Ce que la charte change, et ce qu'elle ne change pas
+- La charte remplace les **couleurs d'interface** et la **typographie**. La mosaïque, les
+  tuiles et les animations restent ; les couleurs des matières ne changent pas.
+- Trois rôles : **primaire** (actions : boutons, anneau de focus), **secondaire** (sélection :
+  onglets, segments, élément actif, liens), **accent** (mise en avant : score, badges de
+  statut, bloc « Ce qui a changé »). Les fonds Zellige (nuit et jour) ne changent pas.
+- Elle s'applique à l'interface d'un établissement (`/e/[id]`), à sa vue publique (`/p/[token]`),
+  aux PDF d'emploi du temps et aux feuilles de QR codes. Pas à l'export Excel, ni aux pages hors
+  établissement (connexion, choix de l'établissement).
+- Sans charte, rien ne change : les valeurs Zellige d'origine sont servies telles quelles.
+
+### Contraste garanti, par correction automatique
+- Chaque couleur saisie est vérifiée sur **tous les fonds de chaque thème** (nuit, jour,
+  impression) : au moins 4,5:1 (AA texte), car la même couleur sert de texte et de fond de
+  bouton. L'encre posée dessus (blanc ou presque noir) atteint aussi 4,5:1.
+- Une couleur qui ne passe pas est **corrigée, pas refusée** : on ne change que sa luminosité
+  (OKLCH), la teinte est gardée ; la saturation ne baisse que si la couleur sort de la gamme
+  sRGB. Un établissement garde ainsi sa couleur de marque, éclaircie pour le thème nuit ou
+  assombrie pour le papier. L'administration voit chaque correction (« #0069B4 → … , thème
+  nuit »).
+- On stocke les couleurs saisies ; les couleurs servies sont calculées à la lecture par une
+  fonction pure (`app.branding`), épinglée par des tests. Un seul calcul, côté serveur :
+  l'aperçu de l'écran Paramètres appelle l'API.
+
+### Polices : un catalogue fermé
+- Quatre paires latin / arabe, toutes sous licence OFL, servies localement (woff2 pour le web,
+  TTF pour WeasyPrint), chaque fichier réduit à son écriture : Inter / Cairo, Reem Kufi / Kufam,
+  Poppins / Tajawal, Montserrat / Alexandria. Choix séparé pour les titres et le texte.
+- **Une police arabe n'entre au catalogue qu'après le test d'extraction** : un PDF généré avec
+  elle doit rendre le texte arabe d'origine à l'extraction. Noto Kufi Arabic en est exclue
+  (elle cassait cette extraction, phase B).
+- Thème prêt « Océan » : #0069B4, #33AACF, #F09028, Poppins pour les titres, Montserrat pour le
+  texte. Aucun nom ni logo d'établissement réel dans le dépôt.
+
+### Logo : PNG seulement
+- PNG ≤ 256 Ko et ≤ 1024 × 1024 px, vérifié puis **ré-encodé** par Pillow (métadonnées et
+  blocs annexes supprimés), stocké en base (`establishment_logo`). Pillow devient une
+  dépendance déclarée (il était déjà là, par WeasyPrint).
+- Servi par l'API avec `ETag` (empreinte SHA-256) ; dans les PDF, inclus en data URI (le worker
+  d'export ne lit pas la base). Il remplace la mosaïque dans l'en-tête ; le pied de page garde
+  « EDT-Optim ».
+
+### Rendu côté serveur
+- Les variables CSS de la charte sont dans le **HTML initial** de `/e/[id]` et `/p/[token]` :
+  le layout Next.js lit la charte auprès de l'API avant de répondre. Un étudiant qui scanne un
+  QR code ne voit jamais les couleurs par défaut, même sans JavaScript. Pas de cache dans le
+  navigateur. Pour la limite par IP, le serveur Next transmet l'adresse du visiteur
+  (`X-Forwarded-For`).
+
+### Reporté à plus tard
+- **Logo SVG** : un nettoyeur SVG écrit à la main est la partie la plus risquée (XSS sur une
+  page publique). À reprendre avec une bibliothèque éprouvée ou une conversion en PNG.
