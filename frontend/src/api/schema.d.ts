@@ -1185,6 +1185,26 @@ export interface paths {
         patch: operations["update_term_establishments__establishment_id__terms__term_id__patch"];
         trace?: never;
     };
+    "/establishments/{establishment_id}/terms/{term_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A term's dashboard
+         * @description Indicators of the published version (the same as the scenarios'), rooms used per slot, each teacher's week, and each scenario against its control. Without a published version: no indicators, only the scenarios.
+         */
+        get: operations["read_dashboard_establishments__establishment_id__terms__term_id__dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/terms/{term_id}/scenarios": {
         parameters: {
             query?: never;
@@ -1978,6 +1998,55 @@ export interface components {
             weight: number;
         };
         /**
+         * Dashboard
+         * @description A term at a glance: its published version and its scenarios.
+         */
+        Dashboard: {
+            /** Indicators */
+            indicators: components["schemas"]["IndicatorValue"][];
+            /** Room Use */
+            room_use: components["schemas"]["SlotUseRead"][];
+            /** Scenarios */
+            scenarios: components["schemas"]["DashboardScenario"][];
+            /** Teacher Loads */
+            teacher_loads: components["schemas"]["TeacherLoadRead"][];
+            /**
+             * Term Id
+             * Format: uuid
+             */
+            term_id: string;
+            /** @description The published version (null: none) */
+            version: components["schemas"]["VersionSummary"] | null;
+        };
+        /** DashboardScenario */
+        DashboardScenario: {
+            /**
+             * Better
+             * @description Indicators better than the control
+             */
+            better: number;
+            /** Change Count */
+            change_count: number;
+            /** Feasible */
+            feasible: boolean | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Ready */
+            ready: boolean;
+            /** Stale */
+            stale: boolean;
+            /**
+             * Worse
+             * @description Indicators worse than the control
+             */
+            worse: number;
+        };
+        /**
          * Day
          * @enum {string}
          */
@@ -2546,6 +2615,13 @@ export interface components {
             scenario: number;
             /** @description not_significant below the noise threshold; neutral: no better side */
             verdict: components["schemas"]["Verdict"];
+        };
+        /** IndicatorValue */
+        IndicatorValue: {
+            /** Indicator */
+            indicator: string;
+            /** Value */
+            value: number;
         };
         /**
          * Instance
@@ -3910,6 +3986,19 @@ export interface components {
             password: string;
         };
         /**
+         * SlotUseRead
+         * @description Rooms used in a slot of the grid (mean of the weeks) against the rooms open then.
+         */
+        SlotUseRead: {
+            day: components["schemas"]["Day"];
+            /** Open */
+            open: number;
+            /** Period */
+            period: number;
+            /** Used */
+            used: number;
+        };
+        /**
          * SolveDurations
          * @description Durations the "Générer" screen offers, chosen by the instance's size.
          */
@@ -4217,6 +4306,22 @@ export interface components {
              * @default []
              */
             unavailable: components["schemas"]["TimeSlot"][];
+        };
+        /**
+         * TeacherLoadRead
+         * @description A teacher's week (mean of the weeks): periods taught, days of presence, gaps.
+         */
+        TeacherLoadRead: {
+            /** Days */
+            days: number;
+            /** Gaps */
+            gaps: number;
+            /** Name */
+            name: string;
+            /** Periods */
+            periods: number;
+            /** Teacher Id */
+            teacher_id: string;
         };
         /** TeacherUnavailable */
         TeacherUnavailable: {
@@ -11247,6 +11352,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TermRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_dashboard_establishments__establishment_id__terms__term_id__dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
                 };
             };
             /** @description Not signed in, or the session expired */

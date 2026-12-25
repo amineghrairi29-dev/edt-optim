@@ -436,28 +436,43 @@ def compare_scenario(
 ) -> ScenarioComparison:
     _reap(session, establishment.id)
     scenario = _get(session, establishment, term_id, scenario_id)
-    run = _latest_run(session, scenario)
-    control = (
-        _control_of(session, establishment.id, scenario.base_digest, run.params, run.requested_mode)
-        if run is not None
-        else None
-    )
-    published = session.scalar(
+    published = published_version(session, scenario.term_id)
+    return comparison(session, scenario, published, version_metrics(session, published))
+
+
+def published_version(session: Session, term_id: uuid.UUID) -> db.TimetableVersion | None:
+    return session.scalar(
         select(db.TimetableVersion).where(
-            db.TimetableVersion.term_id == scenario.term_id,
+            db.TimetableVersion.term_id == term_id,
             db.TimetableVersion.status == db.VersionStatus.PUBLISHED,
         )
     )
-    threshold = get_settings().scenario_noise_threshold
-    ours, theirs = _metrics_of_run(session, run), _metrics_of_run(session, control)
-    reference = (
-        metrics(
-            Instance.model_validate(published.instance_snapshot),
-            assignments_of(session, published.id),
+
+
+def version_metrics(session: Session, version: db.TimetableVersion | None) -> Metrics | None:
+    if version is None:
+        return None
+    instance = Instance.model_validate(version.instance_snapshot)
+    return metrics(instance, assignments_of(session, version.id))
+
+
+def comparison(
+    session: Session,
+    scenario: db.Scenario,
+    published: db.TimetableVersion | None,
+    reference: Metrics | None,
+) -> ScenarioComparison:
+    """The scenario's last solve against its control; ``reference``: the published one's."""
+    run = _latest_run(session, scenario)
+    control = (
+        _control_of(
+            session, scenario.establishment_id, scenario.base_digest, run.params, run.requested_mode
         )
-        if published is not None
+        if run is not None
         else None
     )
+    threshold = get_settings().scenario_noise_threshold
+    ours, theirs = _metrics_of_run(session, run), _metrics_of_run(session, control)
     deltas = []
     if ours is not None and theirs is not None:
         deltas = [

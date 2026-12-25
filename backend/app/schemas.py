@@ -37,6 +37,7 @@ from app.versions.edits import Edit, EditKind, Effect
 from solver.diagnosis import CauseCode
 from solver.metrics import Verdict
 from solver.models import (
+    Day,
     Hours,
     Id,
     Name,
@@ -694,6 +695,52 @@ class ScenarioComparison(BaseModel):
     published_version_id: uuid.UUID | None
     published_version_number: int | None
     diagnosis: Diagnosis | None = Field(description="Why the scenario has no timetable")
+
+
+class IndicatorValue(BaseModel):
+    indicator: str
+    value: float
+
+
+class SlotUseRead(BaseModel):
+    """Rooms used in a slot of the grid (mean of the weeks) against the rooms open then."""
+
+    day: Day
+    period: int
+    used: float
+    open: int
+
+
+class TeacherLoadRead(BaseModel):
+    """A teacher's week (mean of the weeks): periods taught, days of presence, gaps."""
+
+    teacher_id: str
+    name: str
+    periods: float
+    days: float
+    gaps: float
+
+
+class DashboardScenario(BaseModel):
+    id: uuid.UUID
+    name: str
+    change_count: int
+    stale: bool
+    feasible: bool | None
+    ready: bool
+    better: int = Field(description="Indicators better than the control")
+    worse: int = Field(description="Indicators worse than the control")
+
+
+class Dashboard(BaseModel):
+    """A term at a glance: its published version and its scenarios."""
+
+    term_id: uuid.UUID
+    version: VersionSummary | None = Field(description="The published version (null: none)")
+    indicators: list[IndicatorValue]
+    room_use: list[SlotUseRead]
+    teacher_loads: list[TeacherLoadRead]
+    scenarios: list[DashboardScenario]
 
 
 # --- charter (phase C, item 4) ---------------------------------------------------------

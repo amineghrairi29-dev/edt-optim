@@ -1545,6 +1545,17 @@ données de l'établissement.
 - Temps écoulé sans solution : « aucune solution trouvée dans le temps donné », jamais
   « impossible ».
 
+### Tableau de bord
+- Par semestre, calculé à la lecture : les indicateurs de la version publiée (les mêmes que
+  ceux des scénarios), l'occupation des salles par créneau, la semaine de chaque enseignant
+  (créneaux, jours de présence, trous) et l'état de chaque scénario (mieux / moins bien que
+  son témoin, obsolète, impossible, pas calculé).
+- Occupation : carte de chaleur à une seule teinte (la couleur « mise en avant » de la
+  charte mêlée à la surface), plus foncée = plus pleine ; un créneau fermé porte une icône.
+  Enseignants : barres horizontales classées, une seule série, valeur au bout. Chaque
+  graphique a une vue tableau et donne ses nombres au survol comme au clavier : aucune
+  valeur n'est réservée à l'infobulle ni à la couleur.
+
 ### Calculs, accès, brouillon
 - Un seul calcul actif par établissement, scénario ou non (index unique existant) ; le
   témoin n'en fait pas partie (il tourne à côté de son scénario).

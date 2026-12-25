@@ -12,6 +12,7 @@ from app.public.http import install_public_headers, redact_access_log
 from app.routers import (
     auth,
     branding,
+    dashboard,
     entities,
     establishments,
     excel,
@@ -53,6 +54,7 @@ ROUTERS = (
     terms.router,
     versions.router,
     scenarios.router,
+    dashboard.router,
     public_links.router,
     branding.router,
     public.router,
@@ -111,6 +113,11 @@ TAGS = [
         "description": "Scénarios « et si » d'un semestre : copie figée d'une version et "
         "changements nommés, résolus et comparés à un témoin (même base, même durée) ; "
         "diagnostic quand aucun emploi du temps n'existe.",
+    },
+    {
+        "name": "dashboard",
+        "description": "Tableau de bord d'un semestre : indicateurs de la version publiée, "
+        "occupation des salles, charge des enseignants, état des scénarios.",
     },
     {
         "name": "public",
