@@ -25,6 +25,7 @@ dependencies = [
     "weasyprint>=70",
     "argon2-cffi>=25.1",
     "segno>=1.6",
+    "pillow>=11",
 ]
 
 [project.optional-dependencies]
