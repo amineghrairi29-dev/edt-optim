@@ -578,6 +578,24 @@
       "becomes": "devient",
       "sampleLatin": "Emploi du temps 2026",
       "sampleArabic": "جدول الأوقات 2026"
+    },
+    "groupAliases": {
+      "title": "Correspondances mémorisées",
+      "intro": "Décisions prises lors des imports Excel sur les noms de groupes. Une décision oubliée est proposée à nouveau au prochain import.",
+      "empty": "Aucune décision mémorisée.",
+      "kind": "Type",
+      "decision": "Décision",
+      "detail": "Détail",
+      "actions": "Actions",
+      "alias": "Orthographe",
+      "section": "Section",
+      "accepted": "Acceptée",
+      "refused": "Refusée",
+      "aliasDetail": "« {alias} » → {group}",
+      "sectionDetail": "{name} : {groups}",
+      "forget": "Oublier",
+      "forgetLabel": "Oublier : {detail}",
+      "forgotten": "Décision oubliée."
     }
   },
   "states": {
@@ -751,6 +769,33 @@
       "excel_too_many_rows": "Une feuille dépasse 2 000 lignes de données.",
       "excel_unreadable": "Le fichier est abîmé ou illisible.",
       "excel_no_file": "Aucun fichier reçu."
+    },
+    "naming": {
+      "title": "Noms des groupes",
+      "intro": "Le fichier écrit certains groupes de plusieurs façons, ou laisse des groupes sans section. Rien n'est appliqué sans votre choix ; vos décisions sont mémorisées pour les prochains imports.",
+      "sameGroupTitle": "Même groupe, autre orthographe",
+      "aliasLegend": "Orthographe « {spelling} »",
+      "alias": "« {spelling} » = {group}",
+      "sure": "Sûr",
+      "probable": "Probable",
+      "known": "Mémorisé",
+      "inGroupsSheet": "Deuxième ligne de la feuille Groupes.",
+      "reference": "Écrit ailleurs dans le fichier.",
+      "confirm": "Confirmer",
+      "refuse": "Refuser",
+      "sectionsTitle": "Sections proposées",
+      "sectionLegend": "Proposition de section {index}",
+      "conflict": "Les cours partagés et les noms ne proposent pas la même section : choisissez.",
+      "option": "{name} : {groups}",
+      "reason": {
+        "shared_lectures": "{count, plural, one {partagent # cours} other {partagent # cours}}",
+        "same_track": "même niveau et filière"
+      },
+      "noSection": "Aucune de ces sections",
+      "sectionName": "Nom de la section",
+      "confirmSure": "{count, plural, one {Confirmer la proposition sûre} other {Confirmer les # propositions sûres}}",
+      "apply": "Appliquer les choix",
+      "pending": "Appliquez vos choix avant d'importer."
     }
   },
   "colours": {

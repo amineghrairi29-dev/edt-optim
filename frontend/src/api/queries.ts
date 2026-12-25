@@ -9,6 +9,7 @@ import {
   entityEndpoints,
   members,
   establishments,
+  groupAliases,
   instance,
   publicLink,
   publicPages,
@@ -50,6 +51,7 @@ export const keys = {
   versionDiff: (e: string, id: string, against: string) =>
     ["e", e, "versions", id, "diff", against] as const,
   publicLink: (e: string) => ["e", e, "public-link"] as const,
+  groupAliases: (e: string) => ["e", e, "group-aliases"] as const,
   branding: (e: string) => ["e", e, "branding"] as const,
   brandingCatalogue: ["branding-catalogue"] as const,
   publicIndex: (token: string) => ["public", token] as const,
@@ -283,6 +285,19 @@ export function useRevokePublicLink(e: string) {
   return useMutation<unknown, ApiProblem, void>({
     mutationFn: () => publicLink.revoke(e),
     onSuccess: () => client.setQueryData(keys.publicLink(e), null),
+  });
+}
+
+/** Group-name decisions remembered from the Excel imports. */
+export function useGroupAliases(e: string) {
+  return useQuery({ queryKey: keys.groupAliases(e), queryFn: () => groupAliases.list(e) });
+}
+
+export function useForgetGroupAlias(e: string) {
+  const client = useQueryClient();
+  return useMutation<unknown, ApiProblem, string>({
+    mutationFn: (id) => groupAliases.remove(e, id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.groupAliases(e) }),
   });
 }
 

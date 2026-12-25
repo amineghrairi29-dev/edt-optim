@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { ApiProblem } from "@/api/client";
+import type { ApiProblem, Schemas } from "@/api/client";
 import { instance } from "@/api/endpoints";
 import { keys } from "@/api/queries";
 import {
@@ -19,30 +19,38 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type Doc = Record<string, unknown>;
+type Summary = Schemas["ImportSummary"];
 
 /**
- * Writes an Instance document (from a JSON file or an Excel preview) with `POST .../import`.
- * An establishment that already has data answers 409: the document waits in `pending`
- * until the user confirms the replacement (`ReplaceDialog`).
+ * Writes a document: an Instance (JSON file, `POST .../import`, the default) or, with
+ * `write`, an Excel preview and its decisions. An establishment that already has data
+ * answers 409: the document waits in `pending` until the user confirms the replacement
+ * (`ReplaceDialog`).
  */
-export function useInstanceImport(
+export function useInstanceImport<Doc = Record<string, unknown>>(
   e: string,
-  { onDone, onError }: { onDone: () => void; onError: (problem: ApiProblem) => void },
+  {
+    onDone,
+    onError,
+    write,
+  }: {
+    onDone: () => void;
+    onError: (problem: ApiProblem) => void;
+    write?: (doc: Doc, replace: boolean) => Promise<Summary>;
+  },
 ) {
   const t = useTranslations("settings");
   const client = useQueryClient();
   const [pending, setPending] = useState<Doc | null>(null);
   const [busy, setBusy] = useState(false);
+  const store =
+    write ??
+    ((doc: Doc, replace: boolean) => instance.import(e, doc as Record<string, unknown>, replace));
 
   const send = async (doc: Doc, replace: boolean) => {
     setBusy(true);
     try {
-      const {
-        replaced: _replaced,
-        converted_groups,
-        ...counts
-      } = await instance.import(e, doc, replace);
+      const { replaced: _replaced, converted_groups, ...counts } = await store(doc, replace);
       void _replaced;
       toast.success(t("importDone", counts));
       if (converted_groups?.length)

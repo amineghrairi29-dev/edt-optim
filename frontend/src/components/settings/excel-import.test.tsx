@@ -142,7 +142,7 @@ describe("ExcelImport", () => {
     };
     const { calls } = mockApi([
       { method: "POST", path: PREVIEW_URL, body: preview },
-      { method: "POST", path: "/establishments/E1/import", body: SUMMARY },
+      { method: "POST", path: "/establishments/E1/excel/import", body: SUMMARY },
     ]);
     renderWithProviders(<ExcelImport establishmentId="E1" />);
     const user = await upload(xlsx());
@@ -155,11 +155,11 @@ describe("ExcelImport", () => {
     await user.click(screen.getByRole("button", { name: "Importer" }));
 
     await waitFor(() => expect(screen.queryByText("Aperçu : centre.xlsx")).not.toBeInTheDocument());
-    const write = calls.find((c) => c.url.startsWith("/establishments/E1/import"));
+    const write = calls.find((c) => c.url.startsWith("/establishments/E1/excel/import"));
     expect(write).toEqual({
       method: "POST",
-      url: "/establishments/E1/import?replace=false",
-      body: INSTANCE,
+      url: "/establishments/E1/excel/import?replace=false",
+      body: { instance: INSTANCE, naming: {} },
     });
   });
 
@@ -180,7 +180,7 @@ describe("ExcelImport", () => {
     };
     const { calls } = mockApi([
       { method: "POST", path: PREVIEW_URL, body: preview },
-      { method: "POST", path: "/establishments/E1/import", status: 409, body: conflict },
+      { method: "POST", path: "/establishments/E1/excel/import", status: 409, body: conflict },
     ]);
     renderWithProviders(<ExcelImport establishmentId="E1" />);
     const user = await upload(xlsx());
@@ -190,8 +190,10 @@ describe("ExcelImport", () => {
     expect(dialog).toHaveTextContent("Remplacer les données ?");
     await user.click(within(dialog).getByRole("button", { name: "Remplacer" }));
 
-    expect(calls.filter((c) => c.url.startsWith("/establishments/E1/import"))).toHaveLength(2);
-    expect(calls.at(-1)?.url).toBe("/establishments/E1/import?replace=true");
+    expect(calls.filter((c) => c.url.startsWith("/establishments/E1/excel/import"))).toHaveLength(
+      2,
+    );
+    expect(calls.at(-1)?.url).toBe("/establishments/E1/excel/import?replace=true");
   });
 
   it("refuses other files before sending them", async () => {

@@ -578,6 +578,24 @@
       "becomes": "تصبح",
       "sampleLatin": "Emploi du temps 2026",
       "sampleArabic": "جدول الأوقات 2026"
+    },
+    "groupAliases": {
+      "title": "المطابقات المحفوظة",
+      "intro": "قرارات اتُّخذت عند استيراد ملفات Excel بشأن أسماء الأفواج. القرار المنسيّ يُقترح من جديد في الاستيراد القادم.",
+      "empty": "لا توجد قرارات محفوظة.",
+      "kind": "النوع",
+      "decision": "القرار",
+      "detail": "التفاصيل",
+      "actions": "إجراءات",
+      "alias": "كتابة",
+      "section": "قسم",
+      "accepted": "مقبول",
+      "refused": "مرفوض",
+      "aliasDetail": "« {alias} » ← {group}",
+      "sectionDetail": "{name} : {groups}",
+      "forget": "نسيان",
+      "forgetLabel": "نسيان: {detail}",
+      "forgotten": "تم نسيان القرار."
     }
   },
   "states": {
@@ -751,6 +769,33 @@
       "excel_too_many_rows": "إحدى الأوراق تتجاوز 2000 سطر من البيانات.",
       "excel_unreadable": "الملف تالف أو غير مقروء.",
       "excel_no_file": "لم يُستلَم أي ملف."
+    },
+    "naming": {
+      "title": "أسماء الأفواج",
+      "intro": "يكتب الملف بعض الأفواج بأكثر من طريقة، أو يترك أفواجًا دون قسم. لا يُطبَّق شيء دون اختيارك، وتُحفظ قراراتك لعمليات الاستيراد القادمة.",
+      "sameGroupTitle": "الفوج نفسه بكتابة أخرى",
+      "aliasLegend": "الكتابة « {spelling} »",
+      "alias": "« {spelling} » = {group}",
+      "sure": "مؤكد",
+      "probable": "محتمل",
+      "known": "محفوظ",
+      "inGroupsSheet": "سطر ثانٍ في ورقة الأفواج.",
+      "reference": "مكتوب في موضع آخر من الملف.",
+      "confirm": "تأكيد",
+      "refuse": "رفض",
+      "sectionsTitle": "الأقسام المقترحة",
+      "sectionLegend": "اقتراح القسم {index}",
+      "conflict": "الدروس المشتركة والأسماء لا تقترح القسم نفسه: اختر.",
+      "option": "{name} : {groups}",
+      "reason": {
+        "shared_lectures": "{count, plural, one {تشترك في درس واحد} two {تشترك في درسين} few {تشترك في # دروس} many {تشترك في # درسًا} other {تشترك في # درس}}",
+        "same_track": "المستوى والشعبة نفسهما"
+      },
+      "noSection": "لا شيء من هذه الأقسام",
+      "sectionName": "اسم القسم",
+      "confirmSure": "{count, plural, one {تأكيد الاقتراح المؤكد} other {تأكيد الاقتراحات المؤكدة (#)}}",
+      "apply": "تطبيق الاختيارات",
+      "pending": "طبّق اختياراتك قبل الاستيراد."
     }
   },
   "colours": {

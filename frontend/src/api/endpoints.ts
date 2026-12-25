@@ -45,8 +45,11 @@ export const instance = {
 export const excel = {
   templateUrl: "/api/excel/template",
   exportUrl: (e: string) => `/api/establishments/${encodeURIComponent(e)}/export.xlsx`,
-  /** Reads a workbook and returns what an import would write; nothing is stored. */
-  preview: (e: string, file: File) =>
+  /**
+   * Reads a workbook and returns what an import would write; nothing is stored. Without
+   * `naming`, the group-name decisions remembered for the establishment are applied.
+   */
+  preview: (e: string, file: File, naming?: Schemas["NamingChoices"]) =>
     unwrap(
       api.POST(`${E}/excel/preview`, {
         ...at(e),
@@ -55,8 +58,28 @@ export const excel = {
         bodySerializer: () => {
           const form = new FormData();
           form.append("file", file);
+          if (naming) form.append("naming", JSON.stringify(naming));
           return form;
         },
+      }),
+    ),
+  /** Writes the previewed Instance and remembers its group-name decisions. */
+  import: (e: string, body: Schemas["ExcelImport"], replace: boolean) =>
+    unwrap(
+      api.POST(`${E}/excel/import`, {
+        params: { path: { establishment_id: e }, query: { replace } },
+        body,
+      }),
+    ),
+};
+
+/** Group-name decisions remembered from the Excel imports (admins). */
+export const groupAliases = {
+  list: (e: string) => unwrap(api.GET(`${E}/group-aliases`, at(e))),
+  remove: (e: string, id: string) =>
+    unwrap(
+      api.DELETE(`${E}/group-aliases/{alias_id}`, {
+        params: { path: { establishment_id: e, alias_id: id } },
       }),
     ),
 };

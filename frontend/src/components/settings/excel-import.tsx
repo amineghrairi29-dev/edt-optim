@@ -5,7 +5,14 @@ import { CircleCheck, Download, FileSpreadsheet, TriangleAlert, Upload } from "l
 import { useTranslations } from "next-intl";
 import { useCallback, useId, useRef, useState, type DragEvent } from "react";
 
-import type { ApiProblem, ErrorItem, ExcelPreview, SheetIssue } from "@/api/client";
+import type {
+  ApiProblem,
+  ErrorItem,
+  ExcelPreview,
+  NamingChoices,
+  Schemas,
+  SheetIssue,
+} from "@/api/client";
 import { excel } from "@/api/endpoints";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -20,6 +27,7 @@ import {
 import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
 
+import { GroupNames, proposalCount, sameChoices } from "./group-names";
 import { ReplaceDialog, useInstanceImport } from "./instance-import";
 
 /** Same limit as the API, checked here too for an immediate answer. */
@@ -72,7 +80,9 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [preview, setPreview] = useState<{ name: string; result: ExcelPreview } | null>(null);
+  const [preview, setPreview] = useState<{ file: File; result: ExcelPreview } | null>(null);
+  // The group-name decisions being made; applied by a new preview of the same file.
+  const [draft, setDraft] = useState<NamingChoices>({});
   const [rejection, setRejection] = useState<Rejection | null>(null);
 
   const reset = () => {
@@ -89,9 +99,12 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
     items: problem.problem?.errors ?? [],
   });
 
-  const read = useMutation<ExcelPreview, ApiProblem, File>({
-    mutationFn: (file) => excel.preview(e, file),
-    onSuccess: (result, file) => setPreview({ name: file.name, result }),
+  const read = useMutation<ExcelPreview, ApiProblem, { file: File; naming?: NamingChoices }>({
+    mutationFn: ({ file, naming }) => excel.preview(e, file, naming),
+    onSuccess: (result, { file }) => {
+      setPreview({ file, result });
+      setDraft(result.naming?.applied ?? {});
+    },
     onError: (problem) => {
       reset();
       setRejection(refused(problem));
@@ -101,9 +114,10 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
     send,
     busy: writing,
     dialog,
-  } = useInstanceImport(e, {
+  } = useInstanceImport<Schemas["ExcelImport"]>(e, {
     onDone: reset,
     onError: (problem) => setRejection(failed(problem)),
+    write: (body, replace) => excel.import(e, body, replace),
   });
 
   const choose = (file: File | undefined) => {
@@ -120,7 +134,7 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
       if (input.current) input.current.value = "";
       return;
     }
-    read.mutate(file);
+    read.mutate({ file });
   };
 
   const drop = (event: DragEvent) => {
@@ -133,6 +147,8 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
   const errors = result?.errors ?? [];
   const warnings = result?.warnings ?? [];
   const busy = read.isPending || writing;
+  const naming = result?.naming;
+  const undecided = naming !== undefined && !sameChoices(draft, naming.applied ?? {});
 
   return (
     <div className="flex flex-col gap-4">
@@ -215,7 +231,7 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
       {preview && result && (
         <section aria-labelledby={`${inputId}-preview`} className="flex flex-col gap-4">
           <h3 id={`${inputId}-preview`} className="text-[16px] font-bold">
-            {t("previewTitle", { name: preview.name })}
+            {t("previewTitle", { name: preview.file.name })}
           </h3>
           <dl className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
             {COUNTS.map((key) => (
@@ -225,6 +241,16 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
               </div>
             ))}
           </dl>
+
+          {naming && proposalCount(naming) > 0 && (
+            <GroupNames
+              report={naming}
+              value={draft}
+              onChange={setDraft}
+              onApply={() => read.mutate({ file: preview.file, naming: draft })}
+              busy={busy}
+            />
+          )}
 
           {errors.length === 0 ? (
             <p className="flex items-center gap-2 text-success" role="status">
@@ -254,8 +280,11 @@ export function ExcelImport({ establishmentId: e }: { establishmentId: string })
           <Button
             type="button"
             className="self-start"
-            disabled={!result.valid || !result.instance || busy}
-            onClick={() => result.instance && void send(result.instance, false)}
+            disabled={!result.valid || !result.instance || undecided || busy}
+            onClick={() =>
+              result.instance &&
+              void send({ instance: result.instance, naming: naming?.applied ?? {} }, false)
+            }
           >
             <Upload aria-hidden="true" />
             {t("import")}
