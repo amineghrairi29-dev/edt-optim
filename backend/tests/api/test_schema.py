@@ -43,7 +43,7 @@ def test_solver_does_not_import_api_or_database_code() -> None:
 
 def test_version_logic_does_not_import_api_or_database_code() -> None:
     code = (
-        "import sys, app.versions.diff; "
+        "import sys, app.versions.diff, app.versions.edits; "
         "bad = [m for m in ('fastapi', 'sqlalchemy', 'psycopg', 'app.db') if m in sys.modules]; "
         "assert not bad, bad"
     )

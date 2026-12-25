@@ -128,6 +128,8 @@ class World:
             "export_id": str(uuid.uuid4()),
             "invitation_id": str(uuid.uuid4()),
             "user_id": self.reader_id,
+            "term_id": str(uuid.uuid4()),
+            "version_id": str(uuid.uuid4()),
         }
         return re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], template)
 

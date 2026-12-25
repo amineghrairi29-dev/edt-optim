@@ -18,6 +18,8 @@ from app.routers import (
     members,
     solves,
     system,
+    terms,
+    versions,
 )
 
 DESCRIPTION = """
@@ -43,6 +45,8 @@ ROUTERS = (
     instance.router,
     excel.router,
     solves.router,
+    terms.router,
+    versions.router,
     exports.router,
     system.router,
 )
@@ -80,6 +84,12 @@ TAGS = [
     {
         "name": "solves",
         "description": "Résolutions : lancement, suivi en SSE, annulation, résultat.",
+    },
+    {"name": "terms", "description": "Semestres : chaque version d'emploi du temps en dépend."},
+    {
+        "name": "versions",
+        "description": "Versions d'un emploi du temps : brouillon, publication (une par "
+        "semestre), modifications manuelles journalisées, changements entre deux versions.",
     },
     {
         "name": "exports",

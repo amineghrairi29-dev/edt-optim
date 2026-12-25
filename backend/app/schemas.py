@@ -8,7 +8,7 @@ validated again by the solver model. Cross-entity rules stay on ``Instance``.
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Self
 
 from pydantic import (
     BaseModel,
@@ -21,9 +21,11 @@ from pydantic import (
 )
 
 from app.auth.passwords import MAX_LENGTH as PASSWORD_MAX_LENGTH
-from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind
+from app.db.models import EMAIL_LENGTH, JobStatus, Role, TokenKind, VersionStatus
 from app.errors import ErrorItem
 from app.export.tiles import TileName
+from app.versions.diff import Change
+from app.versions.edits import Edit, EditKind, Effect
 from solver.models import (
     Hours,
     Id,
@@ -384,3 +386,125 @@ class SolveRunSummary(BaseModel):
 class SolveRunRead(SolveRunSummary):
     stats: ModelStats | None = None
     score: ScoreReport | None = None
+
+
+# --- terms and timetable versions ---------------------------------------------------------
+
+Label = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    Field(examples=["2025-2026 S1"]),
+]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
+class TermCreate(_Strict):
+    label: Label
+    starts_on: date | None = None
+
+
+class TermUpdate(_Update):
+    nullable: ClassVar[frozenset[str]] = frozenset({"starts_on"})
+
+    label: Label | None = None
+    starts_on: date | None = None
+
+
+class TermRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    label: str
+    starts_on: date | None
+    created_at: datetime
+
+
+class VersionCreate(_Strict):
+    """A draft from a finished solve (``run_id``) or a copy of a version
+    (``from_version_id``: "revise"; its term by default)."""
+
+    term_id: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
+    from_version_id: uuid.UUID | None = None
+    note: Note | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Self:
+        if (self.run_id is None) == (self.from_version_id is None):
+            raise ValueError("give either run_id or from_version_id")
+        if self.run_id is not None and self.term_id is None:
+            raise ValueError("a draft from a solve needs its term_id")
+        return self
+
+
+class VersionSummary(BaseModel):
+    id: uuid.UUID
+    term_id: uuid.UUID
+    number: int
+    status: VersionStatus
+    revision: int = Field(description="Edits of the draft so far: send it with the next edit")
+    source_run_id: uuid.UUID | None
+    parent_version_id: uuid.UUID | None
+    note: str | None
+    created_by: str | None = Field(description="Name of its author (null if deleted)")
+    created_at: datetime
+    published_by: str | None
+    published_at: datetime | None
+    score_total: int = Field(description="Score of the whole cycle (per week: / weeks)")
+    weeks: int
+
+
+class VersionRead(VersionSummary):
+    score: ScoreReport
+
+
+class PublishRequest(_Strict):
+    expected_published_id: uuid.UUID | None = Field(
+        description="The term's published version as the user saw it (null: none). If "
+        "another one was published since, 409 `published_changed`."
+    )
+
+
+class EditRequest(Edit):
+    revision: NonNegativeInt = Field(description="The draft's revision as read")
+    reason: Note | None = None
+
+
+class EditRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    version_id: uuid.UUID | None
+    kind: EditKind
+    lesson_id: str
+    session_index: int
+    before: dict[str, Any]
+    after: dict[str, Any]
+    after_publication: bool
+    revision: int
+    score_before: dict[str, Any]
+    score_after: dict[str, Any]
+    reason: str | None
+    user: str | None = None
+    created_at: datetime
+
+
+class EditPreview(BaseModel):
+    """What an edit would do: refused (``violations``) or its effect on the score."""
+
+    allowed: bool
+    violations: list[ErrorItem]
+    effect: Effect | None
+
+
+class EditResult(BaseModel):
+    version: VersionRead
+    edit: EditRead
+
+
+class VersionDiff(BaseModel):
+    version_id: uuid.UUID
+    against_id: uuid.UUID | None = Field(
+        description="The version compared with (null: none to compare with)"
+    )
+    changes: list[Change]

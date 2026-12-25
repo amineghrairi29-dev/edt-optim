@@ -39,6 +39,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.export.tiles import TileName
+from app.versions.edits import EditKind
 from solver.models import Day, SessionKind, Week
 from solver.result import SolveMode, SolveReason, SolveStatus
 
@@ -550,12 +551,6 @@ class VersionStatus(enum.StrEnum):
     DRAFT = "draft"
     PUBLISHED = "published"
     ARCHIVED = "archived"
-
-
-class EditKind(enum.StrEnum):
-    MOVE = "move"  # day, start, week (and room if needed)
-    ROOM = "room"
-    TEACHER = "teacher"  # the lesson's teacher, all its sessions
 
 
 class Term(Base):
