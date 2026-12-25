@@ -1702,6 +1702,41 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /**
+         * CauseCode
+         * @enum {string}
+         */
+        CauseCode: "no_slot" | "too_few_slots" | "teacher_overload" | "audience_overload" | "room_kind_shortage" | "changes";
+        /**
+         * CauseRead
+         * @description A reason why no timetable exists (solver.diagnosis). ``needed`` and ``available`` are
+         *     periods per week (sessions for a lesson); ``changes`` are positions in a scenario's
+         *     list of changes: removing any one is enough, or all of them if ``together``.
+         */
+        CauseRead: {
+            /**
+             * Available
+             * @default 0
+             */
+            available: number;
+            /** Changes */
+            changes?: number[];
+            code: components["schemas"]["CauseCode"];
+            /** Entity */
+            entity: string;
+            /** Id */
+            id: string;
+            /**
+             * Needed
+             * @default 0
+             */
+            needed: number;
+            /**
+             * Together
+             * @default false
+             */
+            together: boolean;
+        };
         /** Change */
         Change: {
             after?: components["schemas"]["Placement"] | null;
@@ -1794,6 +1829,19 @@ export interface components {
          * @enum {string}
          */
         Day: "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
+        /** Diagnosis */
+        Diagnosis: {
+            /**
+             * Causes
+             * @description At most three, the surest first
+             */
+            causes: components["schemas"]["CauseRead"][];
+            /**
+             * Proved
+             * @description The solver proved it impossible (else: time ran out)
+             */
+            proved: boolean;
+        };
         /**
          * Edit
          * @description One edit of one session. ``move`` keeps the week of a fortnightly session unless
@@ -3536,6 +3584,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            diagnosis?: components["schemas"]["Diagnosis"] | null;
             /** Error */
             error?: string | null;
             /** Fallback Used */

@@ -392,6 +392,63 @@
         "title": "BrandingRead",
         "type": "object"
       },
+      "CauseCode": {
+        "enum": [
+          "no_slot",
+          "too_few_slots",
+          "teacher_overload",
+          "audience_overload",
+          "room_kind_shortage",
+          "changes"
+        ],
+        "title": "CauseCode",
+        "type": "string"
+      },
+      "CauseRead": {
+        "description": "A reason why no timetable exists (solver.diagnosis). ``needed`` and ``available`` are\nperiods per week (sessions for a lesson); ``changes`` are positions in a scenario's\nlist of changes: removing any one is enough, or all of them if ``together``.",
+        "properties": {
+          "available": {
+            "default": 0,
+            "title": "Available",
+            "type": "number"
+          },
+          "changes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "code": {
+            "$ref": "#/components/schemas/CauseCode"
+          },
+          "entity": {
+            "title": "Entity",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "needed": {
+            "default": 0,
+            "title": "Needed",
+            "type": "number"
+          },
+          "together": {
+            "default": false,
+            "title": "Together",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "entity",
+          "id"
+        ],
+        "title": "CauseRead",
+        "type": "object"
+      },
       "Change": {
         "properties": {
           "after": {
@@ -609,6 +666,29 @@
         ],
         "title": "Day",
         "type": "string"
+      },
+      "Diagnosis": {
+        "properties": {
+          "causes": {
+            "description": "At most three, the surest first",
+            "items": {
+              "$ref": "#/components/schemas/CauseRead"
+            },
+            "title": "Causes",
+            "type": "array"
+          },
+          "proved": {
+            "description": "The solver proved it impossible (else: time ran out)",
+            "title": "Proved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "proved",
+          "causes"
+        ],
+        "title": "Diagnosis",
+        "type": "object"
       },
       "Edit": {
         "additionalProperties": false,
@@ -4603,6 +4683,16 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "diagnosis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Diagnosis"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "error": {
             "anyOf": [
