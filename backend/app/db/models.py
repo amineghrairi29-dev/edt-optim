@@ -27,6 +27,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     String,
@@ -693,3 +694,46 @@ class PublicLink(Base):
         ForeignKey("app_user.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class EstablishmentBranding(Base):
+    """The charter of an establishment, as the administration typed it (one at most).
+
+    The colours served are computed at read time (app.branding.palette): a colour below AA
+    on a theme is fixed there, never stored. No row: the Zellige defaults.
+    """
+
+    __tablename__ = "establishment_branding"
+    __table_args__ = tuple(
+        CheckConstraint(f"{column} ~ '^#[0-9A-F]{{6}}$'", name=f"{column}_hex")
+        for column in ("primary_color", "secondary_color", "accent_color")
+    )
+
+    establishment_id: Mapped[uuid.UUID] = _establishment_fk()
+    primary_color: Mapped[str] = mapped_column(String(7))
+    secondary_color: Mapped[str] = mapped_column(String(7))
+    accent_color: Mapped[str] = mapped_column(String(7))
+    font_heading: Mapped[str] = mapped_column(String(40))  # app.branding.fonts.FontKey
+    font_text: Mapped[str] = mapped_column(String(40))
+    preset: Mapped[str | None] = mapped_column(String(40))  # the preset it started from
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class EstablishmentLogo(Base):
+    """The logo of an establishment: a PNG re-encoded by app.branding.logo (one at most)."""
+
+    __tablename__ = "establishment_logo"
+    __table_args__ = (
+        CheckConstraint("width BETWEEN 1 AND 1024 AND height BETWEEN 1 AND 1024", name="size"),
+    )
+
+    establishment_id: Mapped[uuid.UUID] = _establishment_fk()
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    sha256: Mapped[str] = mapped_column(String(64))
+    width: Mapped[int]
+    height: Mapped[int]
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
