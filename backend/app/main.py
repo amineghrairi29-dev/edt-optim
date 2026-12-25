@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 
 from app.config import Settings, get_settings
 from app.errors import install_error_handlers
+from app.public.http import install_public_headers, redact_access_log
 from app.routers import (
     auth,
     entities,
@@ -16,6 +17,7 @@ from app.routers import (
     exports,
     instance,
     members,
+    public,
     public_links,
     solves,
     system,
@@ -49,6 +51,7 @@ ROUTERS = (
     terms.router,
     versions.router,
     public_links.router,
+    public.router,
     exports.router,
     system.router,
 )
@@ -62,6 +65,9 @@ PUBLIC_ROUTES = frozenset(
         ("POST", "/auth/signup"),
         ("POST", "/auth/links/inspect"),
         ("POST", "/auth/links/accept"),
+        ("GET", "/public/{token}"),
+        ("GET", "/public/{token}/groups/{group_id}"),
+        ("GET", "/public/{token}/groups/{group_id}/calendar.ics"),
     }
 )
 
@@ -119,6 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if docs else None,
     )
     install_error_handlers(app)
+    install_public_headers(app)
     for router in ROUTERS:
         app.include_router(router)
 
@@ -131,4 +138,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
+redact_access_log()
 app = create_app()

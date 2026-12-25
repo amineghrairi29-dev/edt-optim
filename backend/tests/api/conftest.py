@@ -33,7 +33,7 @@ from app.config import get_settings
 from app.db import models as db
 from app.db.session import get_session
 from app.main import create_app
-from app.routers import auth, exports, solves
+from app.routers import auth, exports, public, solves
 from app.worker_presence import presence_cache
 from tests.conftest import SAMPLES_DIR
 
@@ -148,6 +148,9 @@ def app(
         lambda export_id, payload: exports_sent.append((export_id, payload))
     )
     app.dependency_overrides[auth.get_auth_redis] = lambda: redis.Redis.from_url(
+        redis_url, decode_responses=True
+    )
+    app.dependency_overrides[public.get_public_redis] = lambda: redis.Redis.from_url(
         redis_url, decode_responses=True
     )
     return app
