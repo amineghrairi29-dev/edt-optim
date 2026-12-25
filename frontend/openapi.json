@@ -2355,6 +2355,16 @@
         "title": "Period",
         "type": "object"
       },
+      "Phase": {
+        "enum": [
+          "before",
+          "teaching",
+          "holiday",
+          "after"
+        ],
+        "title": "Phase",
+        "type": "string"
+      },
       "Placement": {
         "description": "A session as the users see it.",
         "properties": {
@@ -2451,6 +2461,509 @@
         "title": "Problem",
         "type": "object"
       },
+      "PublicChange": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPlacement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPlacement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "boolean"
+          },
+          "room_changed": {
+            "title": "Room Changed",
+            "type": "boolean"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "teacher_changed": {
+            "title": "Teacher Changed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "moved",
+          "room_changed",
+          "teacher_changed",
+          "before",
+          "after"
+        ],
+        "title": "PublicChange",
+        "type": "object"
+      },
+      "PublicChanges": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicChange"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "published_at",
+          "items"
+        ],
+        "title": "PublicChanges",
+        "type": "object"
+      },
+      "PublicGroup": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "subgroups": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSubgroup"
+            },
+            "title": "Subgroups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "subgroups"
+        ],
+        "title": "PublicGroup",
+        "type": "object"
+      },
+      "PublicIndex": {
+        "properties": {
+          "establishment": {
+            "title": "Establishment",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PublicGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "term": {
+            "$ref": "#/components/schemas/PublicTerm"
+          }
+        },
+        "required": [
+          "establishment",
+          "term",
+          "groups"
+        ],
+        "title": "PublicIndex",
+        "type": "object"
+      },
+      "PublicLinkRead": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "url": {
+            "description": "The public page of the establishment.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "url",
+          "created_at"
+        ],
+        "title": "PublicLinkRead",
+        "type": "object"
+      },
+      "PublicPeriod": {
+        "properties": {
+          "end": {
+            "format": "time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "PublicPeriod",
+        "type": "object"
+      },
+      "PublicPlacement": {
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/Day"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "integer"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "start_period": {
+            "title": "Start Period",
+            "type": "integer"
+          },
+          "teacher": {
+            "title": "Teacher",
+            "type": "string"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Week"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "start_period",
+          "duration",
+          "week",
+          "room",
+          "teacher"
+        ],
+        "title": "PublicPlacement",
+        "type": "object"
+      },
+      "PublicSession": {
+        "properties": {
+          "audience": {
+            "title": "Audience",
+            "type": "string"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "day": {
+            "$ref": "#/components/schemas/Day"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SessionKind"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "start_period": {
+            "title": "Start Period",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "teacher": {
+            "title": "Teacher",
+            "type": "string"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Week"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "start_period",
+          "duration",
+          "week",
+          "subject",
+          "kind",
+          "room",
+          "teacher",
+          "audience",
+          "colour"
+        ],
+        "title": "PublicSession",
+        "type": "object"
+      },
+      "PublicSubgroup": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PublicSubgroup",
+        "type": "object"
+      },
+      "PublicTeachingWeek": {
+        "properties": {
+          "monday": {
+            "format": "date",
+            "title": "Monday",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "week": {
+            "$ref": "#/components/schemas/Week"
+          }
+        },
+        "required": [
+          "number",
+          "week",
+          "monday"
+        ],
+        "title": "PublicTeachingWeek",
+        "type": "object"
+      },
+      "PublicTerm": {
+        "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "holiday_weeks": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Holiday Weeks",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          }
+        },
+        "required": [
+          "label",
+          "starts_on",
+          "ends_on",
+          "holiday_weeks"
+        ],
+        "title": "PublicTerm",
+        "type": "object"
+      },
+      "PublicTimetable": {
+        "properties": {
+          "calendar": {
+            "title": "Calendar",
+            "type": "boolean"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "establishment": {
+            "title": "Establishment",
+            "type": "string"
+          },
+          "group": {
+            "$ref": "#/components/schemas/PublicGroup"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "subgroup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicSubgroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "term": {
+            "$ref": "#/components/schemas/PublicTerm"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicWeek"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "establishment",
+          "term",
+          "published_at",
+          "group",
+          "subgroup",
+          "days",
+          "periods",
+          "sessions",
+          "week",
+          "changes",
+          "calendar"
+        ],
+        "title": "PublicTimetable",
+        "type": "object"
+      },
+      "PublicWeek": {
+        "description": "Where today falls in the term (``calendar.week_state``).",
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicTeachingWeek"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicTeachingWeek"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "phase",
+          "current",
+          "next"
+        ],
+        "title": "PublicWeek",
+        "type": "object"
+      },
       "PublishRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2472,6 +2985,30 @@
           "expected_published_id"
         ],
         "title": "PublishRequest",
+        "type": "object"
+      },
+      "QrCodesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "group_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Groups to print, in this order; null: every group",
+            "title": "Group Ids"
+          }
+        },
+        "title": "QrCodesRequest",
         "type": "object"
       },
       "Rhythm": {
@@ -4018,6 +4555,29 @@
       "TermCreate": {
         "additionalProperties": false,
         "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "holiday_weeks": {
+            "default": [],
+            "description": "Weeks without classes (any day of each; kept as its Monday). They do not count in the A/B cycle.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 52,
+            "title": "Holiday Weeks",
+            "type": "array"
+          },
           "label": {
             "examples": [
               "2025-2026 S1"
@@ -4053,6 +4613,26 @@
             "title": "Created At",
             "type": "string"
           },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "holiday_weeks": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Holiday Weeks",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -4079,6 +4659,8 @@
           "id",
           "label",
           "starts_on",
+          "ends_on",
+          "holiday_weeks",
           "created_at"
         ],
         "title": "TermRead",
@@ -4087,6 +4669,35 @@
       "TermUpdate": {
         "additionalProperties": false,
         "properties": {
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "holiday_weeks": {
+            "anyOf": [
+              {
+                "description": "Weeks without classes (any day of each; kept as its Monday). They do not count in the A/B cycle.",
+                "items": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "maxItems": 52,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday Weeks"
+          },
           "label": {
             "anyOf": [
               {
@@ -8122,6 +8733,437 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/public-link": {
+      "delete": {
+        "operationId": "revoke_public_link_establishments__establishment_id__public_link_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Revoke the public link",
+        "tags": [
+          "public"
+        ]
+      },
+      "get": {
+        "operationId": "read_public_link_establishments__establishment_id__public_link_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLinkRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "The public link (404 `no_public_link` when there is none)",
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "description": "A new token: the previous link, and the QR codes printed with it, stop working at once.",
+        "operationId": "regenerate_public_link_establishments__establishment_id__public_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLinkRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Create or regenerate the public link",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/public-link/qr-codes": {
+      "post": {
+        "description": "One A4 page per group of the published timetable (all of them, or `group_ids` in this order), in French and Arabic. A job of the export worker: follow and download it as any export. 409 `nothing_published`.",
+        "operationId": "print_qr_codes_establishments__establishment_id__public_link_qr_codes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrCodesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "503": {
+            "description": "Task queue unreachable"
+          }
+        },
+        "summary": "Print the QR codes of the groups (PDF)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/public-link/qr.svg": {
+      "get": {
+        "operationId": "public_link_qr_establishments__establishment_id__public_link_qr_svg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "QR code of the public link, or of one group's page",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/rooms": {
       "get": {
         "operationId": "list_rooms_establishments__establishment_id__rooms_get",
@@ -12134,7 +13176,7 @@
             "description": "Invalid data"
           }
         },
-        "summary": "Rename a term or change its start",
+        "summary": "Rename a term or change its calendar",
         "tags": [
           "terms"
         ]
@@ -13807,6 +14849,330 @@
           "system"
         ]
       }
+    },
+    "/public/{token}": {
+      "get": {
+        "operationId": "public_index_public__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests from this IP"
+          }
+        },
+        "summary": "The establishment's public page: its term and groups",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/{token}/groups/{group_id}": {
+      "get": {
+        "description": "Its sessions, where today falls in the term (week A or B, holidays) and what changed for it at the last publication.",
+        "operationId": "public_group_public__token__groups__group_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subgroup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subgroup"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTimetable"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests from this IP"
+          }
+        },
+        "summary": "The published timetable of a group (or of one of its subgroups)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/{token}/groups/{group_id}/calendar.ics": {
+      "get": {
+        "description": "Every dated session of the published terms that have a start and an end (holiday weeks skipped, A/B counted on teaching weeks). Updated at each publication.",
+        "operationId": "public_calendar_public__token__groups__group_id__calendar_ics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subgroup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subgroup"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests from this IP"
+          }
+        },
+        "summary": "Calendar subscription of a group (or of one of its subgroups)",
+        "tags": [
+          "public"
+        ]
+      }
     }
   },
   "tags": [
@@ -13865,6 +15231,10 @@
     {
       "description": "Versions d'un emploi du temps : brouillon, publication (une par semestre), modifications manuelles journalisées, changements entre deux versions.",
       "name": "versions"
+    },
+    {
+      "description": "Pages publiques des étudiants, sans compte : lien à jeton par établissement (révocable), emploi du temps publié par groupe, abonnement calendrier.",
+      "name": "public"
     },
     {
       "description": "Export d'un emploi du temps en PDF ou en Excel (job du worker d'export).",

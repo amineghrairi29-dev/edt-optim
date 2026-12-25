@@ -7,6 +7,8 @@ export const TERM: Term = {
   id: "t1",
   label: "2025-2026 S1",
   starts_on: "2025-09-15",
+  ends_on: null,
+  holiday_weeks: [],
   created_at: "2025-09-01T08:00:00Z",
 };
 

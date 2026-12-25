@@ -43,7 +43,7 @@ export function NewTermDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     create.mutate(
-      { label, starts_on: startsOn || null },
+      { label, starts_on: startsOn || null, holiday_weeks: [] },
       {
         onSuccess: (term) => {
           setLabel("");

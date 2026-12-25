@@ -513,6 +513,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/establishments/{establishment_id}/public-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public link (404 `no_public_link` when there is none) */
+        get: operations["read_public_link_establishments__establishment_id__public_link_get"];
+        put?: never;
+        /**
+         * Create or regenerate the public link
+         * @description A new token: the previous link, and the QR codes printed with it, stop working at once.
+         */
+        post: operations["regenerate_public_link_establishments__establishment_id__public_link_post"];
+        /** Revoke the public link */
+        delete: operations["revoke_public_link_establishments__establishment_id__public_link_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/public-link/qr-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print the QR codes of the groups (PDF)
+         * @description One A4 page per group of the published timetable (all of them, or `group_ids` in this order), in French and Arabic. A job of the export worker: follow and download it as any export. 409 `nothing_published`.
+         */
+        post: operations["print_qr_codes_establishments__establishment_id__public_link_qr_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/public-link/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** QR code of the public link, or of one group's page */
+        get: operations["public_link_qr_establishments__establishment_id__public_link_qr_svg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/rooms": {
         parameters: {
             query?: never;
@@ -981,7 +1040,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename a term or change its start */
+        /** Rename a term or change its calendar */
         patch: operations["update_term_establishments__establishment_id__terms__term_id__patch"];
         trace?: never;
     };
@@ -1241,6 +1300,63 @@ export interface paths {
          * @description `ok`: everything answers. `degraded` (200): the API works but a worker is missing, so solves or exports wait. `down` (503): the database or Redis does not answer. Workers are seen through their heartbeats in Redis (up to 30 s late, cached 5 s).
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The establishment's public page: its term and groups */
+        get: operations["public_index_public__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/{token}/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The published timetable of a group (or of one of its subgroups)
+         * @description Its sessions, where today falls in the term (week A or B, holidays) and what changed for it at the last publication.
+         */
+        get: operations["public_group_public__token__groups__group_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/{token}/groups/{group_id}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar subscription of a group (or of one of its subgroups)
+         * @description Every dated session of the published terms that have a start and an end (holiday weeks skipped, A/B counted on teaching weeks). Updated at each publication.
+         */
+        get: operations["public_calendar_public__token__groups__group_id__calendar_ics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2248,6 +2364,11 @@ export interface components {
             starts_block: boolean;
         };
         /**
+         * Phase
+         * @enum {string}
+         */
+        Phase: "before" | "teaching" | "holiday" | "after";
+        /**
          * Placement
          * @description A session as the users see it.
          */
@@ -2290,6 +2411,174 @@ export interface components {
              */
             type: string;
         };
+        /** PublicChange */
+        PublicChange: {
+            after: components["schemas"]["PublicPlacement"] | null;
+            before: components["schemas"]["PublicPlacement"] | null;
+            kind: components["schemas"]["ChangeKind"];
+            /** Moved */
+            moved: boolean;
+            /** Room Changed */
+            room_changed: boolean;
+            /** Subject */
+            subject: string;
+            /** Teacher Changed */
+            teacher_changed: boolean;
+        };
+        /** PublicChanges */
+        PublicChanges: {
+            /** Items */
+            items: components["schemas"]["PublicChange"][];
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+        };
+        /** PublicGroup */
+        PublicGroup: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Subgroups */
+            subgroups: components["schemas"]["PublicSubgroup"][];
+        };
+        /** PublicIndex */
+        PublicIndex: {
+            /** Establishment */
+            establishment: string;
+            /** Groups */
+            groups: components["schemas"]["PublicGroup"][];
+            term: components["schemas"]["PublicTerm"];
+        };
+        /** PublicLinkRead */
+        PublicLinkRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Token */
+            token: string;
+            /**
+             * Url
+             * @description The public page of the establishment.
+             */
+            url: string;
+        };
+        /** PublicPeriod */
+        PublicPeriod: {
+            /**
+             * End
+             * Format: time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: time
+             */
+            start: string;
+        };
+        /** PublicPlacement */
+        PublicPlacement: {
+            day: components["schemas"]["Day"];
+            /** Duration */
+            duration: number;
+            /** Room */
+            room: string;
+            /** Start Period */
+            start_period: number;
+            /** Teacher */
+            teacher: string;
+            week: components["schemas"]["Week"] | null;
+        };
+        /** PublicSession */
+        PublicSession: {
+            /** Audience */
+            audience: string;
+            /** Colour */
+            colour: string | null;
+            day: components["schemas"]["Day"];
+            /** Duration */
+            duration: number;
+            kind: components["schemas"]["SessionKind"];
+            /** Room */
+            room: string;
+            /** Start Period */
+            start_period: number;
+            /** Subject */
+            subject: string;
+            /** Teacher */
+            teacher: string;
+            week: components["schemas"]["Week"] | null;
+        };
+        /** PublicSubgroup */
+        PublicSubgroup: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PublicTeachingWeek */
+        PublicTeachingWeek: {
+            /**
+             * Monday
+             * Format: date
+             */
+            monday: string;
+            /** Number */
+            number: number;
+            week: components["schemas"]["Week"];
+        };
+        /** PublicTerm */
+        PublicTerm: {
+            /** Ends On */
+            ends_on: string | null;
+            /** Holiday Weeks */
+            holiday_weeks: string[];
+            /** Label */
+            label: string;
+            /** Starts On */
+            starts_on: string | null;
+        };
+        /** PublicTimetable */
+        PublicTimetable: {
+            /** Calendar */
+            calendar: boolean;
+            changes: components["schemas"]["PublicChanges"] | null;
+            /** Days */
+            days: components["schemas"]["Day"][];
+            /** Establishment */
+            establishment: string;
+            group: components["schemas"]["PublicGroup"];
+            /** Periods */
+            periods: components["schemas"]["PublicPeriod"][];
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Sessions */
+            sessions: components["schemas"]["PublicSession"][];
+            subgroup: components["schemas"]["PublicSubgroup"] | null;
+            term: components["schemas"]["PublicTerm"];
+            week: components["schemas"]["PublicWeek"] | null;
+        };
+        /**
+         * PublicWeek
+         * @description Where today falls in the term (``calendar.week_state``).
+         */
+        PublicWeek: {
+            current: components["schemas"]["PublicTeachingWeek"] | null;
+            next: components["schemas"]["PublicTeachingWeek"] | null;
+            phase: components["schemas"]["Phase"];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+        };
         /** PublishRequest */
         PublishRequest: {
             /**
@@ -2297,6 +2586,14 @@ export interface components {
              * @description The term's published version as the user saw it (null: none). If another one was published since, 409 `published_changed`.
              */
             expected_published_id: string | null;
+        };
+        /** QrCodesRequest */
+        QrCodesRequest: {
+            /**
+             * Group Ids
+             * @description Groups to print, in this order; null: every group
+             */
+            group_ids?: string[] | null;
         };
         /**
          * Rhythm
@@ -2959,6 +3256,14 @@ export interface components {
         };
         /** TermCreate */
         TermCreate: {
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * Holiday Weeks
+             * @description Weeks without classes (any day of each; kept as its Monday). They do not count in the A/B cycle.
+             * @default []
+             */
+            holiday_weeks: string[];
             /**
              * Label
              * @example 2025-2026 S1
@@ -2974,6 +3279,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Ends On */
+            ends_on: string | null;
+            /** Holiday Weeks */
+            holiday_weeks: string[];
             /**
              * Id
              * Format: uuid
@@ -2986,6 +3295,10 @@ export interface components {
         };
         /** TermUpdate */
         TermUpdate: {
+            /** Ends On */
+            ends_on?: string | null;
+            /** Holiday Weeks */
+            holiday_weeks?: string[] | null;
             /** Label */
             label?: string | null;
             /** Starts On */
@@ -5828,6 +6141,352 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkCreated"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_public_link_establishments__establishment_id__public_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLinkRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    regenerate_public_link_establishments__establishment_id__public_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLinkRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_public_link_establishments__establishment_id__public_link_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    print_qr_codes_establishments__establishment_id__public_link_qr_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrCodesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJob"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Task queue unreachable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_link_qr_establishments__establishment_id__public_link_qr_svg_get: {
+        parameters: {
+            query?: {
+                group_id?: string | null;
+            };
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
                 };
             };
             /** @description Not signed in, or the session expired */
@@ -10004,6 +10663,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    public_index_public__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicIndex"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    public_group_public__token__groups__group_id__get: {
+        parameters: {
+            query?: {
+                subgroup?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTimetable"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    public_calendar_public__token__groups__group_id__calendar_ics_get: {
+        parameters: {
+            query?: {
+                subgroup?: string | null;
+            };
+            header?: never;
+            path: {
+                token: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": unknown;
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
