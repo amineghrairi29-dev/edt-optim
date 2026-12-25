@@ -263,6 +263,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/establishments/{establishment_id}/excel/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a previewed Excel workbook
+         * @description Writes the `instance` of a preview exactly as `POST .../import` does (422, 409 unless `replace=true`) and, in the same transaction, remembers the group-name decisions: accepted ones are applied at the next imports, refused ones are not proposed again.
+         */
+        post: operations["import_excel_establishments__establishment_id__excel_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/excel/preview": {
         parameters: {
             query?: never;
@@ -274,7 +294,7 @@ export interface paths {
         put?: never;
         /**
          * Preview the import of an Excel workbook
-         * @description Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns the Instance it holds, with every error and warning located on its sheet, row and column. **Nothing is written**: confirm with `POST .../import` and the returned `instance`. Invalid content is a normal answer (200, `valid: false`); a file that is not a workbook is refused (413, 415, 422).
+         * @description Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns the Instance it holds, with every error and warning located on its sheet, row and column, and proposals on the group names (`naming`). **Nothing is written**: confirm with `POST .../excel/import`, the returned `instance` and the decisions. Without a `naming` field the decisions remembered for the establishment are applied; with one, exactly those. Invalid content is a normal answer (200, `valid: false`); a file that is not a workbook is refused (413, 415, 422).
          */
         post: operations["preview_establishments__establishment_id__excel_preview_post"];
         delete?: never;
@@ -376,6 +396,46 @@ export interface paths {
         put: operations["put_grid_establishments__establishment_id__grid_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/group-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the remembered group-name decisions
+         * @description Decisions of earlier Excel imports (admins): accepted ones are applied at the next imports, refused ones are not proposed again.
+         */
+        get: operations["list_group_aliases_establishments__establishment_id__group_aliases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/group-aliases/{alias_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget a group-name decision
+         * @description The next imports propose it again.
+         */
+        delete: operations["delete_group_alias_establishments__establishment_id__group_aliases__alias_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1484,6 +1544,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AliasChoice */
+        AliasChoice: {
+            /**
+             * Group Id
+             * @description The group it means
+             */
+            group_id: string;
+            /**
+             * Spelling
+             * @description As written: a group id or a reference
+             */
+            spelling: string;
+        };
+        /** AliasRead */
+        AliasRead: {
+            confidence: components["schemas"]["Confidence"];
+            /**
+             * In Groups Sheet
+             * @description A second row of the Groups sheet
+             */
+            in_groups_sheet: boolean;
+            /**
+             * Known
+             * @description Accepted at an earlier import
+             */
+            known: boolean;
+            /** Spelling */
+            spelling: string;
+        };
         /**
          * Assignment
          * @description One placed session: lesson ``lesson_id``, its ``session_index``-th session.
@@ -1658,6 +1747,11 @@ export interface components {
          * @enum {string}
          */
         ColorRole: "primary" | "secondary" | "accent";
+        /**
+         * Confidence
+         * @enum {string}
+         */
+        Confidence: "sure" | "probable";
         /**
          * Criterion
          * @enum {string}
@@ -1946,6 +2040,18 @@ export interface components {
              */
             unavailable: number;
         };
+        /** ExcelImport */
+        ExcelImport: {
+            /**
+             * Instance
+             * @description The `instance` of the preview
+             */
+            instance: {
+                [key: string]: unknown;
+            };
+            /** @description The decisions of the preview, remembered for the next imports */
+            naming?: components["schemas"]["NamingChoices"];
+        };
         /**
          * ExcelPreview
          * @description What an import would write. Nothing is stored: confirm with ``POST .../import``.
@@ -1956,6 +2062,8 @@ export interface components {
             errors?: components["schemas"]["SheetIssue"][];
             /** @description Set when valid */
             instance?: components["schemas"]["Instance"] | null;
+            /** @description Proposals on the group names, and the decisions applied to this preview */
+            naming?: components["schemas"]["NamingReport"];
             /** Valid */
             valid: boolean;
             /**
@@ -2096,6 +2204,44 @@ export interface components {
              * @default []
              */
             unavailable: components["schemas"]["TimeSlot"][];
+        };
+        /**
+         * GroupAliasRead
+         * @description A remembered decision. Names are keys (casefolded, accents and separators removed).
+         */
+        GroupAliasRead: {
+            /**
+             * Alias Key
+             * @description alias: the spelling
+             */
+            alias_key: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            decision: components["schemas"]["NamingDecision"];
+            /**
+             * Group Key
+             * @description alias: the group it means (or not)
+             */
+            group_key: string | null;
+            /**
+             * Group Keys
+             * @description section: its groups
+             */
+            group_keys: string[] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["NamingKind"];
+            /**
+             * Section Name
+             * @description section: its name (accepted)
+             */
+            section_name: string | null;
         };
         /**
          * GroupUpdate
@@ -2531,6 +2677,40 @@ export interface components {
             /** Num Variables */
             num_variables: number;
         };
+        /**
+         * NamingChoices
+         * @description The administration's decisions on the proposals. A proposal in neither list is not
+         *     decided: nothing is applied or remembered for it.
+         */
+        NamingChoices: {
+            /** Aliases */
+            aliases?: components["schemas"]["AliasChoice"][];
+            /** Refused Aliases */
+            refused_aliases?: components["schemas"]["AliasChoice"][];
+            /** Refused Sections */
+            refused_sections?: string[][];
+            /** Sections */
+            sections?: components["schemas"]["SectionChoice"][];
+        };
+        /**
+         * NamingDecision
+         * @enum {string}
+         */
+        NamingDecision: "accepted" | "refused";
+        /**
+         * NamingKind
+         * @enum {string}
+         */
+        NamingKind: "alias" | "section";
+        /** NamingReport */
+        NamingReport: {
+            /** @description The decisions applied to this preview */
+            applied?: components["schemas"]["NamingChoices"];
+            /** Same Group */
+            same_group?: components["schemas"]["SameGroupRead"][];
+            /** Sections */
+            sections?: components["schemas"]["SectionProposalRead"][];
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -2861,6 +3041,11 @@ export interface components {
             group_ids?: string[] | null;
         };
         /**
+         * Reason
+         * @enum {string}
+         */
+        Reason: "shared_lectures" | "same_track";
+        /**
          * Rhythm
          * @description A line of the rhythm table: ``volume_h`` hours per semester, for sessions of one
          *     period, are held as ``sessions_per_week`` weekly sessions and ``fortnightly_sessions``
@@ -2923,6 +3108,15 @@ export interface components {
             /** Unavailable */
             unavailable?: components["schemas"]["TimeSlot"][] | null;
         };
+        /** SameGroupRead */
+        SameGroupRead: {
+            /** Aliases */
+            aliases: components["schemas"]["AliasRead"][];
+            /** Group Id */
+            group_id: string;
+            /** Group Name */
+            group_name: string;
+        };
         /**
          * ScoreReport
          * @description ``total`` covers the whole cycle (week A + week B once there are fortnightly
@@ -2956,6 +3150,47 @@ export interface components {
              * @default []
              */
             unavailable: components["schemas"]["TimeSlot"][];
+        };
+        /** SectionChoice */
+        SectionChoice: {
+            /** Groups */
+            groups: string[];
+            /** Name */
+            name: string;
+            reason: components["schemas"]["Reason"];
+        };
+        /** SectionOptionRead */
+        SectionOptionRead: {
+            /** Groups */
+            groups: string[];
+            /** Name */
+            name: string;
+            reason: components["schemas"]["Reason"];
+            /**
+             * Shared
+             * @description Shared lectures inside these groups
+             */
+            shared: number;
+        };
+        /** SectionProposalRead */
+        SectionProposalRead: {
+            /** @description From the shared lectures */
+            by_lectures: components["schemas"]["SectionOptionRead"] | null;
+            /**
+             * By Names
+             * @description From the names (two groups or more)
+             */
+            by_names: components["schemas"]["SectionOptionRead"][];
+            /**
+             * Conflict
+             * @description Both sides, which disagree: the admin chooses
+             */
+            conflict: boolean;
+            /**
+             * Known
+             * @description One option was accepted at an earlier import
+             */
+            known: boolean;
         };
         /**
          * SectionUpdate
@@ -5207,6 +5442,80 @@ export interface operations {
             };
         };
     };
+    import_excel_establishments__establishment_id__excel_import_post: {
+        parameters: {
+            query?: {
+                /** @description Replace the existing data */
+                replace?: boolean;
+            };
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcelImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportSummary"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     preview_establishments__establishment_id__excel_preview_post: {
         parameters: {
             query?: never;
@@ -5221,6 +5530,8 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /** @description Group-name decisions (NamingChoices, as JSON). Left out: the decisions remembered for the establishment. */
+                    naming?: string;
                 };
             };
         };
@@ -5669,6 +5980,139 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimeGrid"];
                 };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_group_aliases_establishments__establishment_id__group_aliases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupAliasRead"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_group_alias_establishments__establishment_id__group_aliases__alias_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the session expired */
             401: {

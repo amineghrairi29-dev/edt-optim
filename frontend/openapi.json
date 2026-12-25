@@ -1,6 +1,60 @@
 {
   "components": {
     "schemas": {
+      "AliasChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "description": "The group it means",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Group Id",
+            "type": "string"
+          },
+          "spelling": {
+            "description": "As written: a group id or a reference",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Spelling",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spelling",
+          "group_id"
+        ],
+        "title": "AliasChoice",
+        "type": "object"
+      },
+      "AliasRead": {
+        "properties": {
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence"
+          },
+          "in_groups_sheet": {
+            "description": "A second row of the Groups sheet",
+            "title": "In Groups Sheet",
+            "type": "boolean"
+          },
+          "known": {
+            "description": "Accepted at an earlier import",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "spelling": {
+            "title": "Spelling",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spelling",
+          "confidence",
+          "in_groups_sheet",
+          "known"
+        ],
+        "title": "AliasRead",
+        "type": "object"
+      },
       "Assignment": {
         "additionalProperties": false,
         "description": "One placed session: lesson ``lesson_id``, its ``session_index``-th session.\n\nWeekly sessions come first (``week`` None: held in every week), then the fortnightly\nones (``week`` A or B: held in that week of the two-week cycle only).",
@@ -427,6 +481,14 @@
           "accent"
         ],
         "title": "ColorRole",
+        "type": "string"
+      },
+      "Confidence": {
+        "enum": [
+          "sure",
+          "probable"
+        ],
+        "title": "Confidence",
         "type": "string"
       },
       "Criterion": {
@@ -1159,6 +1221,26 @@
         "title": "ExcelCounts",
         "type": "object"
       },
+      "ExcelImport": {
+        "additionalProperties": false,
+        "properties": {
+          "instance": {
+            "additionalProperties": true,
+            "description": "The `instance` of the preview",
+            "title": "Instance",
+            "type": "object"
+          },
+          "naming": {
+            "$ref": "#/components/schemas/NamingChoices",
+            "description": "The decisions of the preview, remembered for the next imports"
+          }
+        },
+        "required": [
+          "instance"
+        ],
+        "title": "ExcelImport",
+        "type": "object"
+      },
       "ExcelPreview": {
         "description": "What an import would write. Nothing is stored: confirm with ``POST .../import``.",
         "properties": {
@@ -1182,6 +1264,10 @@
               }
             ],
             "description": "Set when valid"
+          },
+          "naming": {
+            "$ref": "#/components/schemas/NamingReport",
+            "description": "Proposals on the group names, and the decisions applied to this preview"
           },
           "valid": {
             "title": "Valid",
@@ -1481,6 +1567,90 @@
           "section_id"
         ],
         "title": "Group",
+        "type": "object"
+      },
+      "GroupAliasRead": {
+        "description": "A remembered decision. Names are keys (casefolded, accents and separators removed).",
+        "properties": {
+          "alias_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "alias: the spelling",
+            "title": "Alias Key"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/NamingDecision"
+          },
+          "group_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "alias: the group it means (or not)",
+            "title": "Group Key"
+          },
+          "group_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "section: its groups",
+            "title": "Group Keys"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NamingKind"
+          },
+          "section_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "section: its name (accepted)",
+            "title": "Section Name"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "decision",
+          "alias_key",
+          "group_key",
+          "group_keys",
+          "section_name",
+          "created_at"
+        ],
+        "title": "GroupAliasRead",
         "type": "object"
       },
       "GroupUpdate": {
@@ -2499,6 +2669,91 @@
         "title": "ModelStats",
         "type": "object"
       },
+      "NamingChoices": {
+        "additionalProperties": false,
+        "description": "The administration's decisions on the proposals. A proposal in neither list is not\ndecided: nothing is applied or remembered for it.",
+        "properties": {
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasChoice"
+            },
+            "maxItems": 2000,
+            "title": "Aliases",
+            "type": "array"
+          },
+          "refused_aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasChoice"
+            },
+            "maxItems": 2000,
+            "title": "Refused Aliases",
+            "type": "array"
+          },
+          "refused_sections": {
+            "items": {
+              "items": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxItems": 500,
+            "title": "Refused Sections",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionChoice"
+            },
+            "maxItems": 500,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "title": "NamingChoices",
+        "type": "object"
+      },
+      "NamingDecision": {
+        "enum": [
+          "accepted",
+          "refused"
+        ],
+        "title": "NamingDecision",
+        "type": "string"
+      },
+      "NamingKind": {
+        "enum": [
+          "alias",
+          "section"
+        ],
+        "title": "NamingKind",
+        "type": "string"
+      },
+      "NamingReport": {
+        "properties": {
+          "applied": {
+            "$ref": "#/components/schemas/NamingChoices",
+            "description": "The decisions applied to this preview"
+          },
+          "same_group": {
+            "items": {
+              "$ref": "#/components/schemas/SameGroupRead"
+            },
+            "title": "Same Group",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionProposalRead"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "title": "NamingReport",
+        "type": "object"
+      },
       "PasswordChange": {
         "additionalProperties": false,
         "properties": {
@@ -3408,6 +3663,14 @@
         "title": "QrCodesRequest",
         "type": "object"
       },
+      "Reason": {
+        "enum": [
+          "shared_lectures",
+          "same_track"
+        ],
+        "title": "Reason",
+        "type": "string"
+      },
       "Rhythm": {
         "additionalProperties": false,
         "description": "A line of the rhythm table: ``volume_h`` hours per semester, for sessions of one\nperiod, are held as ``sessions_per_week`` weekly sessions and ``fortnightly_sessions``\nfortnightly ones. ``to_confirm`` marks lines computed rather than observed.",
@@ -3565,6 +3828,32 @@
         "title": "RoomUpdate",
         "type": "object"
       },
+      "SameGroupRead": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasRead"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "group_name": {
+            "title": "Group Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "group_name",
+          "aliases"
+        ],
+        "title": "SameGroupRead",
+        "type": "object"
+      },
       "ScoreReport": {
         "additionalProperties": false,
         "description": "``total`` covers the whole cycle (week A + week B once there are fortnightly\nsessions) and equals the solver's objective at an optimum. Show ``per_week``: the\naverage over the ``weeks`` of the cycle, comparable with one-week timetables.",
@@ -3636,6 +3925,110 @@
           "name"
         ],
         "title": "Section",
+        "type": "object"
+      },
+      "SectionChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 2,
+            "title": "Groups",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          }
+        },
+        "required": [
+          "name",
+          "groups",
+          "reason"
+        ],
+        "title": "SectionChoice",
+        "type": "object"
+      },
+      "SectionOptionRead": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "shared": {
+            "description": "Shared lectures inside these groups",
+            "title": "Shared",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "groups",
+          "reason",
+          "shared"
+        ],
+        "title": "SectionOptionRead",
+        "type": "object"
+      },
+      "SectionProposalRead": {
+        "properties": {
+          "by_lectures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionOptionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the shared lectures"
+          },
+          "by_names": {
+            "description": "From the names (two groups or more)",
+            "items": {
+              "$ref": "#/components/schemas/SectionOptionRead"
+            },
+            "title": "By Names",
+            "type": "array"
+          },
+          "conflict": {
+            "description": "Both sides, which disagree: the admin chooses",
+            "title": "Conflict",
+            "type": "boolean"
+          },
+          "known": {
+            "description": "One option was accepted at an earlier import",
+            "title": "Known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "by_lectures",
+          "by_names",
+          "conflict",
+          "known"
+        ],
+        "title": "SectionProposalRead",
         "type": "object"
       },
       "SectionUpdate": {
@@ -7341,9 +7734,115 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/excel/import": {
+      "post": {
+        "description": "Writes the `instance` of a preview exactly as `POST .../import` does (422, 409 unless `replace=true`) and, in the same transaction, remembers the group-name decisions: accepted ones are applied at the next imports, refused ones are not proposed again.",
+        "operationId": "import_excel_establishments__establishment_id__excel_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Replace the existing data",
+            "in": "query",
+            "name": "replace",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Replace the existing data",
+              "title": "Replace",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcelImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Import a previewed Excel workbook",
+        "tags": [
+          "excel"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/excel/preview": {
       "post": {
-        "description": "Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns the Instance it holds, with every error and warning located on its sheet, row and column. **Nothing is written**: confirm with `POST .../import` and the returned `instance`. Invalid content is a normal answer (200, `valid: false`); a file that is not a workbook is refused (413, 415, 422).",
+        "description": "Reads an .xlsx file (5 MB at most, 2000 data rows per sheet) and returns the Instance it holds, with every error and warning located on its sheet, row and column, and proposals on the group names (`naming`). **Nothing is written**: confirm with `POST .../excel/import`, the returned `instance` and the decisions. Without a `naming` field the decisions remembered for the establishment are applied; with one, exactly those. Invalid content is a normal answer (200, `valid: false`); a file that is not a workbook is refused (413, 415, 422).",
         "operationId": "preview_establishments__establishment_id__excel_preview_post",
         "parameters": [
           {
@@ -7364,6 +7863,10 @@
                 "properties": {
                   "file": {
                     "format": "binary",
+                    "type": "string"
+                  },
+                  "naming": {
+                    "description": "Group-name decisions (NamingChoices, as JSON). Left out: the decisions remembered for the establishment.",
                     "type": "string"
                   }
                 },
@@ -8028,6 +8531,181 @@
         "summary": "Replace the time grid",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/group-aliases": {
+      "get": {
+        "description": "Decisions of earlier Excel imports (admins): accepted ones are applied at the next imports, refused ones are not proposed again.",
+        "operationId": "list_group_aliases_establishments__establishment_id__group_aliases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupAliasRead"
+                  },
+                  "title": "Response List Group Aliases Establishments  Establishment Id  Group Aliases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "List the remembered group-name decisions",
+        "tags": [
+          "excel"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/group-aliases/{alias_id}": {
+      "delete": {
+        "description": "The next imports propose it again.",
+        "operationId": "delete_group_alias_establishments__establishment_id__group_aliases__alias_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alias_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alias Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Forget a group-name decision",
+        "tags": [
+          "excel"
         ]
       }
     },
@@ -16516,7 +17194,7 @@
       "name": "instance"
     },
     {
-      "description": "Modèle Excel, export et aperçu d'un import (rien n'est écrit).",
+      "description": "Modèle Excel, export, aperçu d'un import (rien n'est écrit), import avec les décisions sur les noms de groupes, mémorisées par établissement.",
       "name": "excel"
     },
     {
