@@ -83,6 +83,7 @@ export function PublicLinkPanel({ establishmentId: e }: { establishmentId: strin
             <p className="label-caps">{t("link")}</p>
             <p
               data-public-url
+              dir="ltr"
               className="rounded-md bg-surface-2 px-3 py-2 font-mono text-[13px] break-all select-all"
             >
               {link.data.url}

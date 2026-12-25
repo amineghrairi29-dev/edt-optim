@@ -32,7 +32,10 @@ describe("PublicLinkPanel", () => {
     routes.unshift({ path: L, body: LINK });
     await userEvent.click(screen.getByRole("button", { name: "Créer le lien public" }));
 
-    expect(await screen.findByText(LINK.url)).toHaveAttribute("data-public-url");
+    const shown = await screen.findByText(LINK.url);
+    expect(shown).toHaveAttribute("data-public-url");
+    // A URL reads left to right, in Arabic too.
+    expect(shown).toHaveAttribute("dir", "ltr");
     expect(calls.filter((c) => c.method === "POST" && c.url === L)).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Ouvrir" })).toHaveAttribute("href", LINK.url);
     expect(
