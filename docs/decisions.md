@@ -1494,3 +1494,52 @@ appliqué sans la décision de l'administration**.
 - Import Excel seulement. L'import JSON (notre format) et `pdf_extract` ne changent pas.
 - **CRESUS** : aucun export réel, rien de codé. Format d'entrée proposé dans
   `docs/cresus-format.md`, à demander à l'établissement.
+
+## 2026-12-26 — Scénarios what-if et tableau de bord (phase D, item 1)
+
+Question posée : « que se passe-t-il si on retire une salle, si un enseignant n'est plus
+disponible le lundi, si on ouvre le samedi matin ? » Un scénario y répond sans toucher aux
+données de l'établissement.
+
+### Le scénario
+- Une **base figée** : la version publiée du semestre (ou un brouillon choisi), copiée à la
+  création. Ni les données vivantes ni la version ne sont modifiées.
+- Une liste de **changements nommés**, typés (`solver.scenario`) : ajouter / retirer une
+  salle, indisponibilité d'un enseignant, fermer / ouvrir un créneau (un jour hors grille
+  est ajouté), changer un poids, ajouter un groupe « comme le groupe X » (même section,
+  sous-groupes et cours copiés, mêmes enseignants ; ids suffixés par celui du groupe).
+- `apply_changes` travaille sur une copie ; un changement inapplicable (id inconnu ou
+  pris) est signalé avec sa position et ignoré ; le résultat est validé comme toute
+  Instance (ex. une section plus grande sans amphi assez grand est refusée tout de suite).
+- Les changements restent modifiables après un calcul : les anciens résultats sont gardés
+  et marqués « obsolète ».
+
+### Comparaison équitable : le témoin
+- Comparer un scénario re-résolu à la version publiée (modifiée à la main, autre run) n'est
+  pas équitable : un scénario paraîtrait meilleur parce que le solveur repart de zéro.
+- Chaque scénario est comparé à un **témoin** : la même base, sans changement, résolue avec
+  la même durée. Le témoin est calculé une fois par base figée et par durée, puis réutilisé.
+- La version publiée est affichée à titre d'information, dans une colonne séparée.
+- **Bruit** : deux runs identiques diffèrent de 2 à 3 %. Un écart relatif sous le seuil
+  (`SCENARIO_NOISE_THRESHOLD`, défaut 0,03) est affiché « écart non significatif ». L'écart
+  est rapporté à la valeur du témoin, au moins 1 (un compte qui passe de 0 à 2 compte).
+- Indicateurs (`solver.metrics`, communs avec le rapport de l'école étudiée) : score, trous par étudiant,
+  trous par enseignant, jours de présence (enseignants, étudiants), séances tardives,
+  samedi ; l'occupation des salles est affichée sans verdict (retirer une salle l'augmente
+  mécaniquement). Calculés à la lecture, non stockés.
+
+### Infaisabilité expliquée, sans LLM
+- Contrôles avant calcul (des comptes) ; si CP-SAT prouve l'infaisabilité, un noyau
+  d'hypothèses sur des familles de contraintes, traduit en phrases simples ; trois causes
+  au plus, noyau non minimisé en V1.
+- Temps écoulé sans solution : « aucune solution trouvée dans le temps donné », jamais
+  « impossible ».
+
+### Calculs, accès, brouillon
+- Un seul calcul actif par établissement, scénario ou non (index unique existant).
+- Lecteurs : lecture du tableau de bord et des scénarios ; admins : création et calculs.
+- Un scénario appartient à un semestre (supprimé avec lui).
+- Un scénario devient un brouillon par le flux existant (`POST .../versions` avec le
+  `run_id`). Le brouillon garde l'instance du scénario. **Publication protégée** : si la
+  version dépend de changements absents des données (ex. une salle ajoutée qui n'existe
+  pas), la publication affiche ces changements et exige une confirmation explicite.

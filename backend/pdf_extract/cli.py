@@ -23,12 +23,10 @@ from pathlib import Path
 from pdf_extract.anonymize import Pseudonyms
 from pdf_extract.build import Built, Exclusion, build
 from pdf_extract.compare import (
-    Metrics,
     Run,
     busiest_teacher,
     comparison_table,
     criteria_lines,
-    metrics,
     prudent,
     seeds_table,
     timetable,
@@ -39,6 +37,7 @@ from pdf_extract.compare import (
 )
 from pdf_extract.extract import extract
 from solver.cpsat import solve
+from solver.metrics import Metrics, metrics
 from solver.models import Instance
 from solver.result import SolveResult
 from solver.score import score

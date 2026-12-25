@@ -17,12 +17,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
 from statistics import mean
 
-from solver.models import Day, Instance, TimeSlot, Week
+from solver.metrics import Metrics
+from solver.models import Day, Instance, TimeSlot
 from solver.result import Assignment, ScoreReport
 from solver.score import score
 from solver.verify import Violation, reach
-
-AFTERNOON = 3  # first period after the lunch break
 
 
 def prudent(instance: Instance, current: Iterable[Assignment]) -> Instance:
@@ -41,112 +40,6 @@ def prudent(instance: Instance, current: Iterable[Assignment]) -> Instance:
             for p in range(len(grid.periods))
         ]
     return Instance.model_validate(data)
-
-
-@dataclass(frozen=True)
-class Metrics:
-    """One timetable, per week."""
-
-    score: float
-    score_base: float  # without the late-slot and Saturday criteria (comparable with before)
-    group_gap: float  # score criteria, counts
-    teacher_gap: float
-    teacher_day: float
-    lesson_spread: float
-    late_slot: float
-    saturday_periods: float  # the SATURDAY criterion
-    student_gaps: float  # mean gaps of a student (atom)
-    student_gaps_max: float
-    students_with_gaps: float  # share of students with at least one gap
-    student_days: float  # mean days of presence of a student
-    teacher_days: float  # mean days of presence of a teacher
-    teacher_gaps: float  # mean gaps of a teacher
-    room_occupancy: float  # share of room periods used
-    rooms_used: float
-    session_periods: float  # periods of sessions held
-    late: float  # periods of sessions held in the last period of the day
-    saturday: float  # periods of sessions held on Saturday
-    saturday_afternoon: float
-
-
-def metrics(instance: Instance, assignments: Sequence[Assignment]) -> Metrics:
-    report = score(instance, assignments)
-    weeks = _weeks(instance)
-    lessons = {lesson.id: lesson for lesson in instance.lessons}
-    reaches = reach(instance)
-    atoms = {atom for r in reaches.values() for atom in r.atoms}
-    teachers = {lesson.teacher_id for lesson in instance.lessons}
-    late = len(instance.grid.periods) - 1
-
-    totals: defaultdict[str, float] = defaultdict(float)
-    gaps_per_atom: defaultdict[tuple[str, str], float] = defaultdict(float)
-    rooms_used: set[str] = set()
-    for week in weeks:
-        busy: defaultdict[tuple[str, str], defaultdict[Day, set[int]]] = defaultdict(
-            lambda: defaultdict(set)
-        )
-        rooms: set[tuple[str, Day, int]] = set()
-        for a in assignments:
-            if a.week not in (None, week):
-                continue
-            lesson = lessons[a.lesson_id]
-            periods = range(a.start_period, a.start_period + lesson.duration)
-            for key in (("teacher", lesson.teacher_id), *reaches[a.lesson_id].atoms):
-                busy[key][a.day].update(periods)
-            rooms.update((a.room_id, a.day, p) for p in periods)
-            rooms_used.add(a.room_id)
-            totals["session_periods"] += len(periods)
-            totals["late"] += late in periods
-            totals["saturday"] += len(periods) * (a.day == Day.SAT)
-            totals["saturday_afternoon"] += sum(p >= AFTERNOON for p in periods) * (
-                a.day == Day.SAT
-            )
-        for atom in atoms:
-            gaps = _gaps(busy[atom])
-            gaps_per_atom[atom] += gaps
-            totals["student_days"] += len(busy[atom])
-        for teacher in teachers:
-            totals["teacher_days"] += len(busy[("teacher", teacher)])
-            totals["teacher_gaps"] += _gaps(busy[("teacher", teacher)])
-        totals["room_periods"] += len(rooms)
-
-    n = len(weeks)
-    count = {c.criterion.value: c.count / n for c in report.criteria}
-    added = sum(c.penalty for c in report.criteria if c.criterion.value in _ADDED)
-    capacity = len(instance.rooms) * len(instance.grid.days) * len(instance.grid.periods)
-    return Metrics(
-        score=report.total / report.weeks,
-        score_base=(report.total - added) / report.weeks,
-        group_gap=count.get("GROUP_GAP", 0),
-        teacher_gap=count.get("TEACHER_GAP", 0),
-        teacher_day=count.get("TEACHER_DAY", 0),
-        lesson_spread=count.get("LESSON_SPREAD", 0),
-        late_slot=count.get("LATE_SLOT", 0),
-        saturday_periods=count.get("SATURDAY", 0),
-        student_gaps=sum(gaps_per_atom.values()) / n / max(len(atoms), 1),
-        student_gaps_max=max(gaps_per_atom.values(), default=0) / n,
-        students_with_gaps=sum(g > 0 for g in gaps_per_atom.values()) / max(len(atoms), 1),
-        student_days=totals["student_days"] / n / max(len(atoms), 1),
-        teacher_days=totals["teacher_days"] / n / max(len(teachers), 1),
-        teacher_gaps=totals["teacher_gaps"] / n / max(len(teachers), 1),
-        room_occupancy=totals["room_periods"] / n / capacity,
-        rooms_used=len(rooms_used),
-        session_periods=totals["session_periods"] / n,
-        late=totals["late"] / n,
-        saturday=totals["saturday"] / n,
-        saturday_afternoon=totals["saturday_afternoon"] / n,
-    )
-
-
-_ADDED = ("LATE_SLOT", "SATURDAY")  # criteria added in phase B
-
-
-def _weeks(instance: Instance) -> tuple[Week | None, ...]:
-    return (Week.A, Week.B) if any(x.fortnightly_sessions for x in instance.lessons) else (None,)
-
-
-def _gaps(days: dict[Day, set[int]]) -> int:
-    return sum(max(p) - min(p) + 1 - len(p) for p in days.values() if p)
 
 
 def worst_atom(instance: Instance, assignments: Sequence[Assignment]) -> str:

@@ -12,7 +12,6 @@ from pdf_extract.build import Built, build
 from pdf_extract.cli import main
 from pdf_extract.compare import (
     Run,
-    metrics,
     prudent,
     seeds_table,
     spread,
@@ -21,6 +20,7 @@ from pdf_extract.compare import (
     worst_atom,
 )
 from pdf_extract.extract import extract
+from solver.metrics import metrics
 from solver.models import Day
 
 SAMPLE = Path(__file__).parent / "data" / "pdf_sample.pdf"
