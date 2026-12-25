@@ -18,5 +18,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Not the API (it answers 401 itself), the assets, nor the pages open without a session.
-  matcher: ["/((?!api/|_next/|login|invite|reset|icon\\.svg|favicon\\.ico).*)"],
+  // Public timetable pages (/p/<token>) are for students, who have no account.
+  matcher: ["/((?!api/|_next/|p/|login|invite|reset|robots\\.txt|icon\\.svg|favicon\\.ico).*)"],
 };
