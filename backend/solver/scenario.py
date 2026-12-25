@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, NonNegativeInt, PositiveInt, StringConstraints
+from pydantic import Field, NonNegativeInt, PositiveInt, StringConstraints, TypeAdapter
 
 from solver.models import Day, FrozenModel, Id, Instance, Name, Room, Weights
 
@@ -94,6 +94,8 @@ Change = Annotated[
     AddRoom | RemoveRoom | TeacherUnavailable | CloseSlot | OpenSlot | SetWeight | AddGroup,
     Field(discriminator="type"),
 ]
+# A list of changes as stored (JSON) or sent.
+CHANGES: TypeAdapter[list[Change]] = TypeAdapter(list[Change])
 
 
 class ChangeIssueCode(StrEnum):
@@ -242,3 +244,68 @@ def scenario_instance(base: Mapping[str, Any], changes: Sequence[Change]) -> Ins
     """The scenario's Instance (raises ValidationError if it is not a valid one)."""
     data, _ = apply_changes(base, changes)
     return Instance.model_validate(data)
+
+
+def _held(data: Mapping[str, Any], change: Change) -> bool:
+    """The change is already true of ``data`` (the establishment's live data, possibly
+    incomplete)."""
+    grid = data.get("grid") or {}
+    count = len(grid.get("periods", []))
+
+    def slots(s: DaySlot) -> list[dict[str, Any]]:
+        periods = range(count) if s.period is None else [s.period]
+        return [_slot(s.day, p) for p in periods]
+
+    match change:
+        case AddRoom(room=room):
+            return any(r.get("id") == room.id for r in data.get("rooms", []))
+        case RemoveRoom(room_id=room_id):
+            return not any(r.get("id") == room_id for r in data.get("rooms", []))
+        case TeacherUnavailable(teacher_id=teacher_id, slots=wanted):
+            teacher = next((t for t in data.get("teachers", []) if t.get("id") == teacher_id), None)
+            off = (teacher or {}).get("unavailable", [])
+            return teacher is not None and all(x in off for s in wanted for x in slots(s))
+        case CloseSlot(slot=s):
+            return all(x in grid.get("closed", []) for x in slots(s))
+        case OpenSlot(slot=s):
+            return s.day.value in grid.get("days", []) and not any(
+                x in grid.get("closed", []) for x in slots(s)
+            )
+        case SetWeight(criterion=criterion, value=value):
+            weights = data.get("weights") or Weights().model_dump(mode="json")
+            return bool(weights.get(criterion) == value)
+        case AddGroup(group_id=group_id):
+            return any(g.get("id") == group_id for g in data.get("groups", []))
+    return False
+
+
+def pending_changes(data: Mapping[str, Any], changes: Sequence[Change]) -> list[int]:
+    """Positions of the changes not (yet) true of ``data``: a version made from the scenario
+    depends on them."""
+    return [i for i, change in enumerate(changes) if not _held(data, change)]
+
+
+def describe(change: Change) -> str:
+    """The admin's label, or a short neutral description (an error message's subject)."""
+    if change.label:
+        return change.label
+
+    def at(s: DaySlot) -> str:
+        return s.day.value if s.period is None else f"{s.day.value} period {s.period}"
+
+    match change:
+        case AddRoom(room=room):
+            return f"add room {room.id}"
+        case RemoveRoom(room_id=room_id):
+            return f"remove room {room_id}"
+        case TeacherUnavailable(teacher_id=teacher_id, slots=slots):
+            return f"teacher {teacher_id} unavailable: {', '.join(at(s) for s in slots)}"
+        case CloseSlot(slot=s):
+            return f"close {at(s)}"
+        case OpenSlot(slot=s):
+            return f"open {at(s)}"
+        case SetWeight(criterion=criterion, value=value):
+            return f"weight {criterion} = {value}"
+        case AddGroup(group_id=group_id, like_group_id=like):
+            return f"add group {group_id} like {like}"
+    raise AssertionError(change)

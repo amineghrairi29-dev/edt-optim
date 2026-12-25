@@ -5,10 +5,11 @@ import json
 from typing import Any
 
 import pytest
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from solver.models import Day, Instance, Room, TimeSlot
 from solver.scenario import (
+    CHANGES,
     AddGroup,
     AddRoom,
     Change,
@@ -20,11 +21,11 @@ from solver.scenario import (
     SetWeight,
     TeacherUnavailable,
     apply_changes,
+    describe,
+    pending_changes,
     scenario_instance,
 )
 from tests.conftest import SAMPLES_DIR
-
-CHANGES = TypeAdapter(list[Change])
 
 
 def test_the_base_is_never_modified(mini_data: dict[str, Any]) -> None:
@@ -173,3 +174,33 @@ def test_changes_come_from_json_by_their_type() -> None:
 
 def test_a_valid_instance_stays_valid(mini_instance: Instance, mini_data: dict[str, Any]) -> None:
     assert scenario_instance(mini_data, []) == mini_instance
+
+
+def test_pending_changes_against_the_live_data(mini_data: dict[str, Any]) -> None:
+    changes: list[Change] = [
+        AddRoom(room=Room(id="R9", name="Salle 9", capacity=40)),  # not in the data
+        RemoveRoom(room_id="NOPE"),  # already absent
+        CloseSlot(slot=DaySlot(day=Day.MON, period=0)),  # not closed
+        SetWeight(criterion="group_gap", value=10),  # the default already
+        AddGroup(group_id="G1", name="Groupe 1", like_group_id="G1"),  # exists already
+        TeacherUnavailable(teacher_id="T1", slots=(DaySlot(day=Day.FRI),)),  # T1 off Friday
+    ]
+    assert pending_changes(mini_data, changes) == [0, 2]
+    mini_data["rooms"].append({"id": "R9", "name": "Salle 9", "capacity": 40})
+    assert pending_changes(mini_data, changes) == [2]
+    assert pending_changes({}, changes[:1]) == [0]  # empty data: nothing is held
+
+
+def test_a_change_is_described_by_its_label_or_its_target() -> None:
+    assert describe(RemoveRoom(room_id="R2", label="Sans la grande salle")) == (
+        "Sans la grande salle"
+    )
+    assert describe(RemoveRoom(room_id="R2")) == "remove room R2"
+    assert describe(CloseSlot(slot=DaySlot(day=Day.SAT))) == "close SAT"
+    unavailable = TeacherUnavailable(
+        teacher_id="T1", slots=(DaySlot(day=Day.MON, period=2), DaySlot(day=Day.TUE))
+    )
+    assert describe(unavailable) == "teacher T1 unavailable: MON period 2, TUE"
+    assert describe(AddGroup(group_id="G9", name="G 9", like_group_id="G1")) == (
+        "add group G9 like G1"
+    )
