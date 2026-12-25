@@ -557,7 +557,10 @@ class Term(Base):
     """A semester of an establishment: its timetable versions belong to it."""
 
     __tablename__ = "term"
-    __table_args__ = (Index("uq_term_label", "establishment_id", "label", unique=True),)
+    __table_args__ = (
+        Index("uq_term_label", "establishment_id", "label", unique=True),
+        CheckConstraint("ends_on > starts_on", name="ends_after_start"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     establishment_id: Mapped[uuid.UUID] = mapped_column(
@@ -565,6 +568,11 @@ class Term(Base):
     )
     label: Mapped[str] = mapped_column(String(NAME_LENGTH))
     starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    # Mondays of the weeks without classes: they do not count in the A/B cycle.
+    holiday_weeks: Mapped[list[date]] = mapped_column(
+        ARRAY(Date), default=list, server_default=text("'{}'::date[]")
+    )
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -668,3 +676,20 @@ class TimetableEdit(Base):
     reason: Mapped[str | None] = mapped_column(Text)
 
     user: Mapped[User | None] = relationship(lazy="joined")
+
+
+class PublicLink(Base):
+    """The token of an establishment's public timetable pages (one at most).
+
+    Kept in clear: an admin shows the link again and reprints the QR codes. Regenerating
+    replaces it (the old link stops working); revoking deletes the row.
+    """
+
+    __tablename__ = "public_link"
+
+    establishment_id: Mapped[uuid.UUID] = _establishment_fk()
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()

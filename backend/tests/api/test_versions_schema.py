@@ -1,6 +1,7 @@
 """Database rules of timetable versions: one published version per term, numbers unique."""
 
 import uuid
+from datetime import date
 
 import pytest
 from sqlalchemy import func
@@ -64,4 +65,31 @@ def test_a_published_version_has_a_publication_date(session: Session) -> None:
     version.published_at = None
     session.add(version)
     with pytest.raises(IntegrityError, match="published_at"):
+        session.flush()
+
+
+def test_a_term_ends_after_it_starts(session: Session) -> None:
+    term = _term(session)
+    term.starts_on = date(2026, 9, 14)
+    term.ends_on = date(2026, 9, 14)
+    with pytest.raises(IntegrityError, match="ck_term_ends_after_start"):
+        session.flush()
+
+
+def test_holiday_weeks_are_stored(session: Session) -> None:
+    term = _term(session)
+    session.refresh(term)
+    assert term.holiday_weeks == []
+    term.holiday_weeks = [date(2026, 10, 26)]
+    session.flush()
+    session.refresh(term)
+    assert term.holiday_weeks == [date(2026, 10, 26)]
+
+
+def test_one_public_link_per_establishment_and_tokens_unique(session: Session) -> None:
+    first, second = _term(session).establishment_id, _term(session).establishment_id
+    session.add(db.PublicLink(establishment_id=first, token="t" * 43))
+    session.flush()
+    session.add(db.PublicLink(establishment_id=second, token="t" * 43))
+    with pytest.raises(IntegrityError, match="uq_public_link_token"):
         session.flush()
