@@ -41,9 +41,9 @@ def test_solver_does_not_import_api_or_database_code() -> None:
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
-def test_version_logic_does_not_import_api_or_database_code() -> None:
+def test_version_and_calendar_logic_do_not_import_api_or_database_code() -> None:
     code = (
-        "import sys, app.versions.diff, app.versions.edits; "
+        "import sys, app.versions.diff, app.versions.edits, app.public.calendar, app.public.ics; "
         "bad = [m for m in ('fastapi', 'sqlalchemy', 'psycopg', 'app.db') if m in sys.modules]; "
         "assert not bad, bad"
     )
