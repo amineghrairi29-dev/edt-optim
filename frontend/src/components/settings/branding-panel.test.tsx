@@ -17,14 +17,14 @@ const ZELLIGE = {
     accent: swatch("#F2B705", "#1A1406"),
   },
   day: {
-    primary: swatch("#E2582B", "#FFFFFF"),
-    secondary: swatch("#E2582B", "#FFFFFF"),
-    accent: swatch("#E2582B", "#FFFFFF"),
+    primary: swatch("#BE3A00", "#FFFFFF"),
+    secondary: swatch("#BE3A00", "#FFFFFF"),
+    accent: swatch("#BE3A00", "#FFFFFF"),
   },
   print: {
-    primary: swatch("#C2410C", "#FFFFFF"),
-    secondary: swatch("#C2410C", "#FFFFFF"),
-    accent: swatch("#C2410C", "#FFFFFF"),
+    primary: swatch("#BE3A00", "#FFFFFF"),
+    secondary: swatch("#BE3A00", "#FFFFFF"),
+    accent: swatch("#BE3A00", "#FFFFFF"),
   },
   adjustments: [],
 };

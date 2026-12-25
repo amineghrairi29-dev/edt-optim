@@ -94,3 +94,47 @@ def test_the_default_is_zellige_as_designed() -> None:
     assert DEFAULT.themes[Theme.DAY].primary.color == token(day, "z-primary")
     assert DEFAULT.themes[Theme.DAY].primary.ink == token(day, "z-primary-ink")
     assert DEFAULT.adjustments == ()
+
+
+def _tokens(block: str) -> dict[str, str]:
+    return {k: v.upper() for k, v in re.findall(r"--(z-[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", block)}
+
+
+# Text-like tokens of globals.css, read on every background of their theme.
+_TEXT_TOKENS = (
+    "z-text",
+    "z-text-muted",
+    "z-success",
+    "z-danger",
+    "z-primary",
+    "z-secondary",
+    "z-highlight",
+)
+_SURFACES = ("z-bg", "z-surface", "z-surface-2")
+
+
+def test_every_default_token_is_aa_on_its_backgrounds() -> None:
+    """Our own theme meets the rule a charter must meet: 4.5:1 on each background."""
+    failures: list[str] = []
+    # The palette served without a charter (admin, public pages, PDF and QR prints).
+    for theme, tokens in DEFAULT.themes.items():
+        for role in ColorRole:
+            swatch = tokens.of(role)
+            if (ratio := worst_contrast(swatch.color, BACKGROUNDS[theme])) < TARGET:
+                failures.append(f"{theme.value} {role.value} {swatch.color}: {ratio:.2f}")
+            if (ratio := contrast(swatch.color, swatch.ink)) < TARGET:
+                failures.append(f"{theme.value} {role.value} ink {swatch.ink}: {ratio:.2f}")
+    # The interface tokens of globals.css: night (default), then day (it inherits the rest).
+    css = GLOBALS.read_text("utf-8")
+    night_block, day_block = css.split('[data-theme="day"] {', 1)
+    night = _tokens(night_block.split("}", 1)[0])
+    day = {**night, **_tokens(day_block.split("}", 1)[0])}
+    for name, values in (("night", night), ("day", day)):
+        backgrounds = [values[s] for s in _SURFACES]
+        for token in _TEXT_TOKENS:
+            if (ratio := worst_contrast(values[token], backgrounds)) < TARGET:
+                failures.append(f"globals {name} {token} {values[token]}: {ratio:.2f}")
+        for token in ("z-primary", "z-secondary", "z-highlight"):
+            if (ratio := contrast(values[token], values[f"{token}-ink"])) < TARGET:
+                failures.append(f"globals {name} {token}-ink: {ratio:.2f}")
+    assert not failures, failures

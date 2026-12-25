@@ -70,7 +70,7 @@ def test_without_a_charter_the_zellige_defaults(client: TestClient) -> None:
     assert (body["primary"], body["logo"], body["updated_at"]) == (None, None, None)
     assert (body["font_heading"], body["font_text"]) == ("reem-kufi-kufam", "inter-cairo")
     assert body["palette"]["night"]["primary"] == {"color": "#F2B705", "ink": "#1A1406"}
-    assert body["palette"]["day"]["accent"] == {"color": "#E2582B", "ink": "#FFFFFF"}
+    assert body["palette"]["day"]["accent"] == {"color": "#BE3A00", "ink": "#FFFFFF"}
     assert body["palette"]["adjustments"] == []
 
 
@@ -188,7 +188,7 @@ def test_public_pages_carry_the_charter(site: Site) -> None:  # noqa: F811
     site.version(db.VersionStatus.PUBLISHED)
     default = site.get("/branding").json()
     assert default["custom"] is False and default["logo"] is None
-    assert default["day"]["primary"]["color"] == "#E2582B"
+    assert default["day"]["primary"]["color"] == "#BE3A00"
     assert_problem(site.get("/logo"), 404, "not-found")
 
     site.admin.put(f"/establishments/{site.eid}/branding", json=OCEAN)

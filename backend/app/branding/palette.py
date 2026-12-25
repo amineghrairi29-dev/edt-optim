@@ -106,11 +106,12 @@ def _same(color: str, ink: str) -> Tokens:
     return Tokens(swatch, swatch, swatch)
 
 
-# Without a charter: the Zellige values as designed (globals.css, export/tiles.py), untouched.
+# Without a charter: the Zellige values (globals.css, export/tiles.py), AA on every background
+# of their theme like a corrected charter (tests/test_branding_palette.py).
 DEFAULT = Palette(
     {
         Theme.NIGHT: _same("#F2B705", "#1A1406"),
-        Theme.DAY: _same("#E2582B", "#FFFFFF"),
+        Theme.DAY: _same("#BE3A00", "#FFFFFF"),
         Theme.PRINT: _same(ACCENT, "#FFFFFF"),
     }
 )

@@ -25,8 +25,9 @@ Tout le design sert cette image : grille, carreaux, motif losange, couleurs de l
 | `danger` | `#FF6B6B` | erreurs, suppression |
 
 ### Thème jour (exports PDF, impression, pages publiques)
-Fond `#FFF8EC`, texte `#0A2A66`, texte secondaire `#5B4A2E`, bordure `#E2CFA6`, accent `#E2582B`
-(texte blanc uniquement sur `#C2410C`). Référence : artboard « 1 · Mosaïque tunisienne ».
+Fond `#FFF8EC`, texte `#0A2A66`, texte secondaire `#5B4A2E`, bordure `#E2CFA6`, accent `#BE3A00`,
+danger `#AA3400` (texte blanc sur l'accent). Chaque token passe AA (4,5:1) sur les fonds de son
+thème, impression comprise : test `test_every_default_token_is_aa_on_its_backgrounds`. Référence : artboard « 1 · Mosaïque tunisienne ».
 
 ### Carreaux (couleur par matière)
 **Stable** : la couleur d'une matière est enregistrée (côté interface, jamais dans l'`Instance` du

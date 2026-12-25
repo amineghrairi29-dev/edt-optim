@@ -42,13 +42,14 @@
   --z-border: #e2cfa6;
   --z-text: #0a2a66;
   --z-text-muted: #5b4a2e;
-  --z-primary: #e2582b;
+  --z-primary: #be3a00;
   --z-primary-ink: #ffffff;
-  --z-secondary: #e2582b;
+  --z-secondary: #be3a00;
   --z-secondary-ink: #ffffff;
-  --z-highlight: #e2582b;
+  --z-highlight: #be3a00;
   --z-highlight-ink: #ffffff;
-  --z-danger: #c2410c;
+  --z-success: #007b3c;
+  --z-danger: #aa3400;
   color-scheme: light;
 }
 

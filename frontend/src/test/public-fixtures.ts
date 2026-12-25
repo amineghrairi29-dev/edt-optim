@@ -25,9 +25,9 @@ export const INDEX: PublicIndex = {
   branding: {
     custom: false,
     day: {
-      primary: { color: "#E2582B", ink: "#FFFFFF" },
-      secondary: { color: "#E2582B", ink: "#FFFFFF" },
-      accent: { color: "#E2582B", ink: "#FFFFFF" },
+      primary: { color: "#BE3A00", ink: "#FFFFFF" },
+      secondary: { color: "#BE3A00", ink: "#FFFFFF" },
+      accent: { color: "#BE3A00", ink: "#FFFFFF" },
     },
     font_heading: "reem-kufi-kufam",
     font_text: "inter-cairo",

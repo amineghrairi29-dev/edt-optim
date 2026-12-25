@@ -17,7 +17,7 @@ INK = "#0A2A66"
 INK_MUTED = "#5B4A2E"
 LINE = "#E2CFA6"
 BAND = "#F3E7CF"  # break band
-ACCENT = "#C2410C"  # white text only on this accent
+ACCENT = "#BE3A00"  # terracotta, AA on paper and band; white text on it
 
 
 class TileName(enum.StrEnum):

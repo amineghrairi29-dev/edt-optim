@@ -93,7 +93,7 @@ def test_tiles_stay_readable_on_paper(tile: object) -> None:
 def test_day_theme_text_contrast() -> None:
     assert contrast(INK, PAPER) >= 4.5
     assert contrast(INK_MUTED, PAPER) >= 4.5
-    assert contrast("#FFFFFF", "#C2410C") >= 4.5  # optimal pill
+    assert contrast("#FFFFFF", "#BE3A00") >= 4.5  # optimal pill
     assert contrast(INK_MUTED, "#F3E7CF") >= 4.5  # break band
 
 

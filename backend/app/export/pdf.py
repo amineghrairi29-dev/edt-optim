@@ -19,7 +19,7 @@ from app.export.tiles import ACCENT, BAND, INK, INK_MUTED, LINE, PAPER
 EXPORT_DIR = Path(__file__).resolve().parent
 PDF_MEDIA_TYPE = "application/pdf"
 
-# Day theme (docs/design.md). White text only on #C2410C.
+# Day theme (docs/design.md). White text on the accent.
 COLORS = {
     "paper": PAPER,
     "ink": INK,
