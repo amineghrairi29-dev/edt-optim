@@ -89,7 +89,7 @@ $env:EDT_TEST_SEED="random"; pytest     # ordre aléatoire, graine affichée (re
                                      # chaque échec : .pytest_cache/failures.jsonl (ordre, tests précédents ; artefact CI)
 docker compose --profile test run --rm backend-test   # tests PDF (Pango) dans le conteneur
 docker compose up -d --build exporter                  # après un changement dans app/export
-ruff format --check .. && ruff check .. && mypy solver app worker tests bench pdf_extract   # ruff : tout le dépôt
+ruff format --check .. && ruff check .. && mypy solver app worker tests bench pdf_extract nlp   # ruff : tout le dépôt
 
 cd frontend                          # Node 24+
 npm ci

@@ -1,0 +1,476 @@
+"""Words the rule-based reader knows, in French, Arabic and Tunisian darija (Arabic or Latin
+letters). Written as people type them: ``normalize`` is applied to every entry when the
+module loads, exactly as to the sentences, so accents, hamza forms, ta marbuta and darija
+digit-letters (3, 7, 9...) need not be spelled out twice.
+
+The only file of the package written in Arabic script (with the tests and the evaluation
+set): see ALLOWED_ARABIC in tests/test_private_data.py.
+"""
+
+from solver.models import Day
+
+# --- characters (used by normalize; not normalized themselves) -------------------------
+
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+ARABIC_LETTERS = str.maketrans(
+    {
+        "أ": "ا",
+        "إ": "ا",
+        "آ": "ا",
+        "ٱ": "ا",
+        "ى": "ي",
+        "ئ": "ي",
+        "ؤ": "و",
+        "ة": "ه",
+        "ـ": None,  # tatweel
+        "،": ",",
+        "؛": ";",
+        "؟": "?",
+    }
+)
+# Article and leading particles of an Arabic word, longest first.
+ARABIC_PREFIXES = ("وال", "بال", "فال", "لل", "ال", "و", "ب", "ف")
+# Darija in Latin letters: a digit inside a word is a letter.
+DIGIT_LETTERS = {"2": "ء", "3": "ع", "5": "خ", "7": "ح", "8": "غ", "9": "ق"}
+
+# Arabic letters to a Latin consonant skeleton, for matching names across scripts
+# ("بن صالح" and "Ben Salah" both give "bn slh"). Close sounds share a letter on purpose.
+SKELETON = str.maketrans(
+    {
+        "ا": "",
+        "ب": "b",
+        "ت": "t",
+        "ث": "t",
+        "ج": "j",
+        "ح": "h",
+        "خ": "kh",
+        "د": "d",
+        "ذ": "d",
+        "ر": "r",
+        "ز": "z",
+        "س": "s",
+        "ش": "sh",
+        "ص": "s",
+        "ض": "d",
+        "ط": "t",
+        "ظ": "d",
+        "ع": "",
+        "غ": "gh",
+        "ف": "f",
+        "ق": "k",
+        "ك": "k",
+        "ل": "l",
+        "م": "m",
+        "ن": "n",
+        "ه": "h",
+        "و": "",
+        "ي": "",
+        "ء": "",
+        "پ": "b",
+        "ڨ": "k",
+        "ڤ": "f",
+    }
+)
+
+# --- words (normalized at load by nlp.normalize) ----------------------------------------
+
+DAYS: dict[Day, tuple[str, ...]] = {
+    Day.MON: (
+        "lundi",
+        "الاثنين",
+        "اثنين",
+        "الاتنين",
+        "ثنين",
+        "تنين",
+        "thnin",
+        "tnin",
+        "ethnin",
+        "etnin",
+        "ethnine",
+        "thnine",
+        "lethnin",
+        "lithnin",
+        "itnin",
+    ),
+    Day.TUE: (
+        "mardi",
+        "الثلاثاء",
+        "الثلاثا",
+        "ثلاثاء",
+        "الثلاث",
+        "التلات",
+        "thleth",
+        "tleth",
+        "thlatha",
+        "tlatha",
+        "ethleth",
+        "ettleth",
+        "ethlatha",
+        "thletha",
+    ),
+    Day.WED: (
+        "mercredi",
+        "الاربعاء",
+        "اربعاء",
+        "الاربعا",
+        "لاربعاء",
+        "لربعاء",
+        "arb3a",
+        "larb3a",
+        "lerb3a",
+        "erb3a",
+        "lorb3a",
+    ),
+    Day.THU: ("jeudi", "الخميس", "خميس", "khmis", "5mis", "lekhmis", "l5mis", "lkhmis", "el5mis"),
+    Day.FRI: (
+        "vendredi",
+        "الجمعه",
+        "جمعه",
+        "jem3a",
+        "jom3a",
+        "ljem3a",
+        "ljom3a",
+        "joum3a",
+        "jm3a",
+        "ejjem3a",
+    ),
+    Day.SAT: ("samedi", "السبت", "سبت", "sebt", "essebt", "sabt", "ssebt"),
+    Day.SUN: ("dimanche", "الاحد", "احد", "a7ad", "l7ad", "la7ad", "el7ad"),
+}
+EVERY_DAY = ("tous les jours", "chaque jour", "كل يوم", "كل الايام", "kol nhar")
+
+MORNING = (
+    "matin",
+    "matinee",
+    "matins",
+    "صباح",
+    "الصباح",
+    "صباحا",
+    "الصبح",
+    "صبح",
+    "sbe7",
+    "sba7",
+    "sbah",
+    "sbeh",
+    "essbe7",
+    "essba7",
+    "fessbe7",
+)
+AFTERNOON = (
+    "apres midi",
+    "apresmidi",
+    "aprem",
+    "مساء",
+    "المساء",
+    "مساءا",
+    "العشيه",
+    "عشيه",
+    "لعشيه",
+    "بعد الظهر",
+    "بعد الزوال",
+    "3chiya",
+    "l3chiya",
+    "la3chiya",
+    "3chia",
+    "l3chia",
+    "3echia",
+    "la3chia",
+    "3chiyya",
+)
+WHOLE_DAY = (
+    "toute la journee",
+    "journee entiere",
+    "la journee",
+    "toute la journe",
+    "كامل اليوم",
+    "اليوم كامل",
+    "طول اليوم",
+    "nhar kamel",
+    "nhar kemel",
+    "lnhar lkol",
+    "kamel",
+    "kemel",
+)
+
+# Intents. Checked in this order: avoid before unavailable ("préfère ne pas venir").
+AVOID = (
+    "prefere eviter",
+    "preferait eviter",
+    "prefererait eviter",
+    "prefere ne pas",
+    "prefererait ne pas",
+    "prefere pas",
+    "aime pas",
+    "evite",
+    "eviter",
+    "si possible pas",
+    "plutot pas",
+    "pas trop",
+    "يفضل عدم",
+    "يفضل تجنب",
+    "تفضل عدم",
+    "تفضل تجنب",
+    "يحبذ عدم",
+    "تجنب",
+    "ما يحبش",
+    "ما تحبش",
+    "may7ebch",
+    "ma y7ebch",
+    "ma t7ebch",
+    "mat7ebch",
+    "ykhayer ma",
+    "y5ayer ma",
+    "t5ayer ma",
+    "tkhayer ma",
+    "yfadhel ma",
+    "ifadhel ma",
+    "ken jet 3la 5atrou",
+)
+UNAVAILABLE = (
+    "absent",
+    "absente",
+    "absents",
+    "indisponible",
+    "indisponibles",
+    "pas disponible",
+    "non disponible",
+    "pas dispo",
+    "ne peut pas",
+    "ne pourra pas",
+    "ne peut plus",
+    "ne vient pas",
+    "ne viendra pas",
+    "empeche",
+    "empechee",
+    "en conge",
+    "conge",
+    "malade",
+    "en deplacement",
+    "غير متاح",
+    "غير متاحه",
+    "غير متوفر",
+    "غير متوفره",
+    "غائب",
+    "غائبه",
+    "غايب",
+    "غايبه",
+    "لا يستطيع",
+    "لا تستطيع",
+    "لا يمكنه",
+    "لا يمكنها",
+    "ما يجيش",
+    "ما تجيش",
+    "ما ينجمش",
+    "ما تنجمش",
+    "مسافر",
+    "مسافره",
+    "عطله",
+    "mayjich",
+    "ma yjich",
+    "ma tjich",
+    "matjich",
+    "ma ynajemch",
+    "ma ynajjemch",
+    "ma ynajamch",
+    "ma tnajemch",
+    "ma tnajjemch",
+    "manajjemch",
+    "mouch disponible",
+    "mch disponible",
+    "mech disponible",
+    "mouch dispo",
+    "mch dispo",
+    "ghayeb",
+    "ghayba",
+    "msafer",
+    "msafra",
+    "3andou conge",
+    "3andha conge",
+)
+CLOSE = (
+    "ferme",
+    "fermee",
+    "fermer",
+    "fermeture",
+    "pas de cours",
+    "aucun cours",
+    "pas cours",
+    "ferie",
+    "مغلق",
+    "مغلقه",
+    "غلق",
+    "اغلاق",
+    "لا دروس",
+    "لا قرايه",
+    "ما فماش قرايه",
+    "ما فماش دروس",
+    "mafamech 9raya",
+    "ma famech 9raya",
+    "mafamach 9raya",
+    "msakker",
+    "msakra",
+    "sakker",
+    "nsakrou",
+    "ma9foul",
+    "maqfoul",
+)
+OPEN = (
+    "ouvrir",
+    "ouvert",
+    "ouverte",
+    "ouverture",
+    "rouvrir",
+    "فتح",
+    "افتح",
+    "نفتحو",
+    "مفتوح",
+    "مفتوحه",
+    "n7ellou",
+    "n7elou",
+    "7ell",
+    "ma7loul",
+    "m7loul",
+)
+REMOVE_ROOM = (
+    "sans",
+    "retirer",
+    "supprimer",
+    "enlever",
+    "en travaux",
+    "travaux",
+    "hors service",
+    "بدون",
+    "دون",
+    "سحب",
+    "حذف",
+    "اشغال",
+    "في الاشغال",
+    "معطله",
+    "na77i",
+    "n7i",
+    "bla",
+    "fiha 5edma",
+    "fiha khedma",
+)
+ROOM_WORDS = ("salle", "labo", "amphi", "قاعه", "القاعه", "مخبر", "المخبر", "مدرج", "المدرج")
+
+# Before a name: dropped when matching, and a sign of a person's name if nothing matches.
+TITLES = (
+    "m",
+    "mr",
+    "monsieur",
+    "mme",
+    "madame",
+    "mlle",
+    "mademoiselle",
+    "prof",
+    "professeur",
+    "professeure",
+    "enseignant",
+    "enseignante",
+    "si",
+    "الاستاذ",
+    "الاستاذه",
+    "استاذ",
+    "استاذه",
+    "الاستاذ",
+    "سي",
+    "مدام",
+    "السيد",
+    "السيده",
+    "ostedh",
+    "ostedha",
+    "lostedh",
+    "lostedha",
+    "sidi",
+)
+
+# The n-th period of the day ("la deuxième séance", "الحصة الثانية", "l7essa loula").
+PERIOD_WORDS = (
+    "seance",
+    "seances",
+    "creneau",
+    "creneaux",
+    "cours",
+    "حصه",
+    "الحصه",
+    "7essa",
+    "l7essa",
+)
+ORDINALS: dict[int, tuple[str, ...]] = {
+    0: ("premier", "premiere", "1er", "1ere", "الاولى", "اول", "الاول", "loula", "lowla", "louwla"),
+    1: ("deuxieme", "second", "seconde", "2e", "2eme", "الثانيه", "ثاني", "thenya", "ethenya"),
+    2: ("troisieme", "3e", "3eme", "الثالثه", "ثالث", "theltha", "ethaltha"),
+    3: ("quatrieme", "4e", "4eme", "الرابعه", "rab3a", "erab3a"),
+    4: ("cinquieme", "5e", "5eme", "الخامسه"),
+    5: ("sixieme", "6e", "6eme", "السادسه"),
+    -1: ("dernier", "derniere", "الاخيره", "الاخير", "lekhra", "le5ra", "lekhrania"),
+}
+
+# Hours: "après 14h", "ba3d 9h", "بعد الساعة 14", "de 8h30 à 10h", "mel 8h l 10h".
+AFTER = (
+    "apres",
+    "a partir de",
+    "a partir",
+    "des",
+    "depuis",
+    "بعد",
+    "ابتداء من",
+    "ba3d",
+    "men ba3d",
+    "mba3d",
+)
+BEFORE = ("avant", "jusqu a", "jusqu", "قبل", "حتى", "9bal", "qbal", "7atta")
+FROM = ("de", "entre", "mel", "men", "من", "بين")
+TO = ("a", "au", "et", "l", "ila", "الى", "حتى", "و", "7atta", "lel")
+HOUR_WORDS = ("h", "heure", "heures", "الساعه", "ساعه", "sa3a", "essa3a")
+
+# Words that change what the rules would read: the sentence goes to a model instead.
+DEFER = (
+    "sauf",
+    "excepte",
+    "hormis",
+    "a part",
+    "ou",
+    "mais",
+    "sinon",
+    "semaine",
+    "semaines",
+    "demain",
+    "aujourd hui",
+    "prochain",
+    "prochaine",
+    "dernier mois",
+    "fois",
+    "ما عدا",
+    "باستثناء",
+    "الا",
+    "او",
+    "لكن",
+    "اما",
+    "اسبوع",
+    "الاسبوع",
+    "غدوه",
+    "غدا",
+    "ma 3ada",
+    "ella",
+    "walla",
+    "wala",
+    "ولا",
+    "ama",
+    "jeya",
+    "jeyya",
+    "ghodwa",
+)
+
+# Common words: never part of a name on their own, never "an unknown name".
+STOPWORDS = (
+    "le la les l de du des d un une et est sont a au aux en pour par sur dans ne n pas plus "
+    "il elle ils elles on nous vous je j que qu qui ce cet cette ces son sa ses leur leurs y "
+    "avec chez tout toute tous toutes peut veut doit possible jour jours journee cours "
+    "seance seances creneau creneaux heure heures midi centre etablissement ecole salle "
+    "disponible dispo venir vient viendra travailler enseigner donner faire etre avoir "
+    "في من على الى عن مع هو هي هم يوم نهار كل لا ما الحصص حصص دروس الدروس يكون تكون "
+    "nhar fi fel f mel men w el l li eli elli howa hiya houma 3la 3al ma mouch mch yji tji "
+    "ykoun tkoun yo9ra t9ari y9ari 9raya l9raya fih fiha kol"
+)

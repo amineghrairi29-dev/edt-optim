@@ -1,0 +1,287 @@
+"""Simple sentences read without any model: who (a teacher, a room), what (unavailable,
+would rather not, closed, opened, without a room) and when (days, morning, afternoon, hours,
+"the n-th period").
+
+Cautious by design: ``read`` answers only when the sentence is of a shape it knows, and
+returns None otherwise (the next provider then tries). A word that changes the meaning in a
+way the rules do not follow ("sauf", "ou", "semaine", a date...) sends the sentence on.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import time
+
+from nlp import slots
+from nlp.models import ALLOWED, Interpretation, Question, QuestionCode, Target
+from nlp.names import Mention, NameIndex
+from nlp.normalize import Word, words
+from nlp.vocabulary import (
+    AFTER,
+    AFTERNOON,
+    AVOID,
+    BEFORE,
+    CLOSE,
+    DAYS,
+    DEFER,
+    EVERY_DAY,
+    FROM,
+    HOUR_WORDS,
+    MORNING,
+    OPEN,
+    ORDINALS,
+    PERIOD_WORDS,
+    REMOVE_ROOM,
+    TO,
+    UNAVAILABLE,
+    WHOLE_DAY,
+    Phrase,
+    article_free,
+    contains,
+    match_at,
+)
+from solver.models import Day, Instance, TimeGrid
+from solver.scenario import (
+    Change,
+    CloseSlot,
+    DaySlot,
+    OpenSlot,
+    RemoveRoom,
+    TeacherAvoid,
+    TeacherUnavailable,
+)
+
+_NAME = "\u00a7"  # stands for a name in the words read for days and hours
+
+
+@dataclass(frozen=True)
+class _Day:
+    days: tuple[Day, ...]
+    about: str
+
+
+@dataclass(frozen=True)
+class _When:
+    part: frozenset[int] | None = None  # morning, afternoon, whole day
+    precise: frozenset[int] | None = None  # hours, n-th period
+
+
+def _hour(texts: Sequence[str], i: int, *, bare: bool) -> tuple[time, int] | None:
+    """An hour at ``texts[i]`` ("14h", "14 h", "la 14", or after the Arabic word for hour):
+    (time, next index)."""
+    if i < len(texts) and (texts[i],) in HOUR_WORDS and i + 1 < len(texts):
+        i += 1
+        bare = True
+    if i >= len(texts):
+        return None
+    followed = i + 1 < len(texts) and (texts[i + 1],) in HOUR_WORDS
+    t = slots.parse_hour(texts[i], bare=bare or followed)
+    if t is None:
+        return None
+    return t, i + (2 if followed else 1)
+
+
+def _when_at(texts: Sequence[str], i: int, grid: TimeGrid) -> tuple[_When, int] | None:
+    """A part of the day, hours or an n-th period at ``texts[i]``: (when, next index)."""
+    morning, afternoon = slots.day_parts(grid)
+    count = len(grid.periods)
+    for group, part in (
+        (WHOLE_DAY, frozenset(range(count))),
+        (AFTERNOON, afternoon),
+        (MORNING, morning),
+    ):
+        if (p := match_at(texts, i, group)) is not None:
+            return _When(part=part), i + len(p)
+    for group in (AFTER, BEFORE):
+        if (p := match_at(texts, i, group)) is not None and (
+            h := _hour(texts, i + len(p), bare=True)
+        ):
+            t, nxt = h
+            periods = slots.after(grid, t) if group is AFTER else slots.before(grid, t)
+            return _When(precise=periods), nxt
+    if (p := match_at(texts, i, FROM)) is not None and (h := _hour(texts, i + len(p), bare=True)):
+        start, nxt = h
+        if (q := match_at(texts, nxt, TO)) is not None and (
+            h2 := _hour(texts, nxt + len(q), bare=True)
+        ):
+            end, last = h2
+            return _When(precise=slots.between(grid, start, end)), last
+        return _When(precise=slots.after(grid, start)), nxt  # "à partir de" without an end
+    if (h := _hour(texts, i, bare=False)) is not None:
+        t, nxt = h
+        return _When(precise=slots.at(grid, t)), nxt
+    return _ordinal_at(texts, i, count)
+
+
+def _ordinal_at(texts: Sequence[str], i: int, count: int) -> tuple[_When, int] | None:
+    """ "la deuxième séance", "créneau 2", "l7essa loula", and the same in Arabic letters."""
+
+    def index(n: int) -> frozenset[int] | None:
+        n = count - 1 if n == -1 else n
+        return frozenset({n}) if 0 <= n < count else None
+
+    def ordinal(j: int) -> tuple[int, Phrase] | None:
+        if j >= len(texts):
+            return None
+        if (p := match_at(texts, j, ORDINALS)) is not None:
+            return ORDINALS[p], p
+        if (texts[j],) in ORDINALS:
+            return ORDINALS[(texts[j],)], (texts[j],)
+        if texts[j].isdigit():
+            return int(texts[j]) - 1, (texts[j],)
+        return None
+
+    if (
+        (p := match_at(texts, i, PERIOD_WORDS)) is not None  # word first: "séance 2"
+        and (o := ordinal(i + len(p))) is not None
+        and (periods := index(o[0])) is not None
+    ):
+        return _When(precise=periods), i + len(p) + len(o[1])
+    o = ordinal(i)
+    if o is not None and not texts[i].isdigit():  # ordinal first: "deuxième séance"
+        nxt = i + len(o[1])
+        if (p := match_at(texts, nxt, PERIOD_WORDS)) is not None and (
+            periods := index(o[0])
+        ) is not None:
+            return _When(precise=periods), nxt + len(p)
+    return None
+
+
+def _day_at(texts: Sequence[str], i: int, grid: TimeGrid) -> tuple[tuple[Day, ...], int] | None:
+    if (p := match_at(texts, i, EVERY_DAY)) is not None:
+        return tuple(grid.days), i + len(p)
+    if (p := match_at(texts, i, DAYS)) is not None:
+        return (DAYS[p],), i + len(p)
+    bare = (article_free(texts[i]),)
+    if bare in DAYS:
+        return (DAYS[bare],), i + 1
+    return None
+
+
+def _schedule(
+    sentence: str, ws: Sequence[Word], texts: Sequence[str], grid: TimeGrid
+) -> list[tuple[_Day, frozenset[int] | None]] | None:
+    """Days, each with its periods (None: the whole day). A part of the day or an hour goes
+    with the days just before it ("lundi et mardi matin": both mornings; "lundi matin et
+    mardi": Tuesday whole), or with those after when it comes first ("le matin, lundi")."""
+    groups: list[tuple[list[_Day], list[_When]]] = []
+    days: list[_Day] = []
+    whens: list[_When] = []
+    i = 0
+    while i < len(texts):
+        if (d := _day_at(texts, i, grid)) is not None:
+            if days and whens:
+                groups.append((days, whens))
+                days, whens = [], []
+            found, nxt = d
+            days.append(_Day(found, sentence[ws[i].start : ws[nxt - 1].end]))
+            i = nxt
+        elif (w := _when_at(texts, i, grid)) is not None:
+            whens.append(w[0])
+            i = w[1]
+        else:
+            i += 1
+    if days:
+        groups.append((days, whens))
+    elif whens:
+        return None  # a time with no day: not for the rules
+    result: list[tuple[_Day, frozenset[int] | None]] = []
+    every = frozenset(range(len(grid.periods)))
+    for group_days, group_whens in groups:
+        parts = [w.part for w in group_whens if w.part is not None]
+        precise = [w.precise for w in group_whens if w.precise is not None]
+        periods = (frozenset().union(*parts) if parts else every) & (
+            frozenset().union(*precise) if precise else every
+        )
+        if not periods:
+            return None
+        for day in group_days:
+            result.append((day, None if periods == every else periods))
+    return result
+
+
+def _day_slots(day: Day, periods: frozenset[int] | None) -> list[DaySlot]:
+    if periods is None:
+        return [DaySlot(day=day)]
+    return [DaySlot(day=day, period=p) for p in sorted(periods)]
+
+
+def read(sentence: str, instance: Instance, target: Target) -> Interpretation | None:
+    """The sentence understood, or None when it is not of a shape the rules know."""
+    ws = words(sentence)
+    texts = [w.text for w in ws]
+    if not texts or contains(texts, DEFER) or any("/" in t for t in texts):
+        return None
+    mentions, questions = NameIndex(instance).find(sentence, ws)
+    if questions:  # names first: no guess on who is meant
+        return Interpretation(provider="rules", questions=questions)
+    free = list(texts)
+    for m in mentions:
+        free[m.start : m.end] = [_NAME] * (m.end - m.start)
+    teachers = _ids(mentions, "teacher")
+    rooms = _ids(mentions, "room")
+
+    intents = [
+        name
+        for name, group in (
+            ("avoid", AVOID),
+            ("unavailable", UNAVAILABLE),
+            ("close", CLOSE),
+            ("open", OPEN),
+            ("remove", REMOVE_ROOM),
+        )
+        if contains(free, group)
+    ]
+    if "avoid" in intents:
+        intents = [i for i in intents if i != "unavailable"]  # "préfère ne pas venir"
+    schedule = _schedule(sentence, ws, free, instance.grid)
+
+    changes: list[Change] = []
+    if rooms and not teachers and intents and set(intents) <= {"remove", "close", "unavailable"}:
+        if schedule:  # a room closed some days only: no such change
+            return Interpretation(
+                provider="rules",
+                questions=(Question(code=QuestionCode.UNSUPPORTED, about=sentence),),
+            )
+        changes = [RemoveRoom(room_id=r) for r in rooms]
+    elif rooms or not schedule or len([i for i in intents if i != "remove"]) != 1:
+        return None
+    else:
+        intent = next(i for i in intents if i != "remove")
+        outside = [d for d, _ in schedule for day in d.days if day not in instance.grid.days]
+        if outside and intent != "open":
+            return Interpretation(
+                provider="rules",
+                questions=tuple(
+                    Question(code=QuestionCode.DAY_NOT_IN_GRID, about=d.about) for d in outside
+                ),
+            )
+        day_slots = [
+            s for d, periods in schedule for day in d.days for s in _day_slots(day, periods)
+        ]
+        if intent in ("avoid", "unavailable"):
+            if not teachers:
+                return None
+            kind = TeacherAvoid if intent == "avoid" else TeacherUnavailable
+            changes = [kind(teacher_id=t, slots=tuple(day_slots)) for t in teachers]
+        elif teachers:
+            return None  # a teacher with "fermé" or "ouvert": not clear enough
+        elif intent == "close":
+            changes = [CloseSlot(slot=s) for s in day_slots]
+        else:
+            changes = [OpenSlot(slot=s) for s in day_slots]
+
+    refused = [c for c in changes if c.type not in ALLOWED[target]]
+    if refused:
+        return Interpretation(
+            provider="rules",
+            questions=(Question(code=QuestionCode.UNSUPPORTED, about=sentence),),
+        )
+    return Interpretation(provider="rules", changes=tuple(changes))
+
+
+def _ids(mentions: Sequence[Mention], kind: str) -> list[str]:
+    ids: list[str] = []
+    for m in mentions:
+        if (c := m.resolved) is not None and c.kind == kind and c.id not in ids:
+            ids.append(c.id)
+    return ids

@@ -41,7 +41,7 @@ dev = [
 pdf = ["pdfplumber>=0.11"]
 
 [tool.setuptools.packages.find]
-include = ["solver*", "bench*", "app*", "worker*", "pdf_extract*"]
+include = ["solver*", "bench*", "app*", "worker*", "pdf_extract*", "nlp*"]
 
 [tool.setuptools.package-data]
 solver = ["py.typed"]
@@ -53,6 +53,10 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Arabic words on purpose: an alef is not a Latin l.
+"nlp/lexicon.py" = ["RUF001"]
 
 [tool.mypy]
 strict = true

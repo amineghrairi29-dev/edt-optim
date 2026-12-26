@@ -72,7 +72,7 @@ jobs:
         run: ruff check ..
 
       - name: Types
-        run: mypy solver app worker tests bench pdf_extract
+        run: mypy solver app worker tests bench pdf_extract nlp
 
       - name: Migrations
         run: alembic upgrade head && alembic check
