@@ -14,7 +14,7 @@ test("a section lecture and a split group: subgroups side by side in the group v
   await page.getByLabel("Fichier Instance (.json)").setInputFiles(NESTED);
   await expect(
     page.getByText(
-      /Import terminé : 4 enseignants, 4 salles, 1 sections, 2 groupes, 2 sous-groupes/,
+      /Import terminé : 4 enseignants, 4 salles, 1 section, 2 groupes, 2 sous-groupes/,
     ),
   ).toBeVisible();
 
