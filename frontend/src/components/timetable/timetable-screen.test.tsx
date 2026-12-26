@@ -26,6 +26,29 @@ describe("TimetableScreen", () => {
     expect(screen.queryByRole("button", { name: "Générer" })).not.toBeInTheDocument();
   });
 
+  it("offers Générer again when the run ended before its panel opened", async () => {
+    // A run solved in under a second: the list read at the start still says queued, the
+    // run itself says succeeded, so no live stream opens to refresh the list at its end.
+    const ok = run();
+    let reads = 0;
+    mockApi([
+      {
+        path: LIST,
+        get body() {
+          reads += 1;
+          return reads === 1 ? [{ ...ok, job_status: "queued", status: null }] : [ok];
+        },
+      },
+      ...storedRunRoutes(ok),
+    ]);
+
+    renderWithProviders(<TimetableScreen establishmentId={E} />);
+
+    expect(await screen.findByRole("group", { name: "Emploi du temps : Groupe 1" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Générer" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Annuler" })).not.toBeInTheDocument();
+  });
+
   it("shows a Zellige empty state when nothing was generated", async () => {
     mockApi([{ path: LIST, body: [] }]);
 

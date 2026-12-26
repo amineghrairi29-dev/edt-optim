@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
-import type { Instance, SolveRunDetail } from "@/api/client";
+import type { Instance, SolveRun, SolveRunDetail } from "@/api/client";
 import { DiagnosisBox } from "@/components/scenarios/diagnosis-box";
 import {
   keys,
@@ -73,6 +73,18 @@ export const RunPanel = memo(function RunPanel({
     enabled: run.data !== undefined && isActive(run.data),
     onFinal,
   });
+
+  // A run can end before its panel opens (a small instance solves in under a second): no
+  // stream then reports its end, and a list read at the start would keep it active, with
+  // "Annuler" in place of "Générer". Seen ended here: read the list again if it disagrees.
+  const ended = run.data !== undefined && !isActive(run.data);
+  useEffect(() => {
+    if (!ended) return;
+    const list = client.getQueryData<SolveRun[]>(keys.solves(e));
+    if (list?.some((r) => r.id === runId && isActive(r))) {
+      void client.invalidateQueries({ queryKey: keys.solves(e), exact: true });
+    }
+  }, [ended, client, e, runId]);
 
   const found = stream.progress !== null;
   useEffect(() => {
