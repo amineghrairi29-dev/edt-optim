@@ -19,9 +19,12 @@ function lookup(messages: Messages, path: string): string {
   return node;
 }
 
+/** `{` that opens an argument, not a plural branch (`one {…}`, `=0 {Done}`). */
+const BRACE = /(?<!(?:=\d+|\b(?:zero|one|two|few|many|other)\b)\s*)\{(\w+)\s*[,}]/g;
+
 /** ICU arguments of a message: `{name}`, `{name, plural, …}` (plural branches excluded). */
 function argumentsOf(message: string): string[] {
-  return [...new Set([...message.matchAll(/\{(\w+)\s*[,}]/g)].map((m) => m[1] ?? ""))].sort();
+  return [...new Set([...message.matchAll(BRACE)].map((m) => m[1] ?? ""))].sort();
 }
 
 describe("messages", () => {

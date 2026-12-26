@@ -183,4 +183,62 @@ describe("EntityScreen", () => {
       "saffron",
     );
   });
+
+  it("adds a sentence's unavailability to the teacher, after it is validated", async () => {
+    const { calls } = mockApi([
+      ...BASE,
+      {
+        method: "POST",
+        path: "/establishments/E1/nlp/interpretations",
+        body: {
+          id: "i1",
+          target: "unavailability",
+          status: "succeeded",
+          sentence: "Mme Ben Salah absente lundi",
+          sent: null,
+          provider: "rules",
+          model: null,
+          result: {
+            changes: [
+              {
+                type: "teacher_unavailable",
+                label: null,
+                teacher_id: "T1",
+                slots: [{ day: "MON", period: null }],
+              },
+            ],
+            questions: [],
+          },
+          error: null,
+          decisions: null,
+          created_at: "2026-12-27T10:00:00Z",
+          finished_at: "2026-12-27T10:00:00Z",
+        },
+      },
+      { method: "PATCH", path: "/establishments/E1/teachers/T1", body: TEACHERS[0] },
+      { method: "PUT", path: "/establishments/E1/nlp/interpretations/i1/decisions", body: {} },
+    ]);
+    renderWithProviders(<EntityScreen establishmentId="E1" kind="teachers" />);
+
+    await userEvent.type(
+      await screen.findByLabelText("Contrainte en une phrase"),
+      "Mme Ben Salah absente lundi",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Lire la phrase" }));
+    const card = await screen.findByRole("region", { name: "Ce qui a été compris" });
+    expect(card).toHaveTextContent("Mme Ben Salah indisponible : Lundi");
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+
+    await userEvent.click(within(card).getByRole("button", { name: /^Valider :/ }));
+    await userEvent.click(within(card).getByRole("button", { name: "Enregistrer 1 changement" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({
+        unavailable: [
+          { day: "MON", period: 0 },
+          { day: "MON", period: 1 },
+        ],
+        avoid: [],
+      }),
+    );
+  });
 });

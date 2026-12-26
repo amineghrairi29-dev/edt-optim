@@ -51,6 +51,7 @@ import { TermBar } from "@/components/versions/versions-screen";
 import { routes } from "@/lib/routes";
 import { displayStatus } from "@/lib/runs";
 import { namesOf } from "@/lib/timetable";
+import { NaturalInput } from "@/components/nlp/natural-input";
 import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
 
@@ -336,6 +337,21 @@ function ScenarioPanel({
               ))}
             </ul>
           </div>
+        )}
+        {canEdit && base.data && (
+          <NaturalInput
+            establishmentId={e}
+            target="scenario"
+            termId={termId}
+            scenarioId={s.id}
+            context={{
+              grid: base.data.grid,
+              teacherName: names.teacher,
+              roomName: names.room,
+              rooms: base.data.rooms,
+            }}
+            onApply={(accepted) => update.mutateAsync({ changes: [...changes, ...accepted] })}
+          />
         )}
         {canEdit && (
           <ChangeForm

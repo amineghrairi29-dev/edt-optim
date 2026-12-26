@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { ApiProblem, type ErrorItem } from "@/api/client";
+import { ApiProblem, type ErrorItem, type TimeGrid } from "@/api/client";
 import { entityEndpoints, type EntityKind, type EntityRow } from "@/api/endpoints";
 import {
   useCanEdit,
@@ -16,6 +16,8 @@ import {
   useInvalidateEstablishment,
   useValidation,
 } from "@/api/queries";
+import { NaturalInput } from "@/components/nlp/natural-input";
+import { withTeacherChanges } from "@/components/nlp/teacher-changes";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import {
   AlertDialog,
@@ -170,6 +172,15 @@ export function EntityScreen<K extends EntityKind>({
         )}
       </header>
 
+      {kind === "teachers" && canEdit && grid.data && rows.data && (
+        <TeacherSentence
+          establishmentId={e}
+          grid={grid.data}
+          teachers={rows.data as EntityRow<"teachers">[]}
+          onSaved={invalidate}
+        />
+      )}
+
       {rows.isPending ? (
         <LoadingState />
       ) : rows.isError ? (
@@ -313,5 +324,38 @@ export function EntityScreen<K extends EntityKind>({
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  );
+}
+
+/** A teacher's unavailability or wish typed in one sentence, confirmed, then saved. */
+function TeacherSentence({
+  establishmentId: e,
+  grid,
+  teachers,
+  onSaved,
+}: {
+  establishmentId: string;
+  grid: TimeGrid;
+  teachers: EntityRow<"teachers">[];
+  onSaved: () => Promise<unknown>;
+}) {
+  const names = new Map(teachers.map((t) => [t.id, t.name || t.id]));
+  return (
+    <NaturalInput
+      establishmentId={e}
+      target="unavailability"
+      context={{
+        grid,
+        teacherName: (id) => names.get(id) ?? id,
+        roomName: (id) => id,
+        rooms: [],
+      }}
+      onApply={async (accepted) => {
+        for (const { id, ...slots } of withTeacherChanges(teachers, accepted, grid)) {
+          await entityEndpoints.teachers.update(e, id, slots);
+        }
+        await onSaved();
+      }}
+    />
   );
 }

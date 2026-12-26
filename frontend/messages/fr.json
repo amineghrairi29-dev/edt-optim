@@ -784,6 +784,17 @@
       "forget": "Oublier",
       "forgetLabel": "Oublier : {detail}",
       "forgotten": "Décision oubliée."
+    },
+    "nlp": {
+      "title": "Contraintes en langage naturel",
+      "intro": "Une phrase devient des changements à valider un par un. Les règles la lisent d'abord ; un modèle de langue lit le reste.",
+      "local": "Modèle local : {model}",
+      "noLocal": "Aucun modèle local configuré.",
+      "online": "Modèle en ligne : {model}",
+      "noOnline": "Aucun modèle en ligne configuré.",
+      "allow": "Autoriser le modèle en ligne",
+      "allowHint": "Seuls des alias (T1, R2) et les mots connus sortent : les noms restent ici. Le fournisseur s'engage à ne pas entraîner de modèle avec ces données.",
+      "saved": "Réglage enregistré."
     }
   },
   "states": {
@@ -1148,5 +1159,56 @@
       "copied": "Lien copié",
       "none": "L'abonnement sera disponible quand les dates du semestre seront saisies."
     }
+  },
+  "nlp": {
+    "title": "Écrire une contrainte",
+    "label": "Contrainte en une phrase",
+    "hint": "En français, en arabe ou en darija. Rien n'est enregistré sans votre accord.",
+    "placeholderScenario": "ex. Pas de cours le mercredi après-midi",
+    "placeholderTeachers": "ex. Karim Haddouri absent lundi matin",
+    "read": "Lire la phrase",
+    "reading": "Lecture par le modèle de langue…",
+    "understood": "Ce qui a été compris",
+    "by": {
+      "rules": "Lu par les règles",
+      "ollama": "Lu par le modèle local",
+      "groq": "Lu par le modèle en ligne (sans les noms)",
+      "fake": "Lu par un modèle de test"
+    },
+    "errors": {
+      "no_model": "Phrase non reconnue par les règles, et aucun modèle de langue n'est disponible : utilisez le formulaire.",
+      "no_worker": "Le modèle de langue n'est pas démarré : réessayez plus tard ou utilisez le formulaire.",
+      "no_data": "Les données ne sont pas lisibles pour l'instant (grille horaire manquante ?).",
+      "unreachable": "Le modèle de langue ne répond pas : réessayez ou utilisez le formulaire.",
+      "rate_limited": "Le modèle en ligne a atteint sa limite : réessayez dans une minute.",
+      "refused": "Le modèle en ligne refuse la clé : vérifiez la configuration.",
+      "bad_response": "Le modèle de langue a mal répondu : réessayez ou utilisez le formulaire."
+    },
+    "questions": {
+      "unknown_name": "« {about} » : personne de ce nom. Vérifiez l'orthographe.",
+      "ambiguous_name": "« {about} » désigne plusieurs personnes : {candidates}. Écrivez le nom complet.",
+      "day_not_in_grid": "« {about} » n'est pas un jour de la grille.",
+      "unsupported": "Ce changement n'existe pas ici : utilisez le formulaire.",
+      "not_understood": "Phrase non comprise : reformulez-la ou utilisez le formulaire.",
+      "invalid_output": "Le modèle n'a pas donné de réponse valable : reformulez ou utilisez le formulaire."
+    },
+    "time": "{start}–{end}",
+    "dayTimes": "{day} {times}",
+    "timeSeparator": ", ",
+    "daySeparator": " ; ",
+    "accept": "Valider",
+    "correct": "Corriger",
+    "refuse": "Refuser",
+    "decisionOf": "{decision} : {change}",
+    "accepted": "Validé",
+    "corrected": "Corrigé",
+    "refused": "Refusé",
+    "saveCorrection": "Garder la correction",
+    "cancelCorrection": "Annuler",
+    "correctSlots": "Créneaux de {name}",
+    "apply": "{count, plural, =0 {Terminer} one {Enregistrer # changement} other {Enregistrer # changements}}",
+    "pendingDecisions": "{count, plural, one {Encore # changement à décider.} other {Encore # changements à décider.}}",
+    "applied": "{count, plural, =0 {Aucun changement enregistré.} one {# changement enregistré.} other {# changements enregistrés.}}",
+    "clear": "Effacer"
   }
 }

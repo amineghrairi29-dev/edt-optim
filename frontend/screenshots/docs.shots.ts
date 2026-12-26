@@ -29,6 +29,9 @@ import fr from "../messages/fr.json";
  *   d1-*: phase D, item 1: a scenario compared with its control, a scenario without
  *         timetable and its diagnosis, the term's dashboard, the publication of a
  *         scenario's draft blocked until confirmed
+ *   d2-*: phase D, item 2: a sentence read by the rules on the teachers page (Latin
+ *         darija, every change still to decide) and on a scenario, the setting that
+ *         allows an online model
  */
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
 const OUT = resolve(repository, "docs/screenshots");
@@ -447,6 +450,77 @@ test("phase D item 1 screenshots", async ({ page, context, baseURL }) => {
     await settle(page);
     await shoot(page, `d1-publish-pending-${locale}`);
   }
+});
+
+test("phase D item 2 screenshots", async ({ page, context, baseURL }) => {
+  const base = baseURL!;
+  await setLocale(context, "fr", base);
+  await page.goto("/");
+  await page.getByLabel("Nom de l'établissement").fill("Centre des phrases");
+  await page.getByRole("button", { name: "Nouvel établissement" }).click();
+  await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
+  const settingsUrl = page.url();
+  await page.getByLabel("Fichier Instance (.json)").setInputFiles(NESTED);
+  await expect(page.getByText(/Import terminé/)).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Enseignants" }).click();
+  await expect(page.getByRole("heading", { name: "Enseignants" })).toBeVisible();
+  const teachersUrl = page.url();
+
+  // The card of a Latin darija sentence: exact periods, nothing saved until decided.
+  for (const locale of ["fr", "ar"] as const) {
+    await setLocale(context, locale, base);
+    await page.goto(teachersUrl);
+    const input = page.getByRole("region", { name: text(locale, (m) => m.nlp.title) });
+    await input
+      .getByLabel(text(locale, (m) => m.nlp.label))
+      .fill("Enseignant Maths ma yjich nhar el thnin ba3d 13h");
+    await input.getByRole("button", { name: text(locale, (m) => m.nlp.read) }).click();
+    await expect(
+      input.getByRole("region", { name: text(locale, (m) => m.nlp.understood) }),
+    ).toBeVisible();
+    await settle(page);
+    await shoot(input, `d2-sentence-teacher-${locale}`);
+  }
+
+  // A scenario: a closed afternoon is two periods, after the grid's break.
+  await setLocale(context, "fr", base);
+  await page.goto(teachersUrl);
+  await page.getByRole("navigation").getByRole("link", { name: "Emploi du temps" }).click();
+  await page.getByText("Rapide").click();
+  await page.getByRole("button", { name: "Générer" }).click();
+  await expect(page.getByText("0 conflit, vérifié")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("link", { name: "Créer une version" }).click();
+  await page.getByRole("button", { name: "Nouveau semestre" }).click();
+  const term = page.getByRole("dialog", { name: "Nouveau semestre" });
+  await term.getByLabel("Libellé").fill("2026-2027 S1");
+  await term.getByRole("button", { name: "Créer le semestre" }).click();
+  await page
+    .getByRole("dialog", { name: "Nouveau brouillon" })
+    .getByRole("button", { name: "Créer le brouillon" })
+    .click();
+  await expect(page.getByRole("heading", { name: "v1" })).toBeVisible();
+  await publishVersion(page, "fr", 1);
+  await page.getByRole("navigation").getByRole("link", { name: "Scénarios" }).click();
+  await newScenario(page, "Vendredi après-midi libre");
+  const input = page.getByRole("region", { name: "Écrire une contrainte" });
+  await input.getByLabel("Contrainte en une phrase").fill("Pas de cours le vendredi après-midi");
+  await input.getByRole("button", { name: "Lire la phrase" }).click();
+  const card = input.getByRole("region", { name: "Ce qui a été compris" });
+  await card
+    .getByRole("button", { name: /^Valider :/ })
+    .first()
+    .click();
+  // The "v1 publiée" toast would cover the card.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
+  await settle(page);
+  await shoot(input, "d2-sentence-scenario-fr");
+
+  // The setting: off by default, disabled while no online model is configured.
+  await page.goto(settingsUrl);
+  const panel = page.getByRole("region", { name: "Contraintes en langage naturel" });
+  await panel.scrollIntoViewIfNeeded();
+  await settle(page);
+  await shoot(panel, "d2-settings-fr");
 });
 
 async function newScenario(page: Page, name: string) {

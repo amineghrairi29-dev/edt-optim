@@ -1640,3 +1640,22 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
   https://groq.com/privacy-policy, https://groq.com/terms-of-use
 - Jugé acceptable : rien n'entraîne de modèle et seuls des alias et des mots du lexique
   sortent. À revoir si les conditions changent.
+
+### Interface
+- Une zone « Écrire une contrainte » sur la page Enseignants (indisponibilités et créneaux à
+  éviter, ajoutés aux enseignants) et dans chaque scénario (ses changements). Les règles
+  répondent tout de suite ; un modèle répond par un job (file `nlp`), la page interroge son
+  état. Sans modèle ni worker, la réponse le dit et renvoie au formulaire.
+- **Carte de confirmation** : chaque changement en mots avec ses créneaux exacts
+  (« Lundi 13:00–14:30, 14:45–16:15 »), et trois boutons : Valider, Corriger (la grille, le
+  jour, la salle ou le poids), Refuser. Rien n'est enregistré avant que chaque changement
+  soit décidé ; les décisions vont au journal.
+- En arabe, noms et heures sont isolés (caractères d'isolement Unicode) : sinon l'ordre
+  bidirectionnel inverse « 13:00–14:30 ».
+- **Journal** (`nlp_interpretation`) : phrase, ce qui est sorti (alias et masques), fournisseur,
+  réponse, décisions ; lisible par les admins de l'établissement, purgé après 180 jours
+  (`NLP_JOURNAL_DAYS`).
+- Paramètres : la case « Autoriser le modèle en ligne », décochée par défaut, grisée tant
+  qu'aucun modèle en ligne n'est configuré.
+- Captures : `docs/screenshots/d2-*` (darija latine sur la page Enseignants en français et en
+  arabe, un scénario, le réglage).

@@ -298,6 +298,28 @@ export const scenarios = {
     unwrap(api.GET(`${S}/{scenario_id}/comparison`, scenario(e, termId, id))),
 };
 
+const interpretation = (establishment_id: string, interpretation_id: string) => ({
+  params: { path: { establishment_id, interpretation_id } },
+});
+
+/** Constraints typed in natural language: read, never applied (the page confirms each). */
+export const nlp = {
+  interpret: (e: string, body: Schemas["NlpInterpretCreate"]) =>
+    unwrap(api.POST(`${E}/nlp/interpretations`, { ...at(e), body })),
+  get: (e: string, id: string) =>
+    unwrap(api.GET(`${E}/nlp/interpretations/{interpretation_id}`, interpretation(e, id))),
+  decide: (e: string, id: string, body: Schemas["NlpDecisions"]) =>
+    unwrap(
+      api.PUT(`${E}/nlp/interpretations/{interpretation_id}/decisions`, {
+        ...interpretation(e, id),
+        body,
+      }),
+    ),
+  settings: (e: string) => unwrap(api.GET(`${E}/nlp/settings`, at(e))),
+  updateSettings: (e: string, body: Schemas["NlpSettingsUpdate"]) =>
+    unwrap(api.PUT(`${E}/nlp/settings`, { ...at(e), body })),
+};
+
 /** Versions of a timetable: drafts, publication, manual edits, changes. */
 export const versions = {
   list: (e: string, termId?: string) =>

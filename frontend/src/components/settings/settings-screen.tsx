@@ -28,6 +28,7 @@ import { useErrorText } from "@/lib/use-error-text";
 import { BrandingPanel } from "./branding-panel";
 import { ExcelImport } from "./excel-import";
 import { GroupAliasesPanel } from "./group-aliases-panel";
+import { NlpPanel } from "./nlp-panel";
 import { PublicLinkPanel } from "./public-link-panel";
 import { GridEditor } from "./grid-editor";
 import { ReplaceDialog, useInstanceImport } from "./instance-import";
@@ -65,6 +66,9 @@ function AdminSettings({ establishmentId: e }: { establishmentId: string }) {
       </Panel>
       <Panel>
         <BrandingPanel establishmentId={e} />
+      </Panel>
+      <Panel>
+        <NlpPanel establishmentId={e} />
       </Panel>
       <Panel>
         {grid.isPending ? (

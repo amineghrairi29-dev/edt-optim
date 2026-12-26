@@ -11,6 +11,7 @@ import {
   entityEndpoints,
   members,
   establishments,
+  nlp,
   groupAliases,
   instance,
   publicLink,
@@ -57,6 +58,8 @@ export const keys = {
   versionDiff: (e: string, id: string, against: string) =>
     ["e", e, "versions", id, "diff", against] as const,
   publicLink: (e: string) => ["e", e, "public-link"] as const,
+  interpretation: (e: string, id: string) => ["e", e, "nlp", id] as const,
+  nlpSettings: (e: string) => ["e", e, "nlp", "settings"] as const,
   groupAliases: (e: string) => ["e", e, "group-aliases"] as const,
   branding: (e: string) => ["e", e, "branding"] as const,
   brandingCatalogue: ["branding-catalogue"] as const,
@@ -533,5 +536,62 @@ export function useEditVersion(e: string, id: string) {
   >({
     mutationFn: (body) => versions.edit(e, id, body),
     onSettled: () => void invalidate(),
+  });
+}
+
+// --- natural-language constraints ------------------------------------------------------
+
+const NLP_POLL_MS = 1500;
+
+export function useInterpret(e: string) {
+  const client = useQueryClient();
+  return useMutation<
+    Awaited<ReturnType<typeof nlp.interpret>>,
+    ApiProblem,
+    Parameters<typeof nlp.interpret>[1]
+  >({
+    mutationFn: (body) => nlp.interpret(e, body),
+    onSuccess: (data) => client.setQueryData(keys.interpretation(e, data.id), data),
+  });
+}
+
+/** An interpretation, read again while a language model works on it. */
+export function useInterpretation(e: string, id: string | null) {
+  return useQuery({
+    queryKey: keys.interpretation(e, id ?? ""),
+    queryFn: () => nlp.get(e, id!),
+    enabled: id !== null,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "queued" || status === "running" ? NLP_POLL_MS : false;
+    },
+  });
+}
+
+export function useNlpDecisions(e: string) {
+  return useMutation<
+    Awaited<ReturnType<typeof nlp.decide>>,
+    ApiProblem,
+    { id: string; decisions: Parameters<typeof nlp.decide>[2]["decisions"] }
+  >({ mutationFn: ({ id, decisions }) => nlp.decide(e, id, { decisions }) });
+}
+
+export function useNlpSettings(e: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.nlpSettings(e),
+    queryFn: () => nlp.settings(e),
+    enabled,
+  });
+}
+
+export function useUpdateNlpSettings(e: string) {
+  const client = useQueryClient();
+  return useMutation<
+    Awaited<ReturnType<typeof nlp.updateSettings>>,
+    ApiProblem,
+    Parameters<typeof nlp.updateSettings>[1]
+  >({
+    mutationFn: (body) => nlp.updateSettings(e, body),
+    onSuccess: (data) => client.setQueryData(keys.nlpSettings(e), data),
   });
 }
