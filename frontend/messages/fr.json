@@ -218,7 +218,7 @@
       "periods": "Créneaux par semaine",
       "days": "Jours de présence",
       "gaps": "Trous",
-      "all": "Voir les {count} enseignants",
+      "all": "{count, plural, one {Voir l'enseignant} other {Voir les # enseignants}}",
       "fewer": "Voir moins"
     },
     "scenarios": {
@@ -451,7 +451,7 @@
       "add_group": "Ajouter un groupe"
     },
     "kinds": {
-      "add_room": "Ajouter la salle {name} ({capacity} places)",
+      "add_room": "Ajouter la salle {name} ({capacity, plural, one {# place} other {# places}})",
       "remove_room": "Retirer la salle {id}",
       "teacher_unavailable": "{id} indisponible : {slots}",
       "close_slot": "Fermer {slot}",
@@ -490,10 +490,10 @@
     "change": "Changement {n}",
     "causes": {
       "no_slot": "Le cours {id} n'a aucun créneau possible.",
-      "too_few_slots": "Le cours {id} demande {needed} séances par semaine mais n'a que {available} jours possibles (une séance par jour au plus).",
-      "teacher_overload": "L'enseignant {id} doit assurer {needed} créneaux par semaine pour {available} créneaux libres.",
-      "audience_overload": "Le public {id} a {needed} créneaux de cours par semaine pour {available} créneaux libres.",
-      "room_kind_shortage": "Salles de type {id} : {needed} créneaux demandés pour {available} disponibles.",
+      "too_few_slots": "Le cours {id} demande {needed, plural, one {# séance} other {# séances}} par semaine mais n'a {available, plural, =0 {aucun jour possible} one {qu'un jour possible} other {que # jours possibles}} (une séance par jour au plus).",
+      "teacher_overload": "L'enseignant {id} doit assurer {needed, plural, one {# créneau} other {# créneaux}} par semaine pour {available, plural, =0 {aucun créneau libre} one {# créneau libre} other {# créneaux libres}}.",
+      "audience_overload": "Le public {id} a {needed, plural, one {# créneau} other {# créneaux}} de cours par semaine pour {available, plural, =0 {aucun créneau libre} one {# créneau libre} other {# créneaux libres}}.",
+      "room_kind_shortage": "Salles de type {id} : {needed, plural, one {# créneau demandé} other {# créneaux demandés}} pour {available, plural, =0 {aucun disponible} one {# disponible} other {# disponibles}}.",
       "changes": "Retirer un seul de ces changements suffit :",
       "together": "Ces changements, ensemble, rendent l'emploi du temps impossible :"
     }
@@ -677,7 +677,7 @@
     "exchangeIntro": "Échangez toutes les données au format Instance JSON (même format que data/samples).",
     "import": "Importer un fichier JSON",
     "importFile": "Fichier Instance (.json)",
-    "importDone": "Import terminé : {teachers} enseignants, {rooms} salles, {sections} sections, {groups} groupes, {subgroups} sous-groupes, {subjects} matières, {lessons} cours.",
+    "importDone": "Import terminé : {teachers, plural, one {# enseignant} other {# enseignants}}, {rooms, plural, one {# salle} other {# salles}}, {sections, plural, one {# section} other {# sections}}, {groups, plural, one {# groupe} other {# groupes}}, {subgroups, plural, one {# sous-groupe} other {# sous-groupes}}, {subjects, plural, one {# matière} other {# matières}}, {lessons, plural, one {# cours} other {# cours}}.",
     "importConverted": "{count, plural, one {Fichier d'avant les sections : le groupe forme seul sa propre section.} other {Fichier d'avant les sections : chacun des # groupes forme seul sa propre section.}}",
     "importInvalid": "Le fichier n'est pas une Instance valide. Rien n'a été importé.",
     "importNotJson": "Le fichier n'est pas un JSON lisible.",

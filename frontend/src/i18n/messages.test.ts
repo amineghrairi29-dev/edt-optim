@@ -68,6 +68,40 @@ describe("messages", () => {
     expect(t("entities.count", { count: 0 })).toBe("لا يوجد أي سطر");
   });
 
+  it("counts agree with their noun: « 1 jour », not « 1 jours »", () => {
+    const tf = createTranslator({ locale: intlLocaleOf("fr"), messages: fr });
+    const days = (available: number) =>
+      tf("diagnosis.causes.too_few_slots", { id: "Maths · G1", needed: 2, available });
+    expect(days(0)).toContain("n'a aucun jour possible");
+    expect(days(1)).toContain("n'a qu'un jour possible");
+    expect(days(3)).toContain("n'a que 3 jours possibles");
+    expect(tf("diagnosis.causes.teacher_overload", { id: "X", needed: 1.5, available: 1 })).toBe(
+      "L'enseignant X doit assurer 1,5 créneau par semaine pour 1 créneau libre.",
+    );
+    expect(tf("scenarios.kinds.add_room", { name: "S9", capacity: 1 })).toBe(
+      "Ajouter la salle S9 (1 place)",
+    );
+
+    const ta = createTranslator({ locale: intlLocaleOf("ar"), messages: ar });
+    const sessions = (needed: number) =>
+      ta("diagnosis.causes.teacher_overload", { id: "X", needed, available: 0 });
+    expect(sessions(1)).toContain("تأمين حصة واحدة");
+    expect(sessions(2)).toContain("تأمين حصتين");
+    expect(sessions(3)).toContain("تأمين 3 حصص");
+    expect(sessions(11)).toContain("تأمين 11 حصةً");
+    const arDays = (available: number) =>
+      ta("diagnosis.causes.too_few_slots", { id: "X", needed: 2, available });
+    expect(arDays(0)).toContain("وليس له أي يوم ممكن");
+    expect(arDays(1)).toContain("وليس له إلا يوم واحد ممكن");
+    expect(arDays(2)).toContain("وليس له إلا يومان ممكنان");
+  });
+
+  it("no French count stands bare before a plural noun", () => {
+    // « {n} jours » reads « 1 jours »: such a count needs {n, plural, ...}.
+    const bare = /\{\w+\} \p{Ll}+s\b/u;
+    expect(paths(fr).filter((p) => bare.test(lookup(fr, p)))).toEqual([]);
+  });
+
   it("the Intl locale maps back to the app locale", () => {
     expect(intlLocaleOf("ar")).toBe("ar-u-nu-latn");
     for (const locale of locales) expect(localeOf(intlLocaleOf(locale))).toBe(locale);

@@ -1,7 +1,7 @@
 "use client";
 
 import { SearchX } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
 import type { Cause, Diagnosis } from "@/api/client";
 import type { Names } from "@/lib/timetable";
@@ -39,8 +39,8 @@ export function DiagnosisBox({
   names?: Names;
 }) {
   const t = useTranslations("diagnosis");
-  const format = useFormatter();
-  const n = (value: number) => format.number(value, { maximumFractionDigits: 1 });
+  // Numbers, not strings: the messages pick their plural form (FR "1 jour", AR six forms).
+  const n = (value: number) => Math.round(value * 10) / 10;
   const text = (cause: Cause) =>
     t(`causes.${cause.code}`, {
       id: subject(cause, names),

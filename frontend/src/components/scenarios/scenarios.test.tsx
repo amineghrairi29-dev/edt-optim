@@ -170,9 +170,9 @@ describe("ScenariosScreen", () => {
     });
     expect(box).toHaveTextContent("Retirer un seul de ces changements suffit :");
     expect(box).toHaveTextContent("Fermer Vendredi (toute la journée)");
-    // By name, not by code.
+    // By name, with the singular: "un jour", not "1 jours".
     expect(box).toHaveTextContent(
-      "Le cours Mathématiques · Groupe 1 demande 2 séances par semaine mais n'a que 1 jours",
+      "Le cours Mathématiques · Groupe 1 demande 2 séances par semaine mais n'a qu'un jour possible",
     );
     expect(screen.queryByRole("button", { name: "Créer un brouillon" })).not.toBeInTheDocument();
   });
