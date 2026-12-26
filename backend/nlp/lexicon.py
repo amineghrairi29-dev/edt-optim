@@ -230,6 +230,7 @@ UNAVAILABLE = (
     "absent",
     "absente",
     "absents",
+    "absentes",
     "indisponible",
     "indisponibles",
     "pas disponible",
@@ -308,6 +309,8 @@ CLOSE = (
     "ma famech 9raya",
     "mafamach 9raya",
     "msakker",
+    "مسكر",
+    "مسكره",
     "msakra",
     "sakker",
     "nsakrou",
@@ -351,8 +354,20 @@ REMOVE_ROOM = (
     "bla",
     "fiha 5edma",
     "fiha khedma",
+    "فيها خدمه",
 )
-ROOM_WORDS = ("salle", "labo", "amphi", "قاعه", "القاعه", "مخبر", "المخبر", "مدرج", "المدرج")
+# The feminine ending (taa marbuta, normalized), unwritten in Latin names: dropped from a
+# name's skeleton, except in names ending in "Allah".
+FEMININE = "ه"
+FEMININE_KEPT = "لله"
+
+# A kind of room, in each script: "القاعه 2" names the room "Salle 2".
+ROOM_KINDS = {
+    "salle": ("salle", "قاعه", "القاعه"),
+    "labo": ("labo", "laboratoire", "مخبر", "المخبر"),
+    "amphi": ("amphi", "amphitheatre", "مدرج", "المدرج"),
+}
+ROOM_WORDS = tuple(w for words in ROOM_KINDS.values() for w in words)
 
 # Before a name: dropped when matching, and a sign of a person's name if nothing matches.
 TITLES = (

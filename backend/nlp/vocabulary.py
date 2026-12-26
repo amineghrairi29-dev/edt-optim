@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 
 from nlp import lexicon
-from nlp.normalize import tokens
+from nlp.normalize import normalize, tokens
 from solver.models import Day
 
 Phrase = tuple[str, ...]
@@ -26,6 +26,10 @@ CLOSE = phrases(lexicon.CLOSE)
 OPEN = phrases(lexicon.OPEN)
 REMOVE_ROOM = phrases(lexicon.REMOVE_ROOM)
 ROOM_WORDS = phrases(lexicon.ROOM_WORDS)
+# Each room word, normalized: its kind ("salle", "labo", "amphi").
+ROOM_KIND = {
+    normalize(word): kind for kind, spellings in lexicon.ROOM_KINDS.items() for word in spellings
+}
 TITLES = phrases(lexicon.TITLES)
 PERIOD_WORDS = phrases(lexicon.PERIOD_WORDS)
 ORDINALS: dict[Phrase, int] = {

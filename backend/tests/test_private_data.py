@@ -41,6 +41,7 @@ ALLOWED_ARABIC = {
     "backend/tests/test_nlp_normalize.py",
     "backend/tests/test_nlp_rules.py",
     "dev-stop.ps1",
+    "data/nlp/eval.jsonl",
     "dev.ps1",
     "docs/decisions.md",
     "docs/design.md",

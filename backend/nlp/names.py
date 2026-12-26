@@ -3,9 +3,11 @@
 A name is matched whatever its script or spelling, by consonant skeleton: "Mme Ben Salah",
 "ben salah" and its Arabic spelling find the same teacher. Its id (T2) works as well. Part of
 a name works when it holds a distinctive word ("Trabelsi" or "Ben Trabelsi" for "Ali Ben
-Trabelsi", not "Ben" alone); common words (days,
-"salle", titles) never match alone. A name matching several entities, or a word after a title
-("M.", "si", the Arabic for "the teacher") matching nobody, becomes a question: never a guess.
+Trabelsi", not "Ben" alone); common words (days, "salle", titles) never match alone. One word
+alone must be spelled as in the name, have a long skeleton, or follow a title: a short
+skeleton in another script matches ordinary words too. A name matching several entities,
+or a word after a title ("M.", "si", the Arabic for "the teacher") matching nobody, becomes a
+question: never a guess.
 
 ``pseudonymize`` gives the sentence with each name found replaced by its id: what a model
 sees, local or online. The names stay here.
@@ -16,7 +18,7 @@ from dataclasses import dataclass
 
 from nlp.models import Candidate, EntityKind, Question, QuestionCode
 from nlp.normalize import Word, normalize, skeleton, tokens
-from nlp.vocabulary import COMMON, ROOM_WORDS, TITLES, article_free
+from nlp.vocabulary import COMMON, ROOM_KIND, ROOM_WORDS, TITLES, article_free
 from solver.models import Instance
 
 _LONGEST_NAME = 6  # words
@@ -27,7 +29,8 @@ class _Entity:
     id: str
     kind: EntityKind
     norm_id: str
-    skeletons: tuple[str, ...]  # every word of the name
+    words: tuple[str, ...]  # normalized
+    skeletons: tuple[frozenset[str], ...]  # every word of the name
     distinctive: tuple[bool, ...]  # usable without the rest of the name
 
 
@@ -43,8 +46,19 @@ class Mention:
         return self.candidates[0] if len(self.candidates) == 1 else None
 
 
-def _word_skeleton(word: str) -> str:
-    return skeleton(article_free(word))
+_SHORT = 3  # a skeleton this long or shorter matches one word alone only when spelled alike
+
+
+def _word_skeletons(word: str) -> frozenset[str]:
+    """A word comparable across scripts, with and without an Arabic prefix ("Ferjani" in
+    Arabic starts with the letter of the prefix "and then"); a room word is its kind."""
+    if (kind := ROOM_KIND.get(word)) is not None:
+        return frozenset({kind})
+    return frozenset({skeleton(word), skeleton(article_free(word))})
+
+
+def _alike(a: Sequence[frozenset[str]], b: Sequence[frozenset[str]]) -> bool:
+    return len(a) == len(b) and all(x & y for x, y in zip(a, b, strict=True))
 
 
 class NameIndex:
@@ -63,23 +77,30 @@ class NameIndex:
                     id=id_,
                     kind=kind,
                     norm_id=normalize(id_),
-                    skeletons=tuple(_word_skeleton(w) for w in words),
+                    words=words,
+                    skeletons=tuple(_word_skeletons(w) for w in words),
                     distinctive=tuple(
-                        w not in COMMON and len(_word_skeleton(w)) >= 3 for w in words
+                        w not in COMMON and len(skeleton(w)) >= _SHORT for w in words
                     ),
                 )
             )
         self._entities = tuple(entities)
 
-    def _candidates(self, words: Sequence[str]) -> tuple[Candidate, ...]:
-        seq = tuple(_word_skeleton(w) for w in words)
+    def _candidates(self, words: Sequence[str], *, after_title: bool) -> tuple[Candidate, ...]:
+        seq = tuple(_word_skeletons(w) for w in words)
+        n = len(seq)
         found: list[Candidate] = []
         for e in self._entities:
-            whole = seq == e.skeletons
-            by_id = len(words) == 1 and words[0] == e.norm_id
+            whole = _alike(seq, e.skeletons)
+            by_id = n == 1 and words[0] == e.norm_id
+            # One word alone, sure not to be a lookalike: spelled as in the name, long, or
+            # after a title.
+            sure = n > 1 or after_title or min(map(len, seq[0])) > _SHORT
             part = all(w not in COMMON for w in words) and any(
-                e.skeletons[i : i + len(seq)] == seq and any(e.distinctive[i : i + len(seq)])
-                for i in range(len(e.skeletons) - len(seq) + 1)
+                _alike(seq, e.skeletons[i : i + n])
+                and any(e.distinctive[i : i + n])
+                and (sure or words[0] == e.words[i])
+                for i in range(len(e.skeletons) - n + 1)
             )
             if whole or by_id or part:
                 found.append(Candidate(id=e.id, kind=e.kind))
@@ -95,7 +116,8 @@ class NameIndex:
         i = 0
         while i < len(texts):
             for k in range(min(_LONGEST_NAME, len(texts) - i), 0, -1):
-                candidates = self._candidates(texts[i : i + k])
+                after_title = i > 0 and (texts[i - 1],) in TITLES
+                candidates = self._candidates(texts[i : i + k], after_title=after_title)
                 if candidates:
                     about = sentence[words[i].start : words[i + k - 1].end]
                     mentions.append(Mention(i, i + k, candidates, about))

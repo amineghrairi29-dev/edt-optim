@@ -81,6 +81,7 @@ python -m app.cli create-establishment --name "Centre" --admin admin@centre.tn  
 python -m app.cli reset-password --email admin@centre.tn   # set-superadmin, add-member, purge-sessions
 uvicorn app.main:app --reload        # API : http://localhost:8000/docs (API_DOCS=false en prod) ; /health
 python -m solver.cli ../data/samples/m.json --time-limit 60   # résoudre une instance en ligne de commande
+python -m nlp.eval --show wrong      # phrases d'évaluation (data/nlp) : score des règles, cas faux
 celery -A worker.celery_app worker --pool=solo --loglevel=info   # worker (autre terminal)
 # worker en conteneur (optionnel) : docker compose --profile worker up -d --build
 pytest                               # tests API ignorés si PostgreSQL / Redis sont arrêtés ; PDF ignorés sous Windows

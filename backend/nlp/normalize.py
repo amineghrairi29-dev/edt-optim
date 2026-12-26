@@ -13,7 +13,14 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from nlp.lexicon import ARABIC_DIGITS, ARABIC_LETTERS, DIGIT_LETTERS, SKELETON
+from nlp.lexicon import (
+    ARABIC_DIGITS,
+    ARABIC_LETTERS,
+    DIGIT_LETTERS,
+    FEMININE,
+    FEMININE_KEPT,
+    SKELETON,
+)
 
 _SPACES = re.compile(r"\s+")
 # Kept: letters, digits, ':' (9:30) and '/' (a date: the rules defer on it).
@@ -83,8 +90,12 @@ def tokens(text: str) -> tuple[str, ...]:
 
 def skeleton(word: str) -> str:
     """Consonants only, in Latin letters, to match a name across scripts and spellings
-    ("Ben Salah", "ben salah" and the Arabic spelling all give "bn", "slh")."""
+    ("Ben Salah", "ben salah" and the Arabic spelling all give "bn", "slh"; "Haddad" and
+    "Hadad" give "hd")."""
+    if word.endswith(FEMININE) and not word.endswith(FEMININE_KEPT):
+        word = word[: -len(FEMININE)]  # the Arabic feminine ending, unwritten in Latin
     word = word.translate(SKELETON)
     word = word.replace("ch", "sh").replace("dh", "d").replace("th", "t").replace("ou", "w")
     word = word.replace("q", "k").replace("g", "k")
-    return re.sub(r"[aeiouyw'\u0621-\u064a]", "", word)
+    word = re.sub(r"[aeiouyw'\u0621-\u064a]", "", word)
+    return re.sub(r"(.)\1+", r"\1", word)  # Arabic writes no double letter

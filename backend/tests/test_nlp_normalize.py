@@ -63,3 +63,9 @@ def test_a_name_has_one_skeleton_across_scripts() -> None:
     assert [skeleton(w) for w in normalize("بن صالح").split()] == ["bn", "slh"]
     assert skeleton(normalize("Chaabane")) == skeleton(normalize("شعبان")) == "shbn"
     assert skeleton(normalize("Mohamed")) == skeleton(normalize("محمد")) == "mhmd"
+
+
+def test_double_letters_and_the_feminine_ending_are_unwritten() -> None:
+    assert skeleton(normalize("Haddouri")) == skeleton(normalize("حدوري")) == "hdr"
+    assert skeleton(normalize("Hela")) == skeleton(normalize("هالة")) == "hl"
+    assert skeleton(normalize("Abdallah")) == skeleton(normalize("عبدالله")) == "bdlh"

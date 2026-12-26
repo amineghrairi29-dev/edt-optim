@@ -74,3 +74,13 @@ def test_names_are_replaced_by_ids_and_nothing_else_changes(instance: Instance) 
     assert pseudonymize(sentence, ws, mentions) == (
         "Mme T1 ma tjich nhar el thnin, w T2 3andou congé."
     )
+
+
+def test_arabic_spellings_of_latin_names(instance: Instance) -> None:
+    assert find(instance, "كريم حدوري غائب") == ([("T2",)], [])
+    # A first letter like the Arabic prefix "and then" is kept: Ferjouli, after a title.
+    assert find(instance, "الأستاذ فرجولي غائب") == ([("T3",)], [])
+    # One short word in another script, without a title, may be an ordinary word: the
+    # word for "attending" has the skeleton of Haddouri.
+    assert find(instance, "لا يستطيع الحضور يوم الاثنين") == ([], [])
+    assert find(instance, "Haddouri absent") == ([("T2",)], [])  # spelled as in the name

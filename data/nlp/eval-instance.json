@@ -1,0 +1,170 @@
+{
+  "grid": {
+    "days": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI"
+    ],
+    "periods": [
+      {
+        "start": "08:30",
+        "end": "10:00",
+        "starts_block": true
+      },
+      {
+        "start": "10:15",
+        "end": "11:45"
+      },
+      {
+        "start": "13:00",
+        "end": "14:30",
+        "starts_block": true
+      },
+      {
+        "start": "14:45",
+        "end": "16:15"
+      }
+    ]
+  },
+  "teachers": [
+    {
+      "id": "T1",
+      "name": "Selma Bou Zarnad"
+    },
+    {
+      "id": "T2",
+      "name": "Karim Haddouri"
+    },
+    {
+      "id": "T3",
+      "name": "Karim Ferjouli"
+    },
+    {
+      "id": "T4",
+      "name": "Hela Mkadmini"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "AMPHI",
+      "name": "Amphi A",
+      "capacity": 80,
+      "kind": "amphi"
+    },
+    {
+      "id": "R1",
+      "name": "Salle 1",
+      "capacity": 30
+    },
+    {
+      "id": "R2",
+      "name": "Salle 2",
+      "capacity": 30
+    },
+    {
+      "id": "LAB",
+      "name": "Labo info",
+      "capacity": 16,
+      "kind": "lab_info"
+    }
+  ],
+  "session_room_kinds": {
+    "C": "amphi",
+    "TP": "lab_info"
+  },
+  "sections": [
+    {
+      "id": "L1",
+      "name": "1re année"
+    }
+  ],
+  "groups": [
+    {
+      "id": "G1",
+      "name": "Groupe 1",
+      "section_id": "L1"
+    },
+    {
+      "id": "G2",
+      "name": "Groupe 2",
+      "section_id": "L1",
+      "size": 26
+    }
+  ],
+  "subgroups": [
+    {
+      "id": "G1-A",
+      "name": "G1 A",
+      "group_id": "G1",
+      "size": 14
+    },
+    {
+      "id": "G1-B",
+      "name": "G1 B",
+      "group_id": "G1",
+      "size": 14
+    }
+  ],
+  "subjects": [
+    {
+      "id": "GEST",
+      "name": "Gestion"
+    },
+    {
+      "id": "MATH",
+      "name": "Mathématiques"
+    },
+    {
+      "id": "INFO",
+      "name": "Informatique"
+    },
+    {
+      "id": "ANG",
+      "name": "Anglais"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "C1",
+      "section_id": "L1",
+      "subject_id": "GEST",
+      "teacher_id": "T1",
+      "sessions_per_week": 2,
+      "kind": "C"
+    },
+    {
+      "id": "D1",
+      "group_id": "G1",
+      "subject_id": "MATH",
+      "teacher_id": "T2",
+      "sessions_per_week": 1,
+      "kind": "TD"
+    },
+    {
+      "id": "D2",
+      "group_id": "G2",
+      "subject_id": "MATH",
+      "teacher_id": "T2",
+      "sessions_per_week": 1,
+      "kind": "TD"
+    },
+    {
+      "id": "P1",
+      "subgroup_id": "G1-A",
+      "subject_id": "INFO",
+      "teacher_id": "T3",
+      "sessions_per_week": 1,
+      "kind": "TP"
+    },
+    {
+      "id": "P2",
+      "subgroup_id": "G1-B",
+      "subject_id": "ANG",
+      "teacher_id": "T4",
+      "sessions_per_week": 1,
+      "kind": "TD"
+    }
+  ]
+}
