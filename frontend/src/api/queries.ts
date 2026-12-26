@@ -7,6 +7,7 @@ import {
   auth,
   branding,
   dashboard,
+  scenarios,
   entityEndpoints,
   members,
   establishments,
@@ -45,6 +46,9 @@ export const keys = {
   solveInstance: (e: string, id: string) => ["e", e, "solves", id, "instance"] as const,
   terms: (e: string) => ["e", e, "terms"] as const,
   dashboard: (e: string, termId: string) => ["e", e, "terms", termId, "dashboard"] as const,
+  scenarios: (e: string, termId: string) => ["e", e, "terms", termId, "scenarios"] as const,
+  scenario: (e: string, termId: string, id: string) =>
+    ["e", e, "terms", termId, "scenarios", id] as const,
   versions: (e: string) => ["e", e, "versions"] as const,
   version: (e: string, id: string) => ["e", e, "versions", id] as const,
   versionAssignments: (e: string, id: string) => ["e", e, "versions", id, "assignments"] as const,
@@ -354,6 +358,95 @@ export function useDashboard(e: string, termId: string | null) {
     queryKey: keys.dashboard(e, termId ?? ""),
     queryFn: () => dashboard.read(e, termId ?? ""),
     enabled: termId !== null,
+  });
+}
+
+export function useScenarios(e: string, termId: string | null) {
+  return useQuery({
+    queryKey: keys.scenarios(e, termId ?? ""),
+    queryFn: () => scenarios.list(e, termId ?? ""),
+    enabled: termId !== null,
+  });
+}
+
+export function useScenario(e: string, termId: string, id: string | null) {
+  return useQuery({
+    queryKey: keys.scenario(e, termId, id ?? ""),
+    queryFn: () => scenarios.get(e, termId, id ?? ""),
+    enabled: id !== null,
+  });
+}
+
+/** Polled while one of its solves is queued or running (the worker stores the result). */
+export function useScenarioComparison(e: string, termId: string, id: string | null) {
+  return useQuery({
+    queryKey: [...keys.scenario(e, termId, id ?? ""), "comparison"],
+    queryFn: () => scenarios.comparison(e, termId, id ?? ""),
+    enabled: id !== null,
+  });
+}
+
+function useInvalidateScenarios(e: string, termId: string) {
+  const client = useQueryClient();
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: keys.scenarios(e, termId) }),
+      client.invalidateQueries({ queryKey: keys.dashboard(e, termId) }),
+    ]);
+}
+
+export function useCreateScenario(e: string, termId: string) {
+  const invalidate = useInvalidateScenarios(e, termId);
+  return useMutation<
+    Awaited<ReturnType<typeof scenarios.create>>,
+    ApiProblem,
+    Parameters<typeof scenarios.create>[2]
+  >({
+    mutationFn: (body) => scenarios.create(e, termId, body),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useUpdateScenario(e: string, termId: string, id: string) {
+  const client = useQueryClient();
+  const invalidate = useInvalidateScenarios(e, termId);
+  return useMutation<
+    Awaited<ReturnType<typeof scenarios.update>>,
+    ApiProblem,
+    Parameters<typeof scenarios.update>[3]
+  >({
+    mutationFn: (body) => scenarios.update(e, termId, id, body),
+    onSuccess: (data) => {
+      client.setQueryData(keys.scenario(e, termId, id), data);
+      void client.invalidateQueries({ queryKey: [...keys.scenario(e, termId, id), "comparison"] });
+      void invalidate();
+    },
+  });
+}
+
+export function useDeleteScenario(e: string, termId: string) {
+  const invalidate = useInvalidateScenarios(e, termId);
+  return useMutation<void, ApiProblem, string>({
+    mutationFn: async (id) => {
+      await scenarios.remove(e, termId, id);
+    },
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useSolveScenario(e: string, termId: string, id: string) {
+  const client = useQueryClient();
+  const invalidate = useInvalidateScenarios(e, termId);
+  return useMutation<
+    Awaited<ReturnType<typeof scenarios.solve>>,
+    ApiProblem,
+    Parameters<typeof scenarios.solve>[3]
+  >({
+    mutationFn: (body) => scenarios.solve(e, termId, id, body),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.scenario(e, termId, id) });
+      void invalidate();
+    },
   });
 }
 

@@ -30,6 +30,7 @@ export function version(overrides: Partial<VersionDetail> = {}): VersionDetail {
     weeks: 1,
     from_scenario: false,
     score: run().score!,
+    scenario_changes: [],
     ...overrides,
   };
 }

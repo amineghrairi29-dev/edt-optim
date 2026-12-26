@@ -5,6 +5,7 @@ import {
   Boxes,
   CalendarDays,
   DoorOpen,
+  FlaskConical,
   GraduationCap,
   History,
   Layers,
@@ -32,6 +33,7 @@ import { cn } from "@/lib/utils";
 type NavKey =
   | "timetable"
   | "dashboard"
+  | "scenarios"
   | "versions"
   | "teachers"
   | "rooms"
@@ -47,6 +49,7 @@ const NAV: { key: NavKey; icon: LucideIcon; href: (e: string) => string; admin?:
   { key: "timetable", icon: CalendarDays, href: routes.establishment },
   { key: "dashboard", icon: LayoutDashboard, href: routes.dashboard },
   { key: "versions", icon: History, href: routes.versions },
+  { key: "scenarios", icon: FlaskConical, href: routes.scenarios },
   { key: "teachers", icon: GraduationCap, href: (e) => routes.entities(e, "teachers") },
   { key: "rooms", icon: DoorOpen, href: (e) => routes.entities(e, "rooms") },
   { key: "sections", icon: Boxes, href: (e) => routes.entities(e, "sections") },

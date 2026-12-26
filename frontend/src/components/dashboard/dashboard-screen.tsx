@@ -9,20 +9,11 @@ import type { DashboardScenario } from "@/api/client";
 import { useDashboard, useTerms, useVersionInstance } from "@/api/queries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { TermBar } from "@/components/versions/versions-screen";
+import { isIndicator, type Indicator } from "@/lib/indicators";
 import { routes } from "@/lib/routes";
 
 import { RoomHeatmap } from "./room-heatmap";
 import { TeacherLoads } from "./teacher-loads";
-
-type Indicator =
-  | "score"
-  | "student_gaps"
-  | "teacher_gaps"
-  | "teacher_days"
-  | "student_days"
-  | "late"
-  | "saturday"
-  | "room_occupancy";
 
 /** How each indicator is written (the same as the scenarios' comparison). */
 const FORMATS: Record<Indicator, { digits: number; percent?: true }> = {
@@ -125,7 +116,7 @@ function Indicators({ values }: { values: readonly { indicator: string; value: n
   return (
     <ul aria-label={t("label")} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {values
-        .filter((v): v is { indicator: Indicator; value: number } => v.indicator in FORMATS)
+        .flatMap((v) => (isIndicator(v.indicator) ? [{ ...v, indicator: v.indicator }] : []))
         .map((v) => (
           <li
             key={v.indicator}

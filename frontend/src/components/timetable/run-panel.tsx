@@ -8,6 +8,7 @@ import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { Instance, SolveRunDetail } from "@/api/client";
+import { DiagnosisBox } from "@/components/scenarios/diagnosis-box";
 import {
   keys,
   useCanEdit,
@@ -214,9 +215,12 @@ function RunView({
           {t("messages.queued")}
         </p>
       ) : !showGrid ? (
-        <p role="status" className="text-muted-foreground">
-          {t(statusMessage(status))}
-        </p>
+        <>
+          <p role="status" className="text-muted-foreground">
+            {t(statusMessage(status))}
+          </p>
+          {run.diagnosis && <DiagnosisBox diagnosis={run.diagnosis} />}
+        </>
       ) : view === null ? null : (
         <>
           {status === "cancelled" && stored && (

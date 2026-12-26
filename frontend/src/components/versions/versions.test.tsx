@@ -117,6 +117,82 @@ describe("PublishDialog", () => {
   });
 });
 
+describe("PublishDialog of a scenario's draft", () => {
+  it("lists the changes absent from the data and needs an explicit confirmation", async () => {
+    const draft = version({
+      from_scenario: true,
+      scenario_changes: [
+        {
+          type: "add_room",
+          label: null,
+          room: { id: "R9", name: "Salle 9", capacity: 40, kind: "standard", unavailable: [] },
+        },
+        { type: "close_slot", label: null, slot: { day: "SAT", period: null } },
+        {
+          type: "teacher_unavailable",
+          label: null,
+          teacher_id: "T2",
+          slots: [{ day: "MON", period: null }],
+        },
+      ],
+    });
+    const { calls } = mockApi([
+      {
+        method: "POST",
+        path: `${V}/v2/publish`,
+        status: 409,
+        body: {
+          type: "/problems/conflict",
+          title: "Conflict",
+          status: 409,
+          detail: "this version depends on scenario changes that are not in the data",
+          errors: [
+            // By index into the version's changes (the 2nd is already in the data).
+            { code: "scenario_changes_pending", message: "add room R9", entity: "change", id: "0" },
+            {
+              code: "scenario_changes_pending",
+              message: "teacher T2 unavailable: MON",
+              entity: "change",
+              id: "2",
+            },
+          ],
+        },
+      },
+      ...versionRoutes(draft),
+    ]);
+
+    renderWithProviders(<VersionScreen establishmentId={E} versionId="v2" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Publier" }));
+    const dialog = await screen.findByRole("dialog", { name: "Publier la v2" });
+    expect(within(dialog).getByText(/Cette version vient d'un scénario/)).toBeInTheDocument();
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Publier la v2" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("Cette version dépend de changements absents des données");
+    // Worded in the interface language, not the API's English description.
+    expect(
+      within(alert)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Ajouter la salle Salle 9 (40 places)",
+      "T2 indisponible : Lundi (toute la journée)",
+    ]);
+    const again = within(dialog).getByRole("button", { name: "Publier quand même la v2" });
+    expect(again).toBeDisabled(); // blocked until confirmed
+
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /Je confirme publier/ }));
+    expect(again).toBeEnabled();
+    await userEvent.click(again);
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url === `${V}/v2/publish`).map((c) => c.body)).toEqual([
+        { expected_published_id: "v1", confirm_scenario_changes: false },
+        { expected_published_id: "v1", confirm_scenario_changes: true },
+      ]),
+    );
+  });
+});
+
 describe("VersionScreen", () => {
   it("lets an admin edit a draft, with the effect on the score first", async () => {
     const effect = {

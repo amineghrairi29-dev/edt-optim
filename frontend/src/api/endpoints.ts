@@ -276,6 +276,28 @@ export const dashboard = {
     unwrap(api.GET(`${E}/terms/{term_id}/dashboard`, term(e, termId))),
 };
 
+const scenario = (establishment_id: string, term_id: string, scenario_id: string) => ({
+  params: { path: { establishment_id, term_id, scenario_id } },
+});
+const S = `${E}/terms/{term_id}/scenarios` as const;
+
+/** What-if scenarios of a term: a frozen copy of a version and named changes. */
+export const scenarios = {
+  list: (e: string, termId: string) => unwrap(api.GET(S, term(e, termId))),
+  get: (e: string, termId: string, id: string) =>
+    unwrap(api.GET(`${S}/{scenario_id}`, scenario(e, termId, id))),
+  create: (e: string, termId: string, body: Schemas["ScenarioCreate"]) =>
+    unwrap(api.POST(S, { ...term(e, termId), body })),
+  update: (e: string, termId: string, id: string, body: Schemas["ScenarioUpdate"]) =>
+    unwrap(api.PATCH(`${S}/{scenario_id}`, { ...scenario(e, termId, id), body })),
+  remove: (e: string, termId: string, id: string) =>
+    unwrap(api.DELETE(`${S}/{scenario_id}`, scenario(e, termId, id))),
+  solve: (e: string, termId: string, id: string, body: Schemas["SolveRequest"]) =>
+    unwrap(api.POST(`${S}/{scenario_id}/solves`, { ...scenario(e, termId, id), body })),
+  comparison: (e: string, termId: string, id: string) =>
+    unwrap(api.GET(`${S}/{scenario_id}/comparison`, scenario(e, termId, id))),
+};
+
 /** Versions of a timetable: drafts, publication, manual edits, changes. */
 export const versions = {
   list: (e: string, termId?: string) =>

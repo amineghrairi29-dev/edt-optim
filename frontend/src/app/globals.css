@@ -32,6 +32,8 @@
   --z-highlight-ink: #1a1406;
   --z-success: #4ade80;
   --z-danger: #ff6b6b;
+  /* Sequential charts: the highlight colour fades toward it (one hue, no grey). */
+  --z-viz-floor: #000000;
   color-scheme: dark;
 }
 
@@ -50,6 +52,7 @@
   --z-highlight-ink: #ffffff;
   --z-success: #007b3c;
   --z-danger: #aa3400;
+  --z-viz-floor: #ffffff;
   color-scheme: light;
 }
 

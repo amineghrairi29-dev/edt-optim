@@ -27,6 +27,7 @@ export const routes = {
   settings: (e: string) => `/e/${e}/settings`,
   members: (e: string) => `/e/${e}/members`,
   dashboard: (e: string) => `/e/${e}/dashboard`,
+  scenarios: (e: string) => `/e/${e}/scenarios`,
   versions: (e: string) => `/e/${e}/versions`,
   version: (e: string, v: string) => `/e/${e}/versions/${v}`,
   versionChanges: (e: string, v: string) => `/e/${e}/versions/${v}/changes`,

@@ -22,6 +22,7 @@
     "timetable": "Emploi du temps",
     "dashboard": "Tableau de bord",
     "versions": "Versions",
+    "scenarios": "Scénarios",
     "teachers": "Enseignants",
     "rooms": "Salles",
     "sections": "Sections",
@@ -304,7 +305,14 @@
       "replaced": "La v{n} sera archivée.",
       "confirm": "Publier la v{n}",
       "stale": "Une autre version a été publiée entre-temps : les changements ont été recalculés, vérifiez-les.",
-      "done": "v{n} publiée"
+      "done": "v{n} publiée",
+      "fromScenario": "Cette version vient d'un scénario : elle peut dépendre de changements absents des données.",
+      "pending": {
+        "title": "Cette version dépend de changements absents des données :",
+        "why": "Publiée telle quelle, elle suppose ces changements faits (ex. une salle ajoutée qui n'existe pas encore). Faites-les dans les données, ou confirmez.",
+        "confirm": "Je confirme publier cette version malgré ces changements absents des données",
+        "button": "Publier quand même la v{n}"
+      }
     },
     "kinds": {
       "added": "Ajoutée",
@@ -365,6 +373,129 @@
       "teacher": "{session} : {before} → {after}",
       "by": "{name}, {date}",
       "afterPublication": "après publication"
+    }
+  },
+  "scenarios": {
+    "title": "Scénarios",
+    "intro": "Et si on retirait une salle, si un enseignant n'était plus disponible le lundi, si on ouvrait le samedi matin ? Un scénario part d'une copie figée d'une version et se compare à un témoin, sans toucher aux données.",
+    "loading": "Chargement des scénarios…",
+    "noTerm": "Aucun semestre pour l'instant : créez-en un dans Versions.",
+    "none": "Aucun scénario pour ce semestre : créez-en un pour tester un changement.",
+    "noneReader": "Aucun scénario pour ce semestre.",
+    "list": "Scénarios du semestre",
+    "changes": "{count, plural, =0 {aucun changement} one {# changement} other {# changements}}",
+    "base": "Copie figée de la v{n}",
+    "delete": "Supprimer",
+    "deleted": "Scénario supprimé",
+    "changesTitle": "Changements",
+    "noChange": "Aucun changement : le scénario reproduit sa base.",
+    "removeChange": "Retirer « {change} »",
+    "invalid": "Avec ces changements, les données ne sont plus valides :",
+    "resultTitle": "Résultat",
+    "stale": "Résultat obsolète : les changements ont été modifiés depuis le calcul. Relancez le calcul.",
+    "changeN": "Changement {n}",
+    "draft": {
+      "button": "Créer un brouillon",
+      "hint": "Le brouillon garde les données du scénario ; sa publication demandera de confirmer les changements absents des données."
+    },
+    "create": {
+      "button": "Nouveau scénario",
+      "title": "Nouveau scénario",
+      "description": "Le scénario copie les données d'une version du semestre : ni la version ni les données ne changent.",
+      "name": "Nom",
+      "base": "Version copiée",
+      "published": "v{n} (publiée)",
+      "draft": "v{n} (brouillon)",
+      "noVersion": "Aucune version dans ce semestre : générez et enregistrez un brouillon d'abord.",
+      "submit": "Créer"
+    },
+    "run": {
+      "never": "Pas encore calculé.",
+      "queued": "Calcul en attente du worker…",
+      "running": "Calcul en cours (scénario et témoin)…",
+      "optimal": "Calcul terminé.",
+      "done": "Calcul terminé.",
+      "infeasible": "Aucun emploi du temps possible pour ce scénario.",
+      "noSolution": "Aucun emploi du temps trouvé dans le temps donné.",
+      "failed": "Le calcul a échoué.",
+      "cancelled": "Calcul annulé.",
+      "duration": "Durée",
+      "seconds": "{n} s",
+      "button": "Calculer",
+      "sentReused": "Calcul lancé (témoin déjà calculé, réutilisé)",
+      "sentWithControl": "Calcul lancé, avec son témoin"
+    },
+    "comparison": {
+      "title": "Comparaison avec le témoin",
+      "indicator": "Indicateur",
+      "control": "Témoin",
+      "scenario": "Scénario",
+      "difference": "Écart",
+      "verdict": "Verdict",
+      "published": "Version publiée v{n} (info)",
+      "noise": "Témoin : la même base sans changement, calculée avec la même durée. Sous {threshold} d'écart, la différence est du bruit entre deux calculs : « écart non significatif ». La version publiée est donnée à titre d'information.",
+      "verdicts": {
+        "better": "Mieux",
+        "worse": "Moins bien",
+        "not_significant": "Écart non significatif",
+        "neutral": "Sans verdict"
+      }
+    },
+    "types": {
+      "remove_room": "Retirer une salle",
+      "add_room": "Ajouter une salle",
+      "teacher_unavailable": "Enseignant indisponible",
+      "close_slot": "Fermer un créneau",
+      "open_slot": "Ouvrir un créneau",
+      "set_weight": "Changer un poids",
+      "add_group": "Ajouter un groupe"
+    },
+    "kinds": {
+      "add_room": "Ajouter la salle {name} ({capacity} places)",
+      "remove_room": "Retirer la salle {id}",
+      "teacher_unavailable": "{id} indisponible : {slots}",
+      "close_slot": "Fermer {slot}",
+      "open_slot": "Ouvrir {slot}",
+      "set_weight": "{criterion} : poids {value}",
+      "add_group": "Ajouter le groupe {name}, comme {like}",
+      "wholeDay": "{day} (toute la journée)",
+      "slot": "{day}, créneau {n}"
+    },
+    "form": {
+      "title": "Ajouter un changement",
+      "type": "Changement",
+      "choose": "Choisir…",
+      "room": "Salle",
+      "roomId": "Identifiant",
+      "name": "Nom",
+      "capacity": "Places",
+      "teacher": "Enseignant",
+      "day": "Jour",
+      "period": "Créneau",
+      "wholeDay": "Toute la journée",
+      "periodN": "Créneau {n}",
+      "criterion": "Critère",
+      "value": "Poids (0 à 1000)",
+      "like": "Comme le groupe",
+      "groupId": "Identifiant du groupe",
+      "label": "Nom du changement (facultatif)",
+      "labelHint": "ex. Sans la salle B12",
+      "add": "Ajouter"
+    }
+  },
+  "diagnosis": {
+    "proved": "Aucun emploi du temps n'existe avec ces données",
+    "notFound": "Aucun emploi du temps trouvé dans le temps donné (ce n'est pas une preuve d'impossibilité)",
+    "unknown": "Aucune cause simple trouvée : essayez une durée plus longue ou retirez des changements.",
+    "change": "Changement {n}",
+    "causes": {
+      "no_slot": "Le cours {id} n'a aucun créneau possible.",
+      "too_few_slots": "Le cours {id} demande {needed} séances par semaine mais n'a que {available} jours possibles (une séance par jour au plus).",
+      "teacher_overload": "L'enseignant {id} doit assurer {needed} créneaux par semaine pour {available} créneaux libres.",
+      "audience_overload": "Le public {id} a {needed} créneaux de cours par semaine pour {available} créneaux libres.",
+      "room_kind_shortage": "Salles de type {id} : {needed} créneaux demandés pour {available} disponibles.",
+      "changes": "Retirer un seul de ces changements suffit :",
+      "together": "Ces changements, ensemble, rendent l'emploi du temps impossible :"
     }
   },
   "entities": {
@@ -755,7 +886,16 @@
       "logo_too_many_pixels": "Logo trop grand : 1024 × 1024 pixels au plus.",
       "logo_unreadable": "Image illisible.",
       "logo_no_file": "Aucun fichier envoyé.",
-      "no_logo": "Aucun logo."
+      "no_logo": "Aucun logo.",
+      "scenario_unknown_room": "Salle inconnue dans la base du scénario",
+      "scenario_room_exists": "Cette salle existe déjà",
+      "scenario_unknown_teacher": "Enseignant inconnu dans la base du scénario",
+      "scenario_unknown_day": "Jour hors de la grille",
+      "scenario_unknown_period": "Créneau hors de la grille",
+      "scenario_unknown_group": "Groupe inconnu dans la base du scénario",
+      "scenario_id_exists": "Cet identifiant est déjà pris",
+      "scenario_size_with_subgroups": "L'effectif d'un groupe à sous-groupes vient de ses sous-groupes",
+      "no_published_version": "Ce semestre n'a pas de version publiée : choisissez la version à copier."
     },
     "fieldMessage": "{field} : {message}"
   },

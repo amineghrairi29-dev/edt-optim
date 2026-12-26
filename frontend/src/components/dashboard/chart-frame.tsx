@@ -51,9 +51,12 @@ export function ChartFrame({
   );
 }
 
-/** A fill of the highlight colour at ``share`` (0..1) over the card's surface: one hue,
- * light to dark (sequential), following the establishment's charter. */
+/** A fill for ``share`` (0..1): the highlight colour of the charter, faded toward black
+ * (night theme) or white (day theme) for small shares: one hue, never mixed with the
+ * surface's (blue and yellow would meet in grey). Zero is the surface itself. */
 export function shade(share: number) {
-  const pct = Math.round(Math.min(1, Math.max(0, share)) * 100);
-  return `color-mix(in oklab, var(--color-highlight) ${pct}%, var(--color-surface))`;
+  const s = Math.min(1, Math.max(0, share));
+  if (s === 0) return "var(--color-surface)";
+  const pct = Math.round(25 + 75 * s);
+  return `color-mix(in oklab, var(--color-highlight) ${pct}%, var(--z-viz-floor))`;
 }

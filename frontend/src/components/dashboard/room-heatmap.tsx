@@ -162,7 +162,7 @@ function Legend({
         <span
           aria-hidden="true"
           className="h-2 w-32 rounded-full ring-1 ring-border/40 rtl:-scale-x-100"
-          style={{ background: `linear-gradient(to right, ${shade(0)}, ${shade(1)})` }}
+          style={{ background: `linear-gradient(to right, ${shade(0.01)}, ${shade(1)})` }}
         />
         <span className="tabular-nums">{high}</span>
       </span>
