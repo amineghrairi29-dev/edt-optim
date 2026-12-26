@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from solver.models import Instance
@@ -73,6 +74,17 @@ def pytest_terminal_summary(terminalreporter: Any) -> None:
         )
     elif _seed is not None:
         terminalreporter.write_line(f"test order: {order}")
+
+
+def _no_network(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+    raise RuntimeError(f"no network in tests: {request.method} {request.url.host}")
+
+
+@pytest.fixture(autouse=True)
+def no_outbound_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A language model is never called for real in tests: httpx's network transport refuses
+    (tests give their own transport; FastAPI's test client does not use this one)."""
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", _no_network)
 
 
 @pytest.fixture

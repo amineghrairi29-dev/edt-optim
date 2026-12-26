@@ -26,6 +26,8 @@ dependencies = [
     "argon2-cffi>=25.1",
     "segno>=1.6",
     "pillow>=11",
+    # Language models behind an API (nlp.providers: Ollama, Groq).
+    "httpx>=0.28",
 ]
 
 [project.optional-dependencies]
@@ -33,7 +35,6 @@ dev = [
     "pytest>=8",
     "ruff>=0.8",
     "mypy>=1.15",
-    "httpx>=0.28",
     "types-openpyxl>=3.1.5",
     "pypdf>=6",
 ]

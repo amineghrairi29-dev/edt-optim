@@ -1567,3 +1567,76 @@ données de l'établissement.
   `run_id`). Le brouillon garde l'instance du scénario. **Publication protégée** : si la
   version dépend de changements absents des données (ex. une salle ajoutée qui n'existe
   pas), la publication affiche ces changements et exige une confirmation explicite.
+
+## 2026-12-27 — Contraintes en langage naturel (phase D, item 2)
+
+Une phrase (français, arabe, darija en lettres arabes ou latines) devient des changements
+typés existants (indisponibilité, créneau à éviter, créneau fermé ou ouvert, salle retirée,
+poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul à en produire.
+
+### Chaîne de lecture
+- **Règles d'abord** (`nlp.rules`), sans modèle : prudentes, elles ne répondent que pour une
+  forme connue et passent la main sinon (« ou », « sauf », une date, « semaine »…).
+- **Puis un modèle**, s'il y en a un : Ollama (local) ; Groq (en ligne) seulement si
+  l'établissement l'a activé. Réponse en JSON structuré, validée par Pydantic, puis contrôlée
+  (ids connus, jours de la grille, périodes, essai à blanc sur l'instance). Une réponse
+  refusée est renvoyée une fois avec les erreurs ; refusée encore, elle devient une question.
+- Un nom ambigu ou inconnu devient une question avant tout modèle : jamais de devinette.
+
+### Ce qui sort
+- **Toujours pseudonymiser, même pour Ollama.** Le modèle reçoit la phrase où chaque nom
+  reconnu est remplacé par un alias (T1, R2… dans l'ordre de l'instance) et, comme contexte,
+  les alias et la grille, rien d'autre. Alias plutôt qu'ids : les ids sont tapés par les
+  admins et peuvent être des noms. La réponse revient avec les vrais ids.
+- **En ligne, masquage en plus** : tout mot qui n'est ni du lexique, ni un nombre, ni un alias
+  devient X1, X2… Un nom que la reconnaissance a manqué ne sort pas. Le modèle comprend un peu
+  moins (un verbe inconnu est masqué aussi) : c'est le prix accepté.
+- Les mots arabes du traitement sont tous dans `backend/nlp/lexicon.py` (liste autorisée du
+  test des données réelles), comme le jeu d'évaluation `data/nlp/eval.jsonl` (noms inventés).
+
+### Matin et après-midi
+- La limite est la **pause la plus longue de la grille** (à égalité, la plus proche de midi) :
+  12h40 dans l'école étudiée, sans question. La carte de confirmation montre les créneaux exacts, l'admin
+  corrige si besoin. Sans pause : une période qui commence avant midi est du matin.
+- Heures sans « h » : 1 à 6 veulent dire 13 à 18 h (« ba3d 3 » = après 15 h).
+- Darija latine : 3, 7, 9… sont des lettres, sauf dans une heure : un chiffre suivi de h, de
+  « : » ou d'un autre chiffre reste un chiffre (« ba3d 9h », « 3h », « 9:30 »).
+
+### Évaluation
+- `python -m nlp.eval` : 110 phrases écrites à la main avec leur sens, sur une instance
+  synthétique. Juste = exactement les mêmes créneaux (« lundi » = ses quatre périodes), les
+  mêmes salles et poids, les mêmes questions ; « pas de réponse » est compté à part de faux.
+- Le score des règles (89/110 justes, 0 faux au départ) est enregistré dans
+  `data/nlp/rules-score.json` et tenu par un test : il ne bouge que par un commit explicite.
+- La CI n'appelle aucun modèle : fournisseur factice, et le transport réseau de httpx refuse
+  toute requête pendant les tests. Le score d'Ollama ou de Groq se mesure à la main
+  (`--provider ollama|groq`).
+
+### Ollama
+- Modèle configurable (`NLP_OLLAMA_MODEL`). Deux tailles proposées, famille Qwen :
+  `qwen3:4b` (défaut, tient sur un PC de bureau) et `qwen3:8b` (lit mieux, ~8 Go de mémoire
+  libre). Température 0, schéma JSON passé en `format`.
+
+### Groq : conditions vérifiées le 2026-12-26
+- **Entraînement** : contrat de services, §4.2 (modifié le 22 juin 2026) : « Groq is not
+  permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or
+  other models, unless explicitly granted permission or instructed by Customer ». Aucune
+  distinction entre palier gratuit et payant.
+  https://console.groq.com/docs/legal/services-agreement
+- **Conservation** : par défaut, pas de conservation des requêtes d'inférence ; journaux
+  gardés jusqu'à 30 jours pour le dépannage et les abus ; données aux États-Unis (GCP). Le
+  « zero data retention » est annoncé pour tous sur la page, pour les « Eligible Customers »
+  dans le contrat : à vérifier avant d'y compter. https://console.groq.com/docs/your-data
+- **Limites** : la page publique donne, pour `openai/gpt-oss-20b`, 10 requêtes/min,
+  100/jour, 8 000 jetons/min, 200 000/jour (peut-être les limites du plan Developer) ; les
+  limites du palier gratuit se lisent dans la console (settings/limits). Assez pour un
+  établissement qui tape quelques phrases par jour, pas pour un usage massif.
+  https://console.groq.com/docs/rate-limits
+- **Sortie structurée** : `json_schema` sur `openai/gpt-oss-20b` (choisi), `gpt-oss-120b`,
+  `qwen/qwen3.8-27b`. Mode non strict (notre schéma a des champs facultatifs) : la réponse
+  est contrôlée de toute façon. https://console.groq.com/docs/structured-outputs
+- « Not for consumer use » (§1) : notre usage est professionnel. Politique de
+  confidentialité du 12 nov. 2025, conditions d'utilisation du 15 oct. 2025 :
+  https://groq.com/privacy-policy, https://groq.com/terms-of-use
+- Jugé acceptable : rien n'entraîne de modèle et seuls des alias et des mots du lexique
+  sortent. À revoir si les conditions changent.

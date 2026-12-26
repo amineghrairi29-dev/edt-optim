@@ -13,7 +13,7 @@ question: never a guess.
 sees, local or online. The names stay here.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from nlp.models import Candidate, EntityKind, Question, QuestionCode
@@ -144,15 +144,21 @@ class NameIndex:
         return tuple(mentions), tuple(questions)
 
 
-def pseudonymize(sentence: str, words: Sequence[Word], mentions: Sequence[Mention]) -> str:
-    """``sentence`` with each name resolved replaced by its id."""
+def pseudonymize(
+    sentence: str,
+    words: Sequence[Word],
+    mentions: Sequence[Mention],
+    alias: Mapping[str, str] | None = None,
+) -> str:
+    """``sentence`` with each name resolved replaced by its id, or the id's alias."""
     out: list[str] = []
     at = 0
     for m in sorted(mentions, key=lambda m: m.start):
         if m.resolved is None:
             continue
         start, end = words[m.start].start, words[m.end - 1].end
-        out += [sentence[at:start], m.resolved.id]
+        id_ = m.resolved.id
+        out += [sentence[at:start], alias.get(id_, id_) if alias else id_]
         at = end
     out.append(sentence[at:])
     return "".join(out)

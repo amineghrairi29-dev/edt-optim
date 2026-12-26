@@ -1,7 +1,10 @@
 """A sentence read by a language model, behind the same checks as everything else.
 
-The model gets the sentence with the names found replaced by ids (``names.pseudonymize``)
-and, as context, only ids and the grid: never a name, whoever runs the model. Its answer
+The model gets the sentence with the names found replaced by aliases (T1, R2: an
+establishment's own ids are typed by its admins and may be names) and, as context, only the
+aliases and the grid: never a name, whoever runs the model. For an online model, every other
+word that is not of the lexicon or a number is masked as well (X1, X2): a name the matcher
+missed does not leave. The answer is read back with the real ids. Its answer
 must be JSON of ``validate.ModelOutput``; an answer that fails the checks is sent back once
 with the errors (one repair attempt), then becomes an INVALID_OUTPUT question. A name the
 matcher finds ambiguous or unknown is asked about before any model is called.
@@ -9,6 +12,8 @@ matcher finds ambiguous or unknown is asked about before any model is called.
 ``interpret`` is the chain: the rules first, the model only for what they leave.
 """
 
+import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypedDict
@@ -24,8 +29,9 @@ from nlp.models import (
     not_understood,
 )
 from nlp.names import NameIndex, pseudonymize
-from nlp.normalize import words
+from nlp.normalize import normalize, words
 from nlp.validate import check, output_schema
+from nlp.vocabulary import COMMON
 from solver.models import Instance, Weights
 
 
@@ -41,17 +47,76 @@ class ModelClient(Protocol):
     @property
     def provider(self) -> Provider: ...
 
+    @property
+    def online(self) -> bool: ...  # the sentence leaves the establishment's machine
+
     def complete(self, messages: Sequence[Message], schema: Mapping[str, Any]) -> str: ...
 
 
-def context(instance: Instance, target: Target) -> str:
-    """What the model knows of the establishment: ids and the grid, no names."""
+@dataclass(frozen=True)
+class Aliases:
+    """Teachers T1, T2... and rooms R1, R2... in the instance's order, both ways."""
+
+    of_id: dict[str, str]
+    teachers: tuple[str, ...]
+    rooms: tuple[str, ...]
+
+    @classmethod
+    def of(cls, instance: Instance) -> Aliases:
+        teachers = {t.id: f"T{i}" for i, t in enumerate(instance.teachers, 1)}
+        rooms = {r.id: f"R{i}" for i, r in enumerate(instance.rooms, 1)}
+        return cls({**teachers, **rooms}, tuple(teachers.values()), tuple(rooms.values()))
+
+    def read_back(self, raw: str) -> str:
+        """The model's answer with the real ids (left as is when it is not JSON)."""
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            return raw
+        changes = data.get("changes") if isinstance(data, dict) else None
+        ids = {alias: id_ for id_, alias in self.of_id.items()}
+        for change in changes if isinstance(changes, list) else []:
+            for key in ("teacher_id", "room_id"):
+                if isinstance(change, dict) and change.get(key) in ids:
+                    change[key] = ids[change[key]]
+        return json.dumps(data, ensure_ascii=False)
+
+    def hide(self, text: str) -> str:
+        """Errors about the answer, with aliases for the real ids."""
+        for id_, alias in self.of_id.items():
+            text = re.sub(rf"(?<![\w-]){re.escape(id_)}(?![\w-])", alias, text)
+        return text
+
+
+_NUMBER = re.compile(r"^\d+(?:[h:]\d*)?(?:e|er|ere|eme)?$")  # 9, 14h30, 9:30, 2e
+
+
+def mask(text: str, aliases: Aliases) -> str:
+    """For an online model: only aliases, the words of the lexicon and numbers are kept;
+    any other word becomes X1, X2... (the same word, the same mask)."""
+    keep = {normalize(a) for a in (*aliases.teachers, *aliases.rooms)}
+    masks: dict[str, str] = {}
+    out: list[str] = []
+    at = 0
+    for w in words(text):
+        if w.text in COMMON or w.text in keep or _NUMBER.match(w.text):
+            continue
+        masks.setdefault(w.text, f"X{len(masks) + 1}")
+        out += [text[at : w.start], masks[w.text]]
+        at = w.end
+    out.append(text[at:])
+    return "".join(out)
+
+
+def context(instance: Instance, target: Target, aliases: Aliases | None = None) -> str:
+    """What the model knows of the establishment: aliases and the grid, no names."""
+    aliases = aliases or Aliases.of(instance)
     grid = instance.grid
     morning, afternoon = slots.day_parts(grid)
     periods = [f"{i}: {p.start:%H:%M}-{p.end:%H:%M}" for i, p in enumerate(grid.periods)]
     lines = [
-        f"Teacher ids: {', '.join(t.id for t in instance.teachers)}",
-        f"Room ids: {', '.join(r.id for r in instance.rooms)}",
+        f"Teacher ids: {', '.join(aliases.teachers)}",
+        f"Room ids: {', '.join(aliases.rooms)}",
         f"Days of the grid: {', '.join(d.value for d in grid.days)}",
         f"Periods (index: time): {'; '.join(periods)}",
         f"Morning periods: {sorted(morning)}; afternoon periods: {sorted(afternoon)}",
@@ -65,7 +130,8 @@ def context(instance: Instance, target: Target) -> str:
 SYSTEM = """You translate one sentence typed by a school administrator into changes to a \
 weekly timetable's constraints. The sentence may be in French, Arabic or Tunisian darija \
 (Arabic or Latin letters; in Latin darija 3, 7, 9 are letters, but a digit before h or : is \
-an hour). Teachers and rooms appear as ids (T2, R1).
+an hour). Teachers and rooms appear as ids (T2, R1); X1, X2... are masked words (a word \
+masked after a title is likely an unknown name).
 
 Rules:
 - Use only the ids, days, periods and change types listed below. A slot without a period \
@@ -88,10 +154,15 @@ class FakeClient:
 
     answers: Mapping[str, str | Sequence[str]] = field(default_factory=dict)
     calls: list[list[Message]] = field(default_factory=list)
+    is_online: bool = False
 
     @property
     def provider(self) -> Provider:
         return "fake"
+
+    @property
+    def online(self) -> bool:
+        return self.is_online
 
     def complete(self, messages: Sequence[Message], schema: Mapping[str, Any]) -> str:
         self.calls.append(list(messages))
@@ -111,15 +182,18 @@ def with_model(
     mentions, questions = NameIndex(instance).find(sentence, ws)
     if questions:
         return Interpretation(provider="rules", questions=questions)
-    text = pseudonymize(sentence, ws, mentions)
+    aliases = Aliases.of(instance)
+    text = pseudonymize(sentence, ws, mentions, aliases.of_id)
+    if client.online:
+        text = mask(text, aliases)
     messages: list[Message] = [
-        {"role": "system", "content": SYSTEM + context(instance, target)},
+        {"role": "system", "content": SYSTEM + context(instance, target, aliases)},
         {"role": "user", "content": text},
     ]
     schema = output_schema()
     for attempt in range(2):
         raw = client.complete(messages, schema)
-        result = check(raw, instance, target, client.provider)
+        result = check(aliases.read_back(raw), instance, target, client.provider)
         if isinstance(result, Interpretation):
             return result
         if attempt == 0:
@@ -128,7 +202,7 @@ def with_model(
                 {
                     "role": "user",
                     "content": "Your answer has these errors; answer again with JSON only:\n"
-                    + "\n".join(result),
+                    + aliases.hide("\n".join(result)),
                 },
             ]
     return Interpretation(
