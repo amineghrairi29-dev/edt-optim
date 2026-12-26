@@ -2,9 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { navigation } from "@/test/navigation";
 import { mockApi, renderWithProviders } from "@/test/render";
 import { E } from "@/test/timetable-fixtures";
-import { PUBLISHED, version, versionRoutes } from "@/test/version-fixtures";
+import { PUBLISHED, TERM, version, versionRoutes } from "@/test/version-fixtures";
 
 import { ChangesScreen } from "./changes-screen";
 import { VersionScreen } from "./version-screen";
@@ -54,6 +55,56 @@ describe("VersionsScreen", () => {
     expect(screen.getByRole("button", { name: "Nouveau brouillon" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Nouveau semestre" }));
     expect(await screen.findByRole("dialog", { name: "Nouveau semestre" })).toBeInTheDocument();
+  });
+
+  it("keeps the solve it was opened from after a first term is created", async () => {
+    // From « Créer une version » on a solve, with no term yet: creating the term rewrites
+    // the URL. The list of solves may still be stale (a solve ended in under a second): the
+    // draft is made from the solve chosen, never from « the latest » of that list.
+    navigation.search = new URLSearchParams("fromRun=run-1");
+    navigation.replace.mockImplementation((url: string) => {
+      navigation.search = new URLSearchParams(url.split("?")[1] ?? "");
+    });
+    let created = false;
+    const draft = version();
+    const { calls } = mockApi([
+      {
+        path: `/establishments/${E}/terms`,
+        get body() {
+          return created ? [TERM] : [];
+        },
+      },
+      {
+        method: "POST",
+        path: `/establishments/${E}/terms`,
+        status: 201,
+        get body() {
+          created = true;
+          return TERM;
+        },
+      },
+      { path: `/establishments/${E}/solves`, body: [] },
+      { method: "POST", path: V, status: 201, body: draft },
+      { path: V, body: [] },
+    ]);
+
+    renderWithProviders(<VersionsScreen establishmentId={E} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Nouveau semestre" }));
+    const term = await screen.findByRole("dialog", { name: "Nouveau semestre" });
+    await userEvent.type(within(term).getByLabelText("Libellé"), TERM.label);
+    await userEvent.click(within(term).getByRole("button", { name: "Créer le semestre" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Nouveau brouillon" });
+    const submit = within(dialog).getByRole("button", { name: "Créer le brouillon" });
+    expect(submit).toBeEnabled();
+    await userEvent.click(submit);
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST" && c.url === V)?.body).toMatchObject({
+        run_id: "run-1",
+        term_id: TERM.id,
+      }),
+    );
   });
 });
 

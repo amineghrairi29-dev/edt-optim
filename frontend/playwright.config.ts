@@ -31,7 +31,9 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  // No retry, in CI too: a test that passes on its second try hides the flaky behaviour
+  // we refuse. One failure turns CI red, and its cause gets fixed.
+  retries: 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://127.0.0.1:${WEB_PORT}`,

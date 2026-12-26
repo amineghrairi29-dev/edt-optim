@@ -37,7 +37,8 @@ export function VersionsScreen({ establishmentId: e }: { establishmentId: string
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const fromRun = search.get("fromRun");
+  // The solve « Créer une version » came from, kept: creating a first term rewrites the URL.
+  const [fromRun] = useState(() => search.get("fromRun"));
   const [creating, setCreating] = useState(fromRun !== null);
   const [newTerm, setNewTerm] = useState(false);
   const [editTerm, setEditTerm] = useState(false);

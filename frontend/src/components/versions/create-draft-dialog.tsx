@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { ApiProblem, type Term, type VersionDetail } from "@/api/client";
 import { useCreateVersion, useSolves } from "@/api/queries";
@@ -51,6 +51,12 @@ export function CreateDraftDialog({
   const format = useFormatter();
   const { message } = useErrorText();
   const runs = useSolves(e);
+  // Read again on opening: a solve that ended in under a second may still be listed as
+  // queued, without a timetable.
+  const { refetch } = runs;
+  useEffect(() => {
+    if (open) void refetch();
+  }, [open, refetch]);
   const create = useCreateVersion(e);
   const solved = (runs.data ?? []).filter(hasTimetable);
   const [run, setRun] = useState<string | null>(runId);
