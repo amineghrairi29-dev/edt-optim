@@ -83,6 +83,16 @@ jobs:
       - name: Tests
         run: pytest
 
+      # Each failure, with the order and the tests just before it (tests/conftest.py).
+      - name: Failure trail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-failures
+          path: backend/.pytest_cache/failures.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
