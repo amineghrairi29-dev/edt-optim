@@ -60,7 +60,7 @@ export default defineConfig({
     },
     {
       // Solo pool: works on Windows and Linux alike; one solve at a time is enough here.
-      command: `"${python}" -m celery -A worker.celery_app worker --pool=solo --loglevel=info`,
+      command: `"${python}" -m celery -A worker.celery_app worker -Q celery,nlp --pool=solo --loglevel=info`,
       cwd: backend,
       env: backendEnv,
       wait: { stderr: /ready\./ },

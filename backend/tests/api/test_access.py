@@ -44,6 +44,10 @@ ADMIN_ONLY_READS = {
     ("GET", "/establishments/{establishment_id}/public-link"),
     ("GET", "/establishments/{establishment_id}/public-link/qr.svg"),
     ("GET", "/establishments/{establishment_id}/group-aliases"),
+    # The journal of typed sentences (they may name teachers).
+    ("GET", "/establishments/{establishment_id}/nlp/interpretations"),
+    ("GET", "/establishments/{establishment_id}/nlp/interpretations/{interpretation_id}"),
+    ("GET", "/establishments/{establishment_id}/nlp/settings"),
 }
 
 
@@ -138,6 +142,7 @@ class World:
             "version_id": str(uuid.uuid4()),
             "alias_id": str(uuid.uuid4()),
             "scenario_id": str(uuid.uuid4()),
+            "interpretation_id": str(uuid.uuid4()),
         }
         return re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], template)
 

@@ -19,6 +19,7 @@ from app.routers import (
     exports,
     instance,
     members,
+    nlp,
     public,
     public_links,
     scenarios,
@@ -54,6 +55,7 @@ ROUTERS = (
     terms.router,
     versions.router,
     scenarios.router,
+    nlp.router,
     dashboard.router,
     public_links.router,
     branding.router,
@@ -113,6 +115,13 @@ TAGS = [
         "description": "Scénarios « et si » d'un semestre : copie figée d'une version et "
         "changements nommés, résolus et comparés à un témoin (même base, même durée) ; "
         "diagnostic quand aucun emploi du temps n'existe.",
+    },
+    {
+        "name": "nlp",
+        "description": "Contraintes en langage naturel (français, arabe, darija) : changements "
+        "à confirmer un par un et questions, jamais un emploi du temps ; règles d'abord, puis "
+        "un modèle de langue en job (local, ou en ligne si l'établissement l'autorise) ; "
+        "journal pour les admins.",
     },
     {
         "name": "dashboard",

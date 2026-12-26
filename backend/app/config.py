@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     # Scenarios: a relative difference with the control below it is "not significant" (two
     # identical runs differ by 2 to 3 %; docs/decisions.md, phase D).
     scenario_noise_threshold: float = Field(default=0.03, ge=0, le=1)
+    # Natural-language constraints (phase D, item 2; docs/decisions.md). A local Ollama when
+    # its URL is set; Groq when its key is set and an establishment allows it. Journal rows
+    # older than nlp_journal_days are purged.
+    nlp_ollama_url: str = ""
+    nlp_ollama_model: str = "qwen3:4b"
+    groq_api_key: SecretStr = SecretStr("")
+    nlp_groq_model: str = "openai/gpt-oss-20b"
+    nlp_journal_days: int = Field(default=180, ge=1)
     # Interactive API documentation (/docs, /redoc, /openapi.json). Off in production: the
     # schema maps every route for whoever looks.
     api_docs: bool = True

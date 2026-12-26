@@ -53,7 +53,7 @@ $Windows = @(
     @{
         Title   = 'EDT-Optim - Worker de calcul'
         Dir     = $Backend
-        Command = "& $Py -m celery -A worker.celery_app worker --pool=solo --loglevel=info"
+        Command = "& $Py -m celery -A worker.celery_app worker -Q celery,nlp --pool=solo --loglevel=info"
     },
     @{
         Title   = 'EDT-Optim - Frontend (3000)'

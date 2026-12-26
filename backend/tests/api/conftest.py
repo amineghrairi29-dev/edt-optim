@@ -33,7 +33,7 @@ from app.config import get_settings
 from app.db import models as db
 from app.db.session import get_session
 from app.main import create_app
-from app.routers import auth, exports, public, solves
+from app.routers import auth, exports, nlp, public, solves
 from app.worker_presence import presence_cache
 from tests.conftest import SAMPLES_DIR
 
@@ -126,10 +126,17 @@ def exports_sent() -> list[tuple[uuid.UUID, dict[str, Any]]]:
 
 
 @pytest.fixture
+def nlp_sent() -> list[uuid.UUID]:
+    """Sentences sent to a language model's worker by the API (no Celery in these tests)."""
+    return []
+
+
+@pytest.fixture
 def app(
     session: Session,
     dispatched: list[tuple[uuid.UUID, int]],
     exports_sent: list[tuple[uuid.UUID, dict[str, Any]]],
+    nlp_sent: list[uuid.UUID],
     redis_url: str,
 ) -> FastAPI:
     presence_cache.clear()  # worker heartbeats seen by an earlier test
@@ -147,6 +154,7 @@ def app(
     app.dependency_overrides[exports.get_export_dispatcher] = lambda: (
         lambda export_id, payload: exports_sent.append((export_id, payload))
     )
+    app.dependency_overrides[nlp.get_nlp_dispatcher] = lambda: nlp_sent.append
     app.dependency_overrides[auth.get_auth_redis] = lambda: redis.Redis.from_url(
         redis_url, decode_responses=True
     )

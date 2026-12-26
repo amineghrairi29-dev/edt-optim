@@ -651,6 +651,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/establishments/{establishment_id}/nlp/interpretations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The journal: latest sentences first
+         * @description Kept 180 days by default (NLP_JOURNAL_DAYS).
+         */
+        get: operations["list_interpretations_establishments__establishment_id__nlp_interpretations_get"];
+        put?: never;
+        /**
+         * Read a sentence: changes to confirm and questions
+         * @description French, Arabic or Tunisian darija (Arabic or Latin letters). The rules answer at once (200). A sentence they leave goes to a language model in a job (202, `queued`): read the interpretation until it is `succeeded` or `failed`. Without a model or a worker for it: 200, `failed` with `no_model` or `no_worker` (use the form). Nothing is applied: confirm each change on the page, then record the decisions.
+         */
+        post: operations["interpret_establishments__establishment_id__nlp_interpretations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/nlp/interpretations/{interpretation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an interpretation */
+        get: operations["read_interpretation_establishments__establishment_id__nlp_interpretations__interpretation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/nlp/interpretations/{interpretation_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record what the admin did with each change
+         * @description One decision per change of the result, in order: accepted, corrected (changed in the form before saving) or refused. For the journal only.
+         */
+        put: operations["record_decisions_establishments__establishment_id__nlp_interpretations__interpretation_id__decisions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/establishments/{establishment_id}/nlp/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Models available, and whether an online one is allowed */
+        get: operations["read_nlp_settings_establishments__establishment_id__nlp_settings_get"];
+        /** Allow or forbid an online model */
+        put: operations["update_nlp_settings_establishments__establishment_id__nlp_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/establishments/{establishment_id}/public-link": {
         parameters: {
             query?: never;
@@ -1845,6 +1924,16 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** Candidate */
+        Candidate: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "teacher" | "room";
+        };
         /**
          * CauseCode
          * @enum {string}
@@ -3018,6 +3107,113 @@ export interface components {
             /** Sections */
             sections?: components["schemas"]["SectionProposalRead"][];
         };
+        /** NlpDecisions */
+        NlpDecisions: {
+            /**
+             * Decisions
+             * @description One per change of the result, in order
+             */
+            decisions: ("accepted" | "corrected" | "refused")[];
+        };
+        /** NlpInterpretCreate */
+        NlpInterpretCreate: {
+            /**
+             * Scenario Id
+             * @description The scenario the sentence is about (its changes so far count)
+             */
+            scenario_id?: string | null;
+            /**
+             * Sentence
+             * @example Karim Haddouri absent lundi matin
+             */
+            sentence: string;
+            /** @description scenario: any change of a scenario; unavailability: the teachers' page (unavailable or would rather not) */
+            target: components["schemas"]["NlpTarget"];
+            /**
+             * Term Id
+             * @description With a scenario
+             */
+            term_id?: string | null;
+        };
+        /** NlpInterpretationRead */
+        NlpInterpretationRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decisions */
+            decisions: ("accepted" | "corrected" | "refused")[] | null;
+            /** Error */
+            error: ("no_model" | "no_worker" | "no_data" | "unreachable" | "rate_limited" | "refused" | "bad_response") | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string | null;
+            /**
+             * Provider
+             * @description rules, ollama, groq
+             */
+            provider: string | null;
+            result: components["schemas"]["NlpResult"] | null;
+            /**
+             * Sent
+             * @description What a model received: aliases for names, masked words online
+             */
+            sent: string | null;
+            /** Sentence */
+            sentence: string;
+            /** @description succeeded or failed at once (rules), else queued */
+            status: components["schemas"]["JobStatus"];
+            target: components["schemas"]["NlpTarget"];
+        };
+        /** NlpResult */
+        NlpResult: {
+            /**
+             * Changes
+             * @description To confirm one by one; nothing applied
+             */
+            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["TeacherAvoid"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
+            /**
+             * Questions
+             * @description What to ask the admin (an unknown or ambiguous name, a day outside the grid, a request no change expresses...)
+             */
+            questions: components["schemas"]["Question"][];
+        };
+        /** NlpSettings */
+        NlpSettings: {
+            /**
+             * Local Model
+             * @description The local model (Ollama), if one is set up
+             */
+            local_model: string | null;
+            /**
+             * Online Allowed
+             * @description An online model (Groq) may read the sentences
+             */
+            online_allowed: boolean;
+            /**
+             * Online Model
+             * @description The online model, if a key is set up
+             */
+            online_model: string | null;
+        };
+        /** NlpSettingsUpdate */
+        NlpSettingsUpdate: {
+            /** Online Allowed */
+            online_allowed: boolean;
+        };
+        /**
+         * NlpTarget
+         * @description Where a sentence was typed: a scenario, or the teachers' page (unavailability).
+         * @enum {string}
+         */
+        NlpTarget: "scenario" | "unavailability";
         /**
          * OpenSlot
          * @description Opened to everyone. A day outside the grid is added to it (only the period given,
@@ -3368,6 +3564,22 @@ export interface components {
              */
             group_ids?: string[] | null;
         };
+        /** Question */
+        Question: {
+            /** About */
+            about?: string | null;
+            /**
+             * Candidates
+             * @default []
+             */
+            candidates: components["schemas"]["Candidate"][];
+            code: components["schemas"]["QuestionCode"];
+        };
+        /**
+         * QuestionCode
+         * @enum {string}
+         */
+        QuestionCode: "unknown_name" | "ambiguous_name" | "day_not_in_grid" | "unsupported" | "not_understood" | "invalid_output";
         /**
          * Reason
          * @enum {string}
@@ -8047,6 +8259,431 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkCreated"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_interpretations_establishments__establishment_id__nlp_interpretations_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NlpInterpretationRead"][];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    interpret_establishments__establishment_id__nlp_interpretations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NlpInterpretCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NlpInterpretationRead"];
+                };
+            };
+            /** @description Queued for a language model */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_interpretation_establishments__establishment_id__nlp_interpretations__interpretation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interpretation_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NlpInterpretationRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    record_decisions_establishments__establishment_id__nlp_interpretations__interpretation_id__decisions_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interpretation_id: string;
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NlpDecisions"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NlpInterpretationRead"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_nlp_settings_establishments__establishment_id__nlp_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NlpSettings"];
+                };
+            };
+            /** @description Not signed in, or the session expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Role too low, or CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown establishment or entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Duplicate id, or entity still in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid data */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_nlp_settings_establishments__establishment_id__nlp_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                establishment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NlpSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NlpSettings"];
                 };
             };
             /** @description Not signed in, or the session expired */

@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 SOLVE_QUEUE = "celery"  # Celery's default queue: a worker started without -Q reads it
 EXPORT_QUEUE = "export"
+NLP_QUEUE = "nlp"  # sentences read by a language model (phase D)
 HEARTBEAT_INTERVAL_S = 10.0
 HEARTBEAT_TTL_S = 30  # three beats missed: the worker is gone
 CACHE_S = 5.0  # the API asks Redis at most this often per queue

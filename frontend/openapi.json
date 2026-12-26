@@ -488,6 +488,32 @@
         "title": "BrandingRead",
         "type": "object"
       },
+      "Candidate": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "teacher",
+              "room"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "Candidate",
+        "type": "object"
+      },
       "CauseCode": {
         "enum": [
           "no_slot",
@@ -3208,6 +3234,344 @@
         "title": "NamingReport",
         "type": "object"
       },
+      "NlpDecisions": {
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "description": "One per change of the result, in order",
+            "items": {
+              "enum": [
+                "accepted",
+                "corrected",
+                "refused"
+              ],
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Decisions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decisions"
+        ],
+        "title": "NlpDecisions",
+        "type": "object"
+      },
+      "NlpInterpretCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "scenario_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scenario the sentence is about (its changes so far count)",
+            "title": "Scenario Id"
+          },
+          "sentence": {
+            "examples": [
+              "Karim Haddouri absent lundi matin"
+            ],
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Sentence",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NlpTarget",
+            "description": "scenario: any change of a scenario; unavailability: the teachers' page (unavailable or would rather not)"
+          },
+          "term_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a scenario",
+            "title": "Term Id"
+          }
+        },
+        "required": [
+          "sentence",
+          "target"
+        ],
+        "title": "NlpInterpretCreate",
+        "type": "object"
+      },
+      "NlpInterpretationRead": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decisions": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "accepted",
+                    "corrected",
+                    "refused"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decisions"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_model",
+                  "no_worker",
+                  "no_data",
+                  "unreachable",
+                  "rate_limited",
+                  "refused",
+                  "bad_response"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "rules, ollama, groq",
+            "title": "Provider"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NlpResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a model received: aliases for names, masked words online",
+            "title": "Sent"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus",
+            "description": "succeeded or failed at once (rules), else queued"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NlpTarget"
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "status",
+          "sentence",
+          "sent",
+          "provider",
+          "model",
+          "result",
+          "error",
+          "decisions",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "NlpInterpretationRead",
+        "type": "object"
+      },
+      "NlpResult": {
+        "properties": {
+          "changes": {
+            "description": "To confirm one by one; nothing applied",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_group": "#/components/schemas/AddGroup",
+                  "add_room": "#/components/schemas/AddRoom",
+                  "close_slot": "#/components/schemas/CloseSlot",
+                  "open_slot": "#/components/schemas/OpenSlot",
+                  "remove_room": "#/components/schemas/RemoveRoom",
+                  "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_avoid": "#/components/schemas/TeacherAvoid",
+                  "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AddRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherAvoid"
+                },
+                {
+                  "$ref": "#/components/schemas/CloseSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/OpenSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/SetWeight"
+                },
+                {
+                  "$ref": "#/components/schemas/AddGroup"
+                }
+              ]
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "questions": {
+            "description": "What to ask the admin (an unknown or ambiguous name, a day outside the grid, a request no change expresses...)",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes",
+          "questions"
+        ],
+        "title": "NlpResult",
+        "type": "object"
+      },
+      "NlpSettings": {
+        "properties": {
+          "local_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The local model (Ollama), if one is set up",
+            "title": "Local Model"
+          },
+          "online_allowed": {
+            "description": "An online model (Groq) may read the sentences",
+            "title": "Online Allowed",
+            "type": "boolean"
+          },
+          "online_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The online model, if a key is set up",
+            "title": "Online Model"
+          }
+        },
+        "required": [
+          "online_allowed",
+          "local_model",
+          "online_model"
+        ],
+        "title": "NlpSettings",
+        "type": "object"
+      },
+      "NlpSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "online_allowed": {
+            "title": "Online Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "online_allowed"
+        ],
+        "title": "NlpSettingsUpdate",
+        "type": "object"
+      },
+      "NlpTarget": {
+        "description": "Where a sentence was typed: a scenario, or the teachers' page (unavailability).",
+        "enum": [
+          "scenario",
+          "unavailability"
+        ],
+        "title": "NlpTarget",
+        "type": "string"
+      },
       "OpenSlot": {
         "additionalProperties": false,
         "description": "Opened to everyone. A day outside the grid is added to it (only the period given,\nor the whole day).",
@@ -4155,6 +4519,51 @@
         },
         "title": "QrCodesRequest",
         "type": "object"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          },
+          "candidates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "code": {
+            "$ref": "#/components/schemas/QuestionCode"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
+      "QuestionCode": {
+        "enum": [
+          "unknown_name",
+          "ambiguous_name",
+          "day_not_in_grid",
+          "unsupported",
+          "not_understood",
+          "invalid_output"
+        ],
+        "title": "QuestionCode",
+        "type": "string"
       },
       "Reason": {
         "enum": [
@@ -11916,6 +12325,570 @@
         ]
       }
     },
+    "/establishments/{establishment_id}/nlp/interpretations": {
+      "get": {
+        "description": "Kept 180 days by default (NLP_JOURNAL_DAYS).",
+        "operationId": "list_interpretations_establishments__establishment_id__nlp_interpretations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NlpInterpretationRead"
+                  },
+                  "title": "Response List Interpretations Establishments  Establishment Id  Nlp Interpretations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "The journal: latest sentences first",
+        "tags": [
+          "nlp"
+        ]
+      },
+      "post": {
+        "description": "French, Arabic or Tunisian darija (Arabic or Latin letters). The rules answer at once (200). A sentence they leave goes to a language model in a job (202, `queued`): read the interpretation until it is `succeeded` or `failed`. Without a model or a worker for it: 200, `failed` with `no_model` or `no_worker` (use the form). Nothing is applied: confirm each change on the page, then record the decisions.",
+        "operationId": "interpret_establishments__establishment_id__nlp_interpretations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NlpInterpretCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NlpInterpretationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "description": "Queued for a language model"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Read a sentence: changes to confirm and questions",
+        "tags": [
+          "nlp"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/nlp/interpretations/{interpretation_id}": {
+      "get": {
+        "operationId": "read_interpretation_establishments__establishment_id__nlp_interpretations__interpretation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "interpretation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Interpretation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NlpInterpretationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Get an interpretation",
+        "tags": [
+          "nlp"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/nlp/interpretations/{interpretation_id}/decisions": {
+      "put": {
+        "description": "One decision per change of the result, in order: accepted, corrected (changed in the form before saving) or refused. For the journal only.",
+        "operationId": "record_decisions_establishments__establishment_id__nlp_interpretations__interpretation_id__decisions_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "interpretation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Interpretation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NlpDecisions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NlpInterpretationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Record what the admin did with each change",
+        "tags": [
+          "nlp"
+        ]
+      }
+    },
+    "/establishments/{establishment_id}/nlp/settings": {
+      "get": {
+        "operationId": "read_nlp_settings_establishments__establishment_id__nlp_settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NlpSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Models available, and whether an online one is allowed",
+        "tags": [
+          "nlp"
+        ]
+      },
+      "put": {
+        "operationId": "update_nlp_settings_establishments__establishment_id__nlp_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "establishment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Establishment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NlpSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NlpSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Role too low, or CSRF check failed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown establishment or entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Duplicate id, or entity still in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid data"
+          }
+        },
+        "summary": "Allow or forbid an online model",
+        "tags": [
+          "nlp"
+        ]
+      }
+    },
     "/establishments/{establishment_id}/public-link": {
       "delete": {
         "operationId": "revoke_public_link_establishments__establishment_id__public_link_delete",
@@ -19424,6 +20397,10 @@
     {
       "description": "Scénarios « et si » d'un semestre : copie figée d'une version et changements nommés, résolus et comparés à un témoin (même base, même durée) ; diagnostic quand aucun emploi du temps n'existe.",
       "name": "scenarios"
+    },
+    {
+      "description": "Contraintes en langage naturel (français, arabe, darija) : changements à confirmer un par un et questions, jamais un emploi du temps ; règles d'abord, puis un modèle de langue en job (local, ou en ligne si l'établissement l'autorise) ; journal pour les admins.",
+      "name": "nlp"
     },
     {
       "description": "Tableau de bord d'un semestre : indicateurs de la version publiée, occupation des salles, charge des enseignants, état des scénarios.",

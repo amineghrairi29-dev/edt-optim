@@ -8,7 +8,7 @@ validated again by the solver model. Cross-entity rules stay on ``Instance``.
 
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Annotated, Any, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -29,11 +29,20 @@ from app.branding.fonts import DEFAULT_HEADING, DEFAULT_TEXT, FontKey
 from app.branding.models import LogoInfo, ThemeTokens
 from app.branding.palette import ColorRole, Theme
 from app.branding.presets import PresetKey
-from app.db.models import EMAIL_LENGTH, JobStatus, Role, RunKind, TokenKind, VersionStatus
+from app.db.models import (
+    EMAIL_LENGTH,
+    JobStatus,
+    NlpTarget,
+    Role,
+    RunKind,
+    TokenKind,
+    VersionStatus,
+)
 from app.errors import ErrorItem
 from app.export.tiles import TileName
 from app.versions.diff import Change
 from app.versions.edits import Edit, EditKind, Effect
+from nlp.models import Question as NlpQuestion
 from solver.diagnosis import CauseCode
 from solver.metrics import Verdict
 from solver.models import (
@@ -827,3 +836,80 @@ class PresetRead(BaseModel):
 class BrandingCatalogue(BaseModel):
     fonts: list[FontPairRead]
     presets: list[PresetRead]
+
+
+# --- natural-language constraints (phase D, item 2) --------------------------------------
+
+NlpSentence = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+    Field(examples=["Karim Haddouri absent lundi matin"]),
+]
+NlpDecision = Literal["accepted", "corrected", "refused"]
+NlpError = Literal[
+    "no_model", "no_worker", "no_data", "unreachable", "rate_limited", "refused", "bad_response"
+]
+
+
+class NlpInterpretCreate(_Strict):
+    sentence: NlpSentence
+    target: NlpTarget = Field(
+        description="scenario: any change of a scenario; unavailability: the teachers' page "
+        "(unavailable or would rather not)"
+    )
+    term_id: uuid.UUID | None = Field(default=None, description="With a scenario")
+    scenario_id: uuid.UUID | None = Field(
+        default=None, description="The scenario the sentence is about (its changes so far count)"
+    )
+
+    @model_validator(mode="after")
+    def _context(self) -> Self:
+        with_scenario = self.term_id is not None and self.scenario_id is not None
+        if self.target is NlpTarget.SCENARIO and not with_scenario:
+            raise ValueError("a scenario sentence needs term_id and scenario_id")
+        if self.target is NlpTarget.UNAVAILABILITY and (self.term_id or self.scenario_id):
+            raise ValueError("a teachers' page sentence takes no term_id nor scenario_id")
+        return self
+
+
+class NlpResult(BaseModel):
+    changes: list[ScenarioChange] = Field(description="To confirm one by one; nothing applied")
+    questions: list[NlpQuestion] = Field(
+        description="What to ask the admin (an unknown or ambiguous name, a day outside the "
+        "grid, a request no change expresses...)"
+    )
+
+
+class NlpInterpretationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    target: NlpTarget
+    status: JobStatus = Field(description="succeeded or failed at once (rules), else queued")
+    sentence: str
+    sent: str | None = Field(
+        description="What a model received: aliases for names, masked words online"
+    )
+    provider: str | None = Field(description="rules, ollama, groq")
+    model: str | None
+    result: NlpResult | None
+    error: NlpError | None
+    decisions: list[NlpDecision] | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class NlpDecisions(_Strict):
+    decisions: list[NlpDecision] = Field(
+        max_length=MAX_CHANGES, description="One per change of the result, in order"
+    )
+
+
+class NlpSettings(BaseModel):
+    online_allowed: bool = Field(description="An online model (Groq) may read the sentences")
+    local_model: str | None = Field(description="The local model (Ollama), if one is set up")
+    online_model: str | None = Field(description="The online model, if a key is set up")
+
+
+class NlpSettingsUpdate(_Strict):
+    online_allowed: bool

@@ -58,9 +58,8 @@ def test_dev_opens_the_api_the_solve_worker_and_the_frontend() -> None:
     assert api.startswith("[EDT-Optim - API (8000)]")
     assert api.index("alembic upgrade head") < api.index("uvicorn app.main:app --reload")
     assert worker.startswith("[EDT-Optim - Worker de calcul]")
-    # Without -Q: the worker reads the default queue, where solves are sent.
-    assert "celery -A worker.celery_app worker --pool=solo" in worker
-    assert "-Q" not in worker
+    # The default queue, where solves are sent, and the sentences for a language model.
+    assert "celery -A worker.celery_app worker -Q celery,nlp --pool=solo" in worker
     assert frontend.startswith("[EDT-Optim - Frontend (3000)]")
     assert frontend.endswith("npm run dev")
 

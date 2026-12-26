@@ -34,6 +34,7 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -217,6 +218,9 @@ class Establishment(Base):
     semester: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # First day of the semester: tells which real week is week A (step A2).
     semester_start: Mapped[date | None] = mapped_column(Date)
+    # Natural-language constraints: an online model (Groq) may read the sentences, aliased
+    # and masked (docs/decisions.md, phase D item 2). Off until an admin turns it on.
+    nlp_online_allowed: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -843,3 +847,42 @@ class GroupAlias(Base):
         ForeignKey("app_user.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class NlpTarget(enum.StrEnum):
+    """Where a sentence was typed: a scenario, or the teachers' page (unavailability)."""
+
+    SCENARIO = "scenario"
+    UNAVAILABILITY = "unavailability"
+
+
+class NlpInterpretation(Base):
+    """A sentence typed by an admin and what it was read as: the journal (phase D, item 2).
+    Read by the establishment's admins; rows older than ``nlp_journal_days`` are purged.
+    The sentence stays in the database; ``sent`` is what a model received (aliases, masks)."""
+
+    __tablename__ = "nlp_interpretation"
+    __table_args__ = (Index(None, "establishment_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    establishment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("establishment.id", ondelete="CASCADE")
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    target: Mapped[NlpTarget] = mapped_column(_str_enum(NlpTarget, "nlp_target"))
+    term_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("term.id", ondelete="CASCADE"))
+    scenario_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scenario.id", ondelete="CASCADE")
+    )
+    sentence: Mapped[str] = mapped_column(Text)
+    sent: Mapped[str | None] = mapped_column(Text)
+    provider: Mapped[str | None] = mapped_column(String(16))
+    model: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[JobStatus] = mapped_column(_str_enum(JobStatus, "nlp_status"))
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # changes, questions
+    error: Mapped[str | None] = mapped_column(String(32))
+    decisions: Mapped[list[str] | None] = mapped_column(JSONB)  # one per change
+    created_at: Mapped[datetime] = _created_at()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

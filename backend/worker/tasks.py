@@ -10,11 +10,13 @@ from app.config import get_settings
 from app.db.session import get_engine
 from app.events import RedisEvents, cancel_requested, redis_client
 from app.export.jobs import run_export
+from app.nlp_jobs import run_nlp
 from worker.celery_app import app
 from worker.runner import RunOptions, run_solve
 
 SOLVE_TASK = "edt_optim.solve"
 EXPORT_TASK = "edt_optim.export"
+NLP_TASK = "edt_optim.nlp"
 
 
 @app.task(name=SOLVE_TASK)
@@ -46,3 +48,10 @@ def export_task(export_id: str, payload: dict[str, Any]) -> str:
         return run_export(client, uuid.UUID(export_id), payload).value
     finally:
         client.close()
+
+
+@app.task(name=NLP_TASK)
+def nlp_task(interpretation_id: str) -> str | None:
+    """Read a sentence the rules left with a language model (queue "nlp")."""
+    status = run_nlp(uuid.UUID(interpretation_id), lambda: Session(get_engine()), get_settings())
+    return status.value if status else None

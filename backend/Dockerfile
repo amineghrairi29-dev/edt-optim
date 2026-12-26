@@ -18,6 +18,7 @@ COPY pyproject.toml ./
 COPY solver ./solver
 COPY app ./app
 COPY worker ./worker
+COPY nlp ./nlp
 COPY bench ./bench
 RUN pip install .
 
@@ -35,5 +36,6 @@ CMD ["pytest", "-m", "pdf"]
 
 FROM base AS worker
 USER edt
-# QUEUES: "celery" (solves), "export" (PDF and Excel exports), or both: "celery,export".
+# QUEUES: "celery" (solves), "nlp" (sentences for a language model), "export" (PDF and
+# Excel exports), or several: "celery,nlp".
 CMD ["sh", "-c", "celery -A worker.celery_app worker -Q ${QUEUES:-celery} --pool=prefork --concurrency=${WORKER_CONCURRENCY:-1} --loglevel=info"]

@@ -58,10 +58,15 @@ services:
       context: ./backend
       target: worker
     environment:
-      QUEUES: celery
+      QUEUES: celery,nlp
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-edt}:${POSTGRES_PASSWORD:-edt}@db:5432/${POSTGRES_DB:-edt_optim}
       REDIS_URL: redis://redis:6379/0
       SOLVER_NUM_WORKERS: ${SOLVER_NUM_WORKERS:-8}
+      # Ollama on the host machine: http://host.docker.internal:11434 (not localhost).
+      NLP_OLLAMA_URL: ${NLP_OLLAMA_URL:-}
+      NLP_OLLAMA_MODEL: ${NLP_OLLAMA_MODEL:-qwen3:4b}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      NLP_GROQ_MODEL: ${NLP_GROQ_MODEL:-openai/gpt-oss-20b}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
     depends_on:
       db:

@@ -1,10 +1,13 @@
 """Celery application. Redis is the broker; results go to PostgreSQL (solves) or Redis
 (exports), not to Celery.
 
-Two queues:
+Three queues:
 - "celery" (default): solves.
     celery -A worker.celery_app worker --pool=solo --loglevel=info        (Windows)
     celery -A worker.celery_app worker --concurrency=1 --loglevel=info    (Linux, prefork)
+- "nlp": sentences read by a language model (phase D). Seconds each, but a solo worker
+  takes them after the solve it runs: start the worker with -Q celery,nlp, or a second one
+  with -Q nlp.
 - "export": PDF and Excel exports. WeasyPrint needs Pango: on Windows they run in the
   exporter container (docker compose), on Linux any worker started with -Q export.
 
@@ -19,7 +22,7 @@ from celery.signals import worker_ready, worker_shutdown
 
 from app.config import get_settings
 from app.events import redis_client
-from app.worker_presence import EXPORT_QUEUE, Heartbeat
+from app.worker_presence import EXPORT_QUEUE, NLP_QUEUE, Heartbeat
 
 settings = get_settings()
 
@@ -35,7 +38,10 @@ app.conf.update(
     # Longer than the longest solve (time limit + margin), or Redis redelivers it.
     broker_transport_options={"visibility_timeout": 2 * 3600},
     broker_connection_retry_on_startup=True,
-    task_routes={"edt_optim.export": {"queue": EXPORT_QUEUE}},
+    task_routes={
+        "edt_optim.export": {"queue": EXPORT_QUEUE},
+        "edt_optim.nlp": {"queue": NLP_QUEUE},
+    },
 )
 
 _heartbeats: list[Heartbeat] = []

@@ -14,7 +14,7 @@ matcher finds ambiguous or unknown is asked about before any model is called.
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypedDict
 
@@ -175,9 +175,14 @@ class FakeClient:
 
 
 def with_model(
-    sentence: str, instance: Instance, target: Target, client: ModelClient
+    sentence: str,
+    instance: Instance,
+    target: Target,
+    client: ModelClient,
+    on_sent: Callable[[str], None] | None = None,
 ) -> Interpretation:
-    """The sentence read by the model, checked; names asked about first."""
+    """The sentence read by the model, checked; names asked about first. ``on_sent`` gets
+    the text the model receives (for the journal), before the call."""
     ws = words(sentence)
     mentions, questions = NameIndex(instance).find(sentence, ws)
     if questions:
@@ -186,6 +191,8 @@ def with_model(
     text = pseudonymize(sentence, ws, mentions, aliases.of_id)
     if client.online:
         text = mask(text, aliases)
+    if on_sent is not None:
+        on_sent(text)
     messages: list[Message] = [
         {"role": "system", "content": SYSTEM + context(instance, target, aliases)},
         {"role": "user", "content": text},
