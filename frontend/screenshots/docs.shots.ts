@@ -26,6 +26,9 @@ import fr from "../messages/fr.json";
  *         admin screen and on the public page
  *   c5-*: group names at the Excel import (synthetic workbook, fill-groups.py): the
  *         proposals with a conflict, then the remembered decisions in the settings
+ *   d1-*: phase D, item 1: a scenario compared with its control, a scenario without
+ *         timetable and its diagnosis, the term's dashboard, the publication of a
+ *         scenario's draft blocked until confirmed
  */
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
 const OUT = resolve(repository, "docs/screenshots");
@@ -330,6 +333,139 @@ test("phase C item 5 screenshots", async ({ page, context, baseURL }, testInfo) 
     await shoot(panel, `c5-settings-group-aliases-${locale}`);
   }
 });
+
+test("phase D item 1 screenshots", async ({ page, context, baseURL }) => {
+  const base = baseURL!;
+  await setLocale(context, "fr", base);
+  await page.goto("/");
+  await page.getByLabel("Nom de l'établissement").fill("Centre des scénarios");
+  await page.getByRole("button", { name: "Nouvel établissement" }).click();
+  await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
+  await page.getByLabel("Fichier Instance (.json)").setInputFiles(NESTED);
+  await expect(page.getByText(/Import terminé/)).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Emploi du temps" }).click();
+  await page.getByText("Rapide").click();
+  await page.getByRole("button", { name: "Générer" }).click();
+  await expect(page.getByText("0 conflit, vérifié")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("link", { name: "Créer une version" }).click();
+  await page.getByRole("button", { name: "Nouveau semestre" }).click();
+  const term = page.getByRole("dialog", { name: "Nouveau semestre" });
+  await term.getByLabel("Libellé").fill("2026-2027 S1");
+  await term.getByRole("button", { name: "Créer le semestre" }).click();
+  await page
+    .getByRole("dialog", { name: "Nouveau brouillon" })
+    .getByRole("button", { name: "Créer le brouillon" })
+    .click();
+  await expect(page.getByRole("heading", { name: "v1" })).toBeVisible();
+  await publishVersion(page, "fr", 1);
+
+  // A scenario with a room added and a teacher off on Monday, solved with its control.
+  await page.getByRole("navigation").getByRole("link", { name: "Scénarios" }).click();
+  await newScenario(page, "Salle de la mairie, Maths sans lundi");
+  const form = page.getByRole("form", { name: "Ajouter un changement" });
+  await chooseOption(page, form.getByRole("combobox", { name: "Changement" }), "Ajouter une salle");
+  await form.getByLabel("Identifiant").fill("R9");
+  await form.getByLabel("Nom", { exact: true }).fill("Salle de la mairie");
+  await form.getByLabel("Places").fill("40");
+  await form.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.getByRole("list", { name: "Changements" }).getByRole("listitem")).toHaveCount(
+    1,
+  );
+  await chooseOption(
+    page,
+    form.getByRole("combobox", { name: "Changement" }),
+    "Enseignant indisponible",
+  );
+  await chooseOption(page, form.getByRole("combobox", { name: "Enseignant" }), /\(T2\)/);
+  await chooseOption(page, form.getByRole("combobox", { name: "Jour" }), "Lundi");
+  await form.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.getByRole("list", { name: "Changements" }).getByRole("listitem")).toHaveCount(
+    2,
+  );
+  await solveScenario(page);
+  await expect(page.getByRole("table", { name: "Comparaison avec le témoin" })).toBeVisible({
+    timeout: 120_000,
+  });
+  const comparedUrl = page.url();
+
+  // A scenario without timetable: four days closed, the two-session lecture has one.
+  await newScenario(page, "Semaine d'un seul jour");
+  for (const day of ["Lundi", "Mardi", "Mercredi", "Jeudi"]) {
+    await chooseOption(
+      page,
+      form.getByRole("combobox", { name: "Changement" }),
+      "Fermer un créneau",
+    );
+    await chooseOption(page, form.getByRole("combobox", { name: "Jour" }), day);
+    await form.getByRole("button", { name: "Ajouter" }).click();
+  }
+  await expect(page.getByRole("list", { name: "Changements" }).getByRole("listitem")).toHaveCount(
+    4,
+  );
+  await solveScenario(page);
+  await expect(page.locator("[data-diagnosis]")).toBeVisible({ timeout: 120_000 });
+  const diagnosisUrl = page.url();
+
+  for (const locale of ["fr", "ar"] as const) {
+    await setLocale(context, locale, base);
+    await page.goto(comparedUrl);
+    const comparison = text(locale, (m) => m.scenarios.comparison.title);
+    await expect(page.getByRole("table", { name: comparison })).toBeVisible();
+    await settle(page);
+    await shoot(page, `d1-scenario-comparison-${locale}`);
+
+    await page.goto(diagnosisUrl);
+    await expect(page.locator("[data-diagnosis]")).toBeVisible();
+    await settle(page);
+    await shoot(page.locator("article"), `d1-scenario-diagnosis-${locale}`);
+
+    await page.goto(comparedUrl.replace(/\/scenarios.*/, "/dashboard"));
+    await expect(page.locator("[data-scenario]")).toHaveCount(2);
+    await settle(page);
+    await shoot(page, `d1-dashboard-${locale}`);
+  }
+
+  // The draft of the first scenario depends on a room the data does not have.
+  await setLocale(context, "fr", base);
+  await page.goto(comparedUrl);
+  await page.getByRole("button", { name: "Créer un brouillon" }).click();
+  await expect(page.getByRole("heading", { name: "v2" })).toBeVisible();
+  const draftUrl = page.url();
+  for (const locale of ["fr", "ar"] as const) {
+    await setLocale(context, locale, base);
+    await page.goto(draftUrl);
+    await page
+      .getByRole("button", { name: text(locale, (m) => m.versions.detail.publish), exact: true })
+      .click();
+    const confirm = text(locale, (m) => m.versions.publish.confirm, { n: "2" });
+    const dialog = page.getByRole("dialog", { name: confirm });
+    await dialog.getByRole("button", { name: confirm }).click();
+    await expect(dialog.locator("[data-scenario-pending]")).toBeVisible();
+    // The dialog scrolls: show its end, the list with the confirmation and the held button.
+    const held = text(locale, (m) => m.versions.publish.pending.button, { n: "2" });
+    await dialog.getByRole("button", { name: held }).scrollIntoViewIfNeeded();
+    await settle(page);
+    await shoot(page, `d1-publish-pending-${locale}`);
+  }
+});
+
+async function newScenario(page: Page, name: string) {
+  await page.getByRole("button", { name: "Nouveau scénario" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau scénario" });
+  await dialog.getByLabel("Nom").fill(name);
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
+
+async function chooseOption(page: Page, combobox: Locator, option: string | RegExp) {
+  await combobox.click();
+  await page.getByRole("option", { name: option }).click();
+}
+
+async function solveScenario(page: Page) {
+  await chooseOption(page, page.getByRole("combobox", { name: "Durée" }), "30 s");
+  await page.getByRole("button", { name: "Calculer" }).click();
+}
 
 async function publishVersion(page: Page, locale: Locale, n: number) {
   await page
