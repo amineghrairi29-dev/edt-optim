@@ -3505,7 +3505,7 @@ export interface components {
              * Changes
              * @default []
              */
-            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
+            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["TeacherAvoid"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
             /**
              * Name
              * @example Sans la salle B12
@@ -3524,7 +3524,7 @@ export interface components {
             /** Change Count */
             change_count: number;
             /** Changes */
-            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
+            changes: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["TeacherAvoid"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
             /**
              * Created At
              * Format: date-time
@@ -3626,7 +3626,7 @@ export interface components {
          */
         ScenarioUpdate: {
             /** Changes */
-            changes?: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[] | null;
+            changes?: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["TeacherAvoid"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[] | null;
             /** Name */
             name?: string | null;
         };
@@ -4308,6 +4308,23 @@ export interface components {
             unavailable: components["schemas"]["TimeSlot"][];
         };
         /**
+         * TeacherAvoid
+         * @description Slots the teacher would rather not teach (the soft criterion ``teacher_avoid``).
+         */
+        TeacherAvoid: {
+            /** Label */
+            label?: string | null;
+            /** Slots */
+            slots: components["schemas"]["DaySlot"][];
+            /** Teacher Id */
+            teacher_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "teacher_avoid";
+        };
+        /**
          * TeacherLoadRead
          * @description A teacher's week (mean of the weeks): periods taught, days of presence, gaps.
          */
@@ -4545,7 +4562,7 @@ export interface components {
              * Scenario Changes
              * @description The scenario changes this version depends on (empty if not from a scenario); a 409 scenario_changes_pending names them by index
              */
-            scenario_changes?: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
+            scenario_changes?: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["TeacherAvoid"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
             score: components["schemas"]["ScoreReport"];
             /**
              * Score Total

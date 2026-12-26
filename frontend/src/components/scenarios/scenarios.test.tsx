@@ -234,6 +234,15 @@ describe("scenario helpers", () => {
     expect(toChange({ ...EMPTY, type: "open_slot", day: "SAT", period: "1" })).toMatchObject({
       slot: { day: "SAT", period: 1 },
     });
+    expect(toChange({ ...EMPTY, type: "teacher_avoid", day: "TUE" })).toBeNull(); // no teacher
+    expect(
+      toChange({ ...EMPTY, type: "teacher_avoid", target: "T1", day: "TUE", period: "0" }),
+    ).toEqual({
+      type: "teacher_avoid",
+      label: null,
+      teacher_id: "T1",
+      slots: [{ day: "TUE", period: 0 }],
+    });
   });
 
   it("polls while a solve is queued or running", () => {

@@ -19,6 +19,7 @@ from solver.scenario import (
     OpenSlot,
     RemoveRoom,
     SetWeight,
+    TeacherAvoid,
     TeacherUnavailable,
     apply_changes,
     describe,
@@ -204,3 +205,18 @@ def test_a_change_is_described_by_its_label_or_its_target() -> None:
     assert describe(AddGroup(group_id="G9", name="G 9", like_group_id="G1")) == (
         "add group G9 like G1"
     )
+
+
+def test_an_avoided_slot_feeds_the_soft_criterion_not_the_hard_one(
+    mini_data: dict[str, Any],
+) -> None:
+    avoid = TeacherAvoid(teacher_id="T1", slots=(DaySlot(day=Day.TUE, period=1),))
+    instance = scenario_instance(mini_data, [avoid])
+    teacher = next(t for t in instance.teachers if t.id == "T1")
+    assert TimeSlot(day=Day.TUE, period=1) in teacher.avoid
+    assert TimeSlot(day=Day.TUE, period=1) not in teacher.unavailable
+    assert describe(avoid) == "teacher T1 avoids: TUE period 1"
+    assert pending_changes(mini_data, [avoid]) == [0]
+    assert pending_changes(json.loads(instance.model_dump_json()), [avoid]) == []
+    _, issues = apply_changes(mini_data, [TeacherAvoid(teacher_id="T9", slots=avoid.slots)])
+    assert [i.code for i in issues] == [ChangeIssueCode.UNKNOWN_TEACHER]

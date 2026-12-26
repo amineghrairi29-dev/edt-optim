@@ -86,6 +86,7 @@ export function toChange(d: Draft): ScenarioChange | null {
       };
     }
     case "teacher_unavailable":
+    case "teacher_avoid":
       return d.target ? { type: d.type, label, teacher_id: d.target, slots: [slot] } : null;
     case "close_slot":
     case "open_slot":
@@ -220,7 +221,7 @@ export function ChangeForm({
             {text("capacity", t("capacity"), { inputMode: "numeric" })}
           </>
         )}
-        {draft.type === "teacher_unavailable" && (
+        {(draft.type === "teacher_unavailable" || draft.type === "teacher_avoid") && (
           <>
             {choice(
               "teacher",

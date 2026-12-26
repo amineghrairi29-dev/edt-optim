@@ -4528,6 +4528,7 @@
                   "open_slot": "#/components/schemas/OpenSlot",
                   "remove_room": "#/components/schemas/RemoveRoom",
                   "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_avoid": "#/components/schemas/TeacherAvoid",
                   "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
                 },
                 "propertyName": "type"
@@ -4541,6 +4542,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherAvoid"
                 },
                 {
                   "$ref": "#/components/schemas/CloseSlot"
@@ -4609,6 +4613,7 @@
                   "open_slot": "#/components/schemas/OpenSlot",
                   "remove_room": "#/components/schemas/RemoveRoom",
                   "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_avoid": "#/components/schemas/TeacherAvoid",
                   "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
                 },
                 "propertyName": "type"
@@ -4622,6 +4627,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherAvoid"
                 },
                 {
                   "$ref": "#/components/schemas/CloseSlot"
@@ -4856,6 +4864,7 @@
                       "open_slot": "#/components/schemas/OpenSlot",
                       "remove_room": "#/components/schemas/RemoveRoom",
                       "set_weight": "#/components/schemas/SetWeight",
+                      "teacher_avoid": "#/components/schemas/TeacherAvoid",
                       "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
                     },
                     "propertyName": "type"
@@ -4869,6 +4878,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TeacherUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TeacherAvoid"
                     },
                     {
                       "$ref": "#/components/schemas/CloseSlot"
@@ -6487,6 +6499,53 @@
         "title": "Teacher",
         "type": "object"
       },
+      "TeacherAvoid": {
+        "additionalProperties": false,
+        "description": "Slots the teacher would rather not teach (the soft criterion ``teacher_avoid``).",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/DaySlot"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Slots",
+            "type": "array"
+          },
+          "teacher_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Teacher Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "teacher_avoid",
+            "default": "teacher_avoid",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "teacher_id",
+          "slots"
+        ],
+        "title": "TeacherAvoid",
+        "type": "object"
+      },
       "TeacherLoadRead": {
         "description": "A teacher's week (mean of the weeks): periods taught, days of presence, gaps.",
         "properties": {
@@ -7135,6 +7194,7 @@
                   "open_slot": "#/components/schemas/OpenSlot",
                   "remove_room": "#/components/schemas/RemoveRoom",
                   "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_avoid": "#/components/schemas/TeacherAvoid",
                   "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
                 },
                 "propertyName": "type"
@@ -7148,6 +7208,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherAvoid"
                 },
                 {
                   "$ref": "#/components/schemas/CloseSlot"

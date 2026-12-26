@@ -46,6 +46,14 @@ class TeacherUnavailable(_Change):
     slots: tuple[DaySlot, ...] = Field(min_length=1, max_length=100)
 
 
+class TeacherAvoid(_Change):
+    """Slots the teacher would rather not teach (the soft criterion ``teacher_avoid``)."""
+
+    type: Literal["teacher_avoid"] = "teacher_avoid"
+    teacher_id: Id
+    slots: tuple[DaySlot, ...] = Field(min_length=1, max_length=100)
+
+
 class CloseSlot(_Change):
     """Closed to everyone (the grid's ``closed``)."""
 
@@ -91,7 +99,14 @@ class AddGroup(_Change):
 
 
 Change = Annotated[
-    AddRoom | RemoveRoom | TeacherUnavailable | CloseSlot | OpenSlot | SetWeight | AddGroup,
+    AddRoom
+    | RemoveRoom
+    | TeacherUnavailable
+    | TeacherAvoid
+    | CloseSlot
+    | OpenSlot
+    | SetWeight
+    | AddGroup,
     Field(discriminator="type"),
 ]
 # A list of changes as stored (JSON) or sent.
@@ -155,16 +170,20 @@ def _apply(data: dict[str, Any], change: Change) -> tuple[ChangeIssueCode, str] 
             if not any(r["id"] == room_id for r in data["rooms"]):
                 return ChangeIssueCode.UNKNOWN_ROOM, f"unknown room '{room_id}'"
             data["rooms"] = [r for r in data["rooms"] if r["id"] != room_id]
-        case TeacherUnavailable(teacher_id=teacher_id, slots=slots):
+        case (
+            TeacherUnavailable(teacher_id=teacher_id, slots=slots)
+            | TeacherAvoid(teacher_id=teacher_id, slots=slots)
+        ):
             teacher = next((t for t in data["teachers"] if t["id"] == teacher_id), None)
             if teacher is None:
                 return ChangeIssueCode.UNKNOWN_TEACHER, f"unknown teacher '{teacher_id}'"
             for s in slots:
                 if (problem := _check_slot(data, s)) is not None:
                     return problem
-            unavailable = teacher.setdefault("unavailable", [])
+            key = "unavailable" if isinstance(change, TeacherUnavailable) else "avoid"
+            target = teacher.setdefault(key, [])
             for s in slots:
-                _add_slots(unavailable, [_slot(s.day, p) for p in _periods(data, s)])
+                _add_slots(target, [_slot(s.day, p) for p in _periods(data, s)])
         case CloseSlot(slot=s):
             if (problem := _check_slot(data, s)) is not None:
                 return problem
@@ -265,6 +284,10 @@ def _held(data: Mapping[str, Any], change: Change) -> bool:
             teacher = next((t for t in data.get("teachers", []) if t.get("id") == teacher_id), None)
             off = (teacher or {}).get("unavailable", [])
             return teacher is not None and all(x in off for s in wanted for x in slots(s))
+        case TeacherAvoid(teacher_id=teacher_id, slots=wanted):
+            teacher = next((t for t in data.get("teachers", []) if t.get("id") == teacher_id), None)
+            avoided = (teacher or {}).get("avoid", [])
+            return teacher is not None and all(x in avoided for s in wanted for x in slots(s))
         case CloseSlot(slot=s):
             return all(x in grid.get("closed", []) for x in slots(s))
         case OpenSlot(slot=s):
@@ -300,6 +323,8 @@ def describe(change: Change) -> str:
             return f"remove room {room_id}"
         case TeacherUnavailable(teacher_id=teacher_id, slots=slots):
             return f"teacher {teacher_id} unavailable: {', '.join(at(s) for s in slots)}"
+        case TeacherAvoid(teacher_id=teacher_id, slots=slots):
+            return f"teacher {teacher_id} avoids: {', '.join(at(s) for s in slots)}"
         case CloseSlot(slot=s):
             return f"close {at(s)}"
         case OpenSlot(slot=s):

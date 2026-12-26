@@ -10,6 +10,7 @@ export const CHANGE_TYPES = [
   "remove_room",
   "add_room",
   "teacher_unavailable",
+  "teacher_avoid",
   "close_slot",
   "open_slot",
   "set_weight",
@@ -52,7 +53,8 @@ export function useChangeText(names?: Names) {
         case "remove_room":
           return t("remove_room", { id: names ? names.room(change.room_id) : change.room_id });
         case "teacher_unavailable":
-          return t("teacher_unavailable", {
+        case "teacher_avoid":
+          return t(change.type, {
             id: names ? names.teacher(change.teacher_id) : change.teacher_id,
             slots: change.slots.map(slot).join(", "),
           });
