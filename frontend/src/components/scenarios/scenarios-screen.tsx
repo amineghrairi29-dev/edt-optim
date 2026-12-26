@@ -3,7 +3,7 @@
 import { FilePlus2, Play, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import {
@@ -50,6 +50,7 @@ import {
 import { TermBar } from "@/components/versions/versions-screen";
 import { routes } from "@/lib/routes";
 import { displayStatus } from "@/lib/runs";
+import { namesOf } from "@/lib/timetable";
 import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
 
@@ -206,7 +207,9 @@ function ScenarioPanel({
   const update = useUpdateScenario(e, termId, id);
   const remove = useDeleteScenario(e, termId);
   const draft = useCreateVersion(e);
-  const changeText = useChangeText();
+  // Names from the frozen base: the admin reads names, codes are only for an online LLM.
+  const names = useMemo(() => (base.data ? namesOf(base.data) : undefined), [base.data]);
+  const changeText = useChangeText(names);
   const { message } = useErrorText();
 
   // While a solve runs, read the scenario and its comparison again until it ends.
@@ -224,10 +227,17 @@ function ScenarioPanel({
     return () => clearInterval(timer);
   }, [running, refetchScenario, refetchComparison]);
 
-  if (scenario.error) {
-    return <ErrorState error={scenario.error} onRetry={() => void scenario.refetch()} />;
+  const failed = scenario.error ?? base.error;
+  if (failed) {
+    return (
+      <ErrorState
+        error={failed}
+        onRetry={() => void Promise.all([scenario.refetch(), base.refetch()])}
+      />
+    );
   }
-  if (!scenario.data) return <LoadingState label={t("loading")} />;
+  // The base's names first: changes and causes never show codes, even for a moment.
+  if (!scenario.data || !names) return <LoadingState label={t("loading")} />;
   const s = scenario.data;
   const changes = s.changes;
   const save = (next: ScenarioChange[]) => update.mutate({ changes: next });
@@ -361,6 +371,7 @@ function ScenarioPanel({
         ) : result?.feasible === false && result.diagnosis ? (
           <DiagnosisBox
             diagnosis={result.diagnosis}
+            names={names}
             changeText={(index) => {
               // Positions in the changes as solved: the current ones only while not stale.
               const change = result.stale ? undefined : changes[index];

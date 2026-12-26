@@ -128,4 +128,14 @@ describe("nested audiences", () => {
     expect(names.audience({ subgroup_id: "G1-B" })).toBe("G1 B");
     expect(names.audience({ group_id: "G2" })).toBe("G2");
   });
+
+  it("names a lesson, a class and an unknown id", () => {
+    const names = namesOf(nested);
+    expect(names.lesson("C")).toBe("Mathématiques · L1 Gestion");
+    expect(names.lesson("TPA")).toBe("Informatique · G1 A");
+    expect(names.audienceById("G1-B")).toBe("G1 B");
+    expect(names.audienceById("L1")).toBe("L1 Gestion");
+    expect(names.lesson("NOPE")).toBe("NOPE");
+    expect(names.teacher("T2")).toBe("Enseignant Français");
+  });
 });

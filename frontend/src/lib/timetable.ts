@@ -161,18 +161,29 @@ export function namesOf(instance: Instance) {
   const groups = name(instance.groups);
   const subgroups = name(instance.subgroups ?? []);
   const rooms = name(instance.rooms);
+  const lessons = new Map(instance.lessons.map((lesson) => [lesson.id, lesson]));
+  const audience = (lesson: Pick<Lesson, "section_id" | "group_id" | "subgroup_id">) =>
+    lesson.section_id
+      ? (sections.get(lesson.section_id) ?? lesson.section_id)
+      : lesson.subgroup_id
+        ? (subgroups.get(lesson.subgroup_id) ?? lesson.subgroup_id)
+        : (groups.get(lesson.group_id ?? "") ?? lesson.group_id ?? "");
   return {
     subject: (id: string) => subjects.get(id) ?? id,
     teacher: (id: string) => teachers.get(id) ?? id,
     group: (id: string) => groups.get(id) ?? id,
     room: (id: string) => rooms.get(id) ?? id,
     /** The name of a lesson's audience: its section, group or subgroup. */
-    audience: (lesson: Pick<Lesson, "section_id" | "group_id" | "subgroup_id">) =>
-      lesson.section_id
-        ? (sections.get(lesson.section_id) ?? lesson.section_id)
-        : lesson.subgroup_id
-          ? (subgroups.get(lesson.subgroup_id) ?? lesson.subgroup_id)
-          : (groups.get(lesson.group_id ?? "") ?? lesson.group_id ?? ""),
+    audience,
+    /** A group, subgroup or section by its id. */
+    audienceById: (id: string) => groups.get(id) ?? subgroups.get(id) ?? sections.get(id) ?? id,
+    /** A lesson as "subject · audience". */
+    lesson: (id: string) => {
+      const lesson = lessons.get(id);
+      return lesson
+        ? `${subjects.get(lesson.subject_id) ?? lesson.subject_id} · ${audience(lesson)}`
+        : id;
+    },
   };
 }
 export type Names = ReturnType<typeof namesOf>;

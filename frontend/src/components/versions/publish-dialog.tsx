@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ApiProblem, type Instance, type Version, type VersionDetail } from "@/api/client";
@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useChangeText } from "@/components/scenarios/change-text";
+import { namesOf } from "@/lib/timetable";
 import { useErrorText } from "@/lib/use-error-text";
 
 import { ChangeSummary } from "./change-summary";
@@ -50,7 +51,7 @@ export function PublishDialog({
   const t = useTranslations("versions");
   const tc = useTranslations("common");
   const { message } = useErrorText();
-  const changeText = useChangeText();
+  const changeText = useChangeText(useMemo(() => namesOf(instance), [instance]));
   const [mode, setMode] = useState<ChangesMode>("group");
   const [stale, setStale] = useState(false);
   const [pending, setPending] = useState<string[]>([]);

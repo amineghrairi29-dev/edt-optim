@@ -376,7 +376,7 @@ test("phase D item 1 screenshots", async ({ page, context, baseURL }) => {
     form.getByRole("combobox", { name: "Changement" }),
     "Enseignant indisponible",
   );
-  await chooseOption(page, form.getByRole("combobox", { name: "Enseignant" }), /\(T2\)/);
+  await chooseOption(page, form.getByRole("combobox", { name: "Enseignant" }), "Enseignant Maths");
   await chooseOption(page, form.getByRole("combobox", { name: "Jour" }), "Lundi");
   await form.getByRole("button", { name: "Ajouter" }).click();
   await expect(page.getByRole("list", { name: "Changements" }).getByRole("listitem")).toHaveCount(

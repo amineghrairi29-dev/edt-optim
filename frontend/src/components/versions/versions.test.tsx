@@ -169,14 +169,14 @@ describe("PublishDialog of a scenario's draft", () => {
 
     const alert = await within(dialog).findByRole("alert");
     expect(alert).toHaveTextContent("Cette version dépend de changements absents des données");
-    // Worded in the interface language, not the API's English description.
+    // Worded in the interface language with names, not the API's English with codes.
     expect(
       within(alert)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual([
       "Ajouter la salle Salle 9 (40 places)",
-      "T2 indisponible : Lundi (toute la journée)",
+      "Enseignant Français indisponible : Lundi (toute la journée)",
     ]);
     const again = within(dialog).getByRole("button", { name: "Publier quand même la v2" });
     expect(again).toBeDisabled(); // blocked until confirmed

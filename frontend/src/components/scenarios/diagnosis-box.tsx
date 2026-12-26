@@ -4,25 +4,46 @@ import { SearchX } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
 import type { Cause, Diagnosis } from "@/api/client";
+import type { Names } from "@/lib/timetable";
+
+/** The cause's subject by name; a room kind is the admin's own word. */
+function subject(cause: Cause, names: Names | undefined): string {
+  if (!names) return cause.id;
+  switch (cause.entity) {
+    case "lesson":
+      return names.lesson(cause.id);
+    case "teacher":
+      return names.teacher(cause.id);
+    case "group":
+    case "subgroup":
+    case "section":
+      return names.audienceById(cause.id);
+    default:
+      return cause.id;
+  }
+}
 
 /**
  * Why no timetable exists, in plain words (solver.diagnosis, no LLM): sure counts, and for
  * a scenario the changes that make it impossible. ``changeText`` names a scenario's change
- * by its position. When time ran out, it never says "impossible".
+ * by its position; ``names`` (the instance solved) names lessons, teachers and classes.
+ * When time ran out, it never says "impossible".
  */
 export function DiagnosisBox({
   diagnosis,
   changeText,
+  names,
 }: {
   diagnosis: Diagnosis;
   changeText?: (index: number) => string;
+  names?: Names;
 }) {
   const t = useTranslations("diagnosis");
   const format = useFormatter();
   const n = (value: number) => format.number(value, { maximumFractionDigits: 1 });
   const text = (cause: Cause) =>
     t(`causes.${cause.code}`, {
-      id: cause.id,
+      id: subject(cause, names),
       needed: n(cause.needed),
       available: n(cause.available),
     });

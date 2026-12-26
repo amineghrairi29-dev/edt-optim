@@ -170,7 +170,10 @@ describe("ScenariosScreen", () => {
     });
     expect(box).toHaveTextContent("Retirer un seul de ces changements suffit :");
     expect(box).toHaveTextContent("Fermer Vendredi (toute la journée)");
-    expect(box).toHaveTextContent("Le cours L1 demande 2 séances par semaine mais n'a que 1 jours");
+    // By name, not by code.
+    expect(box).toHaveTextContent(
+      "Le cours Mathématiques · Groupe 1 demande 2 séances par semaine mais n'a que 1 jours",
+    );
     expect(screen.queryByRole("button", { name: "Créer un brouillon" })).not.toBeInTheDocument();
   });
 
@@ -186,7 +189,7 @@ describe("ScenariosScreen", () => {
 
     const form = screen.getByRole("form", { name: "Ajouter un changement" });
     await userEvent.click(within(form).getByRole("combobox", { name: "Salle" }));
-    await userEvent.click(await screen.findByRole("option", { name: /\(LAB\)/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Labo info" }));
     await userEvent.type(
       within(form).getByLabelText("Nom du changement (facultatif)"),
       "Sans le labo",

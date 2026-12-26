@@ -19,6 +19,20 @@ import {
 import { CHANGE_TYPES, WEIGHTS } from "./change-text";
 
 type ChangeType = (typeof CHANGE_TYPES)[number];
+/** Options by name; the code is added only to tell two homonyms apart. */
+function byName(items: readonly { id: string; name?: string | null }[]) {
+  const seen = new Map<string, number>();
+  for (const item of items) seen.set(item.name ?? "", (seen.get(item.name ?? "") ?? 0) + 1);
+  return items.map((item) => ({
+    value: item.id,
+    label: !item.name
+      ? item.id
+      : (seen.get(item.name) ?? 0) > 1
+        ? `${item.name} (${item.id})`
+        : item.name,
+  }));
+}
+
 const ALL_DAYS: Day[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const WHOLE = "whole";
 
@@ -197,7 +211,7 @@ export function ChangeForm({
             t("room"),
             draft.target,
             (target) => set({ target }),
-            (base?.rooms ?? []).map((r) => ({ value: r.id, label: `${r.name} (${r.id})` })),
+            byName(base?.rooms ?? []),
           )}
         {draft.type === "add_room" && (
           <>
@@ -213,7 +227,7 @@ export function ChangeForm({
               t("teacher"),
               draft.target,
               (target) => set({ target }),
-              (base?.teachers ?? []).map((x) => ({ value: x.id, label: `${x.name} (${x.id})` })),
+              byName(base?.teachers ?? []),
             )}
             {slotFields(gridDays)}
           </>
@@ -239,7 +253,7 @@ export function ChangeForm({
               t("like"),
               draft.target,
               (target) => set({ target }),
-              (base?.groups ?? []).map((g) => ({ value: g.id, label: `${g.name} (${g.id})` })),
+              byName(base?.groups ?? []),
             )}
             {text("id", t("groupId"))}
             {text("name", t("name"))}

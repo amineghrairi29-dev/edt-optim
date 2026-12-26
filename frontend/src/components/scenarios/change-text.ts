@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 
 import type { DaySlot, ScenarioChange } from "@/api/client";
+import type { Names } from "@/lib/timetable";
 
 export const CHANGE_TYPES = [
   "remove_room",
@@ -25,8 +26,11 @@ export const WEIGHTS = [
   "saturday",
 ] as const;
 
-/** A change in words: the admin's label, or what it does. */
-export function useChangeText() {
+/**
+ * A change in words: the admin's label, or what it does, with names (codes only go to an
+ * online LLM). Without ``names`` (data not loaded yet) the ids show.
+ */
+export function useChangeText(names?: Names) {
   const t = useTranslations("scenarios.kinds");
   const days = useTranslations("days");
   const weights = useTranslations("settings");
@@ -46,10 +50,10 @@ export function useChangeText() {
         case "add_room":
           return t("add_room", { name: change.room.name, capacity: change.room.capacity });
         case "remove_room":
-          return t("remove_room", { id: change.room_id });
+          return t("remove_room", { id: names ? names.room(change.room_id) : change.room_id });
         case "teacher_unavailable":
           return t("teacher_unavailable", {
-            id: change.teacher_id,
+            id: names ? names.teacher(change.teacher_id) : change.teacher_id,
             slots: change.slots.map(slot).join(", "),
           });
         case "close_slot":
@@ -59,9 +63,12 @@ export function useChangeText() {
         case "set_weight":
           return t("set_weight", { criterion: weights(change.criterion), value: change.value });
         case "add_group":
-          return t("add_group", { name: change.name, like: change.like_group_id });
+          return t("add_group", {
+            name: change.name,
+            like: names ? names.group(change.like_group_id) : change.like_group_id,
+          });
       }
     },
-    [t, slot, weights],
+    [t, slot, weights, names],
   );
 }

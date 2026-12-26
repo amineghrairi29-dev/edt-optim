@@ -26,6 +26,7 @@ import type { StreamState } from "@/lib/solve-stream";
 import {
   fromAssignments,
   inView,
+  namesOf,
   timetableIndex,
   resolveView,
   roomsPending,
@@ -128,6 +129,7 @@ function RunView({
   const [penalty, setPenalty] = useState<number | null>(null);
   const view = resolveView(instance, chosen);
   const index = useMemo(() => timetableIndex(instance), [instance]);
+  const names = useMemo(() => namesOf(instance), [instance]);
   const colours = useSubjectColours(establishmentId).data;
 
   // Live until the stored run says it ended (the final event comes slightly before).
@@ -219,7 +221,7 @@ function RunView({
           <p role="status" className="text-muted-foreground">
             {t(statusMessage(status))}
           </p>
-          {run.diagnosis && <DiagnosisBox diagnosis={run.diagnosis} />}
+          {run.diagnosis && <DiagnosisBox diagnosis={run.diagnosis} names={names} />}
         </>
       ) : view === null ? null : (
         <>
