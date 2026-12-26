@@ -4541,6 +4541,11 @@ export interface components {
              * @description Edits of the draft so far: send it with the next edit
              */
             revision: number;
+            /**
+             * Scenario Changes
+             * @description The scenario changes this version depends on (empty if not from a scenario); a 409 scenario_changes_pending names them by index
+             */
+            scenario_changes?: (components["schemas"]["AddRoom"] | components["schemas"]["RemoveRoom"] | components["schemas"]["TeacherUnavailable"] | components["schemas"]["CloseSlot"] | components["schemas"]["OpenSlot"] | components["schemas"]["SetWeight"] | components["schemas"]["AddGroup"])[];
             score: components["schemas"]["ScoreReport"];
             /**
              * Score Total

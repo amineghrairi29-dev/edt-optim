@@ -229,8 +229,10 @@ def test_publishing_a_scenario_draft_needs_its_changes_confirmed(
             "loc": None,
         }
     ]
-    status = client.get(f"/establishments/{eid}/versions/{draft['id']}").json()["status"]
-    assert status == "draft"
+    detail = client.get(f"/establishments/{eid}/versions/{draft['id']}").json()
+    assert detail["status"] == "draft"
+    # The error names changes by index into the version's own list, so a client words them.
+    assert [c["type"] for c in detail["scenario_changes"]] == ["add_room"]
     response = client.post(
         f"/establishments/{eid}/versions/{draft['id']}/publish",
         json={"expected_published_id": published_id, "confirm_scenario_changes": True},

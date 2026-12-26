@@ -537,6 +537,11 @@ class VersionSummary(BaseModel):
 
 class VersionRead(VersionSummary):
     score: ScoreReport
+    scenario_changes: list[ScenarioChange] = Field(
+        default_factory=list,
+        description="The scenario changes this version depends on (empty if not from a "
+        "scenario); a 409 scenario_changes_pending names them by index",
+    )
 
 
 class PublishRequest(_Strict):

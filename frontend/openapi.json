@@ -7124,6 +7124,48 @@
             "title": "Revision",
             "type": "integer"
           },
+          "scenario_changes": {
+            "description": "The scenario changes this version depends on (empty if not from a scenario); a 409 scenario_changes_pending names them by index",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "add_group": "#/components/schemas/AddGroup",
+                  "add_room": "#/components/schemas/AddRoom",
+                  "close_slot": "#/components/schemas/CloseSlot",
+                  "open_slot": "#/components/schemas/OpenSlot",
+                  "remove_room": "#/components/schemas/RemoveRoom",
+                  "set_weight": "#/components/schemas/SetWeight",
+                  "teacher_unavailable": "#/components/schemas/TeacherUnavailable"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AddRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/RemoveRoom"
+                },
+                {
+                  "$ref": "#/components/schemas/TeacherUnavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/CloseSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/OpenSlot"
+                },
+                {
+                  "$ref": "#/components/schemas/SetWeight"
+                },
+                {
+                  "$ref": "#/components/schemas/AddGroup"
+                }
+              ]
+            },
+            "title": "Scenario Changes",
+            "type": "array"
+          },
           "score": {
             "$ref": "#/components/schemas/ScoreReport"
           },

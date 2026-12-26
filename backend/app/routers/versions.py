@@ -81,7 +81,13 @@ def _summary(version: db.TimetableVersion) -> dict[str, Any]:
 
 
 def _read(version: db.TimetableVersion) -> VersionRead:
-    return VersionRead.model_validate({**_summary(version), "score": version.score})
+    return VersionRead.model_validate(
+        {
+            **_summary(version),
+            "score": version.score,
+            "scenario_changes": version.scenario_changes or [],
+        }
+    )
 
 
 def get_version(
