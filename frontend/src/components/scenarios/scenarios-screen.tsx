@@ -3,7 +3,16 @@
 import { FilePlus2, Play, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -14,6 +23,10 @@ import {
   type Version,
 } from "@/api/client";
 import {
+  scenarioComparisonQuery,
+  scenarioQuery,
+  scenariosQuery,
+  termsQuery,
   useCanEdit,
   useCreateScenario,
   useCreateVersion,
@@ -27,6 +40,7 @@ import {
   useUpdateScenario,
   useVersionInstance,
   useVersions,
+  versionInstanceQuery,
 } from "@/api/queries";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -80,6 +94,7 @@ export function ScenariosScreen({ establishmentId: e }: { establishmentId: strin
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  useReadAhead(e, search.get("term"), search.get("scenario"));
   const termId = search.get("term") ?? terms.data?.[0]?.id ?? null;
   const list = useScenarios(e, termId);
   const selected = search.get("scenario") ?? list.data?.[0]?.id ?? null;
@@ -164,6 +179,7 @@ export function ScenariosScreen({ establishmentId: e }: { establishmentId: strin
                   establishmentId={e}
                   termId={termId}
                   id={selected}
+                  baseVersionId={list.data.find((s) => s.id === selected)?.base_version_id ?? null}
                   canEdit={canEdit}
                   onDeleted={() => go({ scenario: null })}
                 />
@@ -186,16 +202,47 @@ export function ScenariosScreen({ establishmentId: e }: { establishmentId: strin
   );
 }
 
+/**
+ * The page's reads, each sent as soon as the one before answers: through the hooks alone,
+ * each would wait for the render of the step before (the term bar, the list), and those
+ * renders cost more than the answers. The hooks then find the answers in the cache.
+ */
+function useReadAhead(e: string, term: string | null, scenario: string | null) {
+  const client = useQueryClient();
+  useEffect(() => {
+    let live = true;
+    const read = async () => {
+      const termId = term ?? (await client.ensureQueryData(termsQuery(e)))[0]?.id;
+      if (!live || !termId) return;
+      const list = await client.ensureQueryData(scenariosQuery(e, termId));
+      const chosen = scenario ? list.find((s) => s.id === scenario) : list[0];
+      if (!live || !chosen) return;
+      void client.ensureQueryData(scenarioQuery(e, termId, chosen.id));
+      void client.ensureQueryData(scenarioComparisonQuery(e, termId, chosen.id));
+      if (chosen.base_version_id) {
+        void client.ensureQueryData(versionInstanceQuery(e, chosen.base_version_id));
+      }
+    };
+    read().catch(() => undefined); // a failed read: the hook of that step shows it
+    return () => {
+      live = false;
+    };
+  }, [client, e, term, scenario]);
+}
+
 function ScenarioPanel({
   establishmentId: e,
   termId,
   id,
+  baseVersionId,
   canEdit,
   onDeleted,
 }: {
   establishmentId: string;
   termId: string;
   id: string;
+  /** From the list: the base is read with the scenario, not after it. */
+  baseVersionId: string | null;
   canEdit: boolean;
   onDeleted: () => void;
 }) {
@@ -204,7 +251,7 @@ function ScenarioPanel({
   const scenario = useScenario(e, termId, id);
   const running = solving(scenario.data);
   const comparison = useScenarioComparison(e, termId, id);
-  const base = useVersionInstance(e, scenario.data?.base_version_id ?? null);
+  const base = useVersionInstance(e, scenario.data?.base_version_id ?? baseVersionId);
   const formRef = useRef<HTMLDivElement>(null);
   const update = useUpdateScenario(e, termId, id);
   const remove = useDeleteScenario(e, termId);
@@ -214,20 +261,28 @@ function ScenarioPanel({
   const changeText = useChangeText(names);
   const { message } = useErrorText();
 
-  // While a solve runs, read the scenario and its comparison again until it ends.
+  // While a solve runs, read the scenario and its comparison again until it ends; once more
+  // when it ends (not on the first render: the comparison is being read then).
   const { refetch: refetchScenario } = scenario;
   const { refetch: refetchComparison } = comparison;
+  const wasRunning = useRef(running);
   useEffect(() => {
     if (!running) {
-      void refetchComparison();
+      if (wasRunning.current) void refetchComparison();
+      wasRunning.current = false;
       return;
     }
+    wasRunning.current = true;
     const timer = setInterval(() => {
       void refetchScenario();
       void refetchComparison();
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [running, refetchScenario, refetchComparison]);
+
+  // The forms come in a second render, just after the changes and the result: their
+  // selects are the costliest part of the panel, and nothing waits for them to be read.
+  const controls = useDeferredValue(true, false);
 
   const failed = scenario.error ?? base.error;
   if (failed) {
@@ -339,7 +394,7 @@ function ScenarioPanel({
             </ul>
           </div>
         )}
-        {canEdit && base.data && (
+        {controls && canEdit && base.data && (
           <NaturalInput
             establishmentId={e}
             target="scenario"
@@ -359,7 +414,7 @@ function ScenarioPanel({
             }}
           />
         )}
-        {canEdit && (
+        {controls && canEdit && (
           <div ref={formRef}>
             <ChangeForm
               base={base.data}
@@ -375,7 +430,7 @@ function ScenarioPanel({
           <h3 id="result-title" className="font-semibold">
             {t("resultTitle")}
           </h3>
-          {canEdit && (
+          {controls && canEdit && (
             <SolveControls
               establishmentId={e}
               termId={termId}
@@ -504,6 +559,33 @@ function CreateScenarioDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (scenario: ScenarioDetail) => void;
 }) {
+  useVersions(e); // read early: the versions are there when the dialog opens
+  // Closed, the dialog renders nothing: its form lives only while it is open.
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <CreateScenarioForm
+          establishmentId={e}
+          termId={termId}
+          onClose={() => onOpenChange(false)}
+          onCreated={onCreated}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreateScenarioForm({
+  establishmentId: e,
+  termId,
+  onClose,
+  onCreated,
+}: {
+  establishmentId: string;
+  termId: string;
+  onClose: () => void;
+  onCreated: (scenario: ScenarioDetail) => void;
+}) {
   const t = useTranslations("scenarios.create");
   const tc = useTranslations("common");
   const versions = useVersions(e);
@@ -526,8 +608,7 @@ function CreateScenarioDialog({
       { name: name.trim(), base_version_id: chosen, changes: [] },
       {
         onSuccess: (scenario) => {
-          onOpenChange(false);
-          setName("");
+          onClose();
           onCreated(scenario);
         },
       },
@@ -535,57 +616,53 @@ function CreateScenarioDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>{t("description")}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-name`}>{t("name")}</Label>
-            <Input
-              id={`${id}-name`}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={200}
-              required
-            />
-          </div>
-          {mine.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">{t("noVersion")}</p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              <Label id={`${id}-base`}>{t("base")}</Label>
-              <Select value={chosen ?? undefined} onValueChange={setBase}>
-                <SelectTrigger aria-labelledby={`${id}-base`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {mine.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {t(v.status === "published" ? "published" : "draft", { n: v.number })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          {create.error && (
-            <p role="alert" className="text-[13px] text-danger">
-              {item ? message(item) : create.error.message}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {tc("cancel")}
-            </Button>
-            <Button type="submit" disabled={!name.trim() || !chosen || create.isPending}>
-              {t("submit")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{t("title")}</DialogTitle>
+        <DialogDescription>{t("description")}</DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-name`}>{t("name")}</Label>
+        <Input
+          id={`${id}-name`}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={200}
+          required
+        />
+      </div>
+      {mine.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">{t("noVersion")}</p>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <Label id={`${id}-base`}>{t("base")}</Label>
+          <Select value={chosen ?? undefined} onValueChange={setBase}>
+            <SelectTrigger aria-labelledby={`${id}-base`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {mine.map((v) => (
+                <SelectItem key={v.id} value={v.id}>
+                  {t(v.status === "published" ? "published" : "draft", { n: v.number })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {create.error && (
+        <p role="alert" className="text-[13px] text-danger">
+          {item ? message(item) : create.error.message}
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onClose}>
+          {tc("cancel")}
+        </Button>
+        <Button type="submit" disabled={!name.trim() || !chosen || create.isPending}>
+          {t("submit")}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

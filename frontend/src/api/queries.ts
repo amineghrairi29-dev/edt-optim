@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiProblem, type ValidationReport } from "./client";
 import {
@@ -250,8 +250,11 @@ export function useCancelSolve(e: string) {
   });
 }
 
+export const termsQuery = (e: string) =>
+  queryOptions({ queryKey: keys.terms(e), queryFn: () => terms.list(e) });
+
 export function useTerms(e: string) {
-  return useQuery({ queryKey: keys.terms(e), queryFn: () => terms.list(e) });
+  return useQuery(termsQuery(e));
 }
 
 export function useUpdateTerm(e: string) {
@@ -364,29 +367,35 @@ export function useDashboard(e: string, termId: string | null) {
   });
 }
 
-export function useScenarios(e: string, termId: string | null) {
-  return useQuery({
-    queryKey: keys.scenarios(e, termId ?? ""),
-    queryFn: () => scenarios.list(e, termId ?? ""),
-    enabled: termId !== null,
+export const scenariosQuery = (e: string, termId: string) =>
+  queryOptions({
+    queryKey: keys.scenarios(e, termId),
+    queryFn: () => scenarios.list(e, termId),
   });
+
+export function useScenarios(e: string, termId: string | null) {
+  return useQuery({ ...scenariosQuery(e, termId ?? ""), enabled: termId !== null });
 }
 
-export function useScenario(e: string, termId: string, id: string | null) {
-  return useQuery({
-    queryKey: keys.scenario(e, termId, id ?? ""),
-    queryFn: () => scenarios.get(e, termId, id ?? ""),
-    enabled: id !== null,
+export const scenarioQuery = (e: string, termId: string, id: string) =>
+  queryOptions({
+    queryKey: keys.scenario(e, termId, id),
+    queryFn: () => scenarios.get(e, termId, id),
   });
+
+export function useScenario(e: string, termId: string, id: string | null) {
+  return useQuery({ ...scenarioQuery(e, termId, id ?? ""), enabled: id !== null });
 }
+
+export const scenarioComparisonQuery = (e: string, termId: string, id: string) =>
+  queryOptions({
+    queryKey: [...keys.scenario(e, termId, id), "comparison"],
+    queryFn: () => scenarios.comparison(e, termId, id),
+  });
 
 /** Polled while one of its solves is queued or running (the worker stores the result). */
 export function useScenarioComparison(e: string, termId: string, id: string | null) {
-  return useQuery({
-    queryKey: [...keys.scenario(e, termId, id ?? ""), "comparison"],
-    queryFn: () => scenarios.comparison(e, termId, id ?? ""),
-    enabled: id !== null,
-  });
+  return useQuery({ ...scenarioComparisonQuery(e, termId, id ?? ""), enabled: id !== null });
 }
 
 function useInvalidateScenarios(e: string, termId: string) {
@@ -468,12 +477,14 @@ export function useVersionAssignments(e: string, id: string) {
   });
 }
 
-export function useVersionInstance(e: string, id: string | null) {
-  return useQuery({
-    queryKey: keys.versionInstance(e, id ?? ""),
-    queryFn: () => versions.instance(e, id ?? ""),
-    enabled: id !== null,
+export const versionInstanceQuery = (e: string, id: string) =>
+  queryOptions({
+    queryKey: keys.versionInstance(e, id),
+    queryFn: () => versions.instance(e, id),
   });
+
+export function useVersionInstance(e: string, id: string | null) {
+  return useQuery({ ...versionInstanceQuery(e, id ?? ""), enabled: id !== null });
 }
 
 export function useVersionEdits(e: string, id: string) {

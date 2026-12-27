@@ -104,7 +104,10 @@ describe("ScenariosScreen", () => {
     mockApi(routes());
     renderWithProviders(<ScenariosScreen establishmentId={E} />);
 
-    const changes = await screen.findByRole("list", { name: "Changements" });
+    // Waiting by text: a role query on every DOM change of the loading would cost more than
+    // the screen itself; the roles are checked once it is there.
+    await screen.findByText("Fermer Vendredi (toute la journée)");
+    const changes = screen.getByRole("list", { name: "Changements" });
     expect(
       within(changes)
         .getAllByRole("listitem")
@@ -187,7 +190,7 @@ describe("ScenariosScreen", () => {
     expect(await screen.findByText(/Résultat obsolète/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Créer un brouillon" })).not.toBeInTheDocument();
 
-    const form = screen.getByRole("form", { name: "Ajouter un changement" });
+    const form = await screen.findByRole("form", { name: "Ajouter un changement" });
     await userEvent.click(within(form).getByRole("combobox", { name: "Salle" }));
     await userEvent.click(await screen.findByRole("option", { name: "Labo info" }));
     await userEvent.type(
