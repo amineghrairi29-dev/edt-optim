@@ -146,7 +146,7 @@ flowchart LR
 
 ## Qualité
 
-- 1 277 tests backend (pytest), 224 tests frontend (Vitest) et 15 scénarios de bout en bout
+- 1 279 tests backend (pytest), 260 tests frontend (Vitest) et 15 scénarios de bout en bout
   (Playwright) sur une vraie API, un worker et un build de production.
 - CI à chaque push : formatage, ruff, mypy, migrations, types de l'API générés à jour, tests,
   build, bout en bout. Un passage de nuit ajoute les tests lourds.
