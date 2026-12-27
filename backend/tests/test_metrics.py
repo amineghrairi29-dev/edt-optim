@@ -1,4 +1,4 @@
-"""Timetable indicators shared by the diagnosis of the studied school, the scenarios and the dashboard."""
+"""Timetable indicators shared by the studied school's diagnosis, scenarios and the dashboard."""
 
 from dataclasses import replace
 
