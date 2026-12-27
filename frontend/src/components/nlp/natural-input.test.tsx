@@ -249,6 +249,6 @@ describe("useNlpChangeText", () => {
     const { result } = renderHook(() => useNlpChangeText(CONTEXT), { wrapper });
     const text = result.current(MONDAY_MORNING);
     expect(text).toContain("\u2068Karim Haddouri\u2069");
-    expect(text).toContain("\u206608:30–10:00\u2069، \u206610:15–11:45\u2069");
+    expect(text).toContain("\u206608:30–10:00\u2069\u060C \u206610:15–11:45\u2069");
   });
 });
