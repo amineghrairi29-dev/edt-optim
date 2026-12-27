@@ -3,7 +3,7 @@
 import { CircleCheck, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { ErrorItem } from "@/api/client";
 import { useRunValidation, useValidation } from "@/api/queries";
@@ -39,6 +39,9 @@ export function ValidatePanel({ establishmentId: e }: { establishmentId: string 
   const te = useTranslations("errors");
   const text = useErrorText();
   const [open, setOpen] = useState(false);
+  // Closed by following an error: the row it leads to takes the focus, not "Vérifier" (the
+  // focus Radix gives back on close would take it from the row once its data is cached).
+  const followed = useRef(false);
   const report = useValidation(e);
   const run = useRunValidation(e);
 
@@ -58,7 +61,13 @@ export function ValidatePanel({ establishmentId: e }: { establishmentId: string 
           {t("button")}
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md">
+      <SheetContent
+        className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          if (followed.current) event.preventDefault();
+          followed.current = false;
+        }}
+      >
         <SheetHeader>
           <SheetTitle className="font-heading text-[20px]">{t("title")}</SheetTitle>
           <SheetDescription>{t("description")}</SheetDescription>
@@ -96,7 +105,10 @@ export function ValidatePanel({ establishmentId: e }: { establishmentId: string 
                   <li key={i}>
                     <Link
                       href={hrefOfError(e, item.entity, item.id)}
-                      onClick={() => setOpen(false)}
+                      onClick={() => {
+                        followed.current = true;
+                        setOpen(false);
+                      }}
                       className="block rounded-md border border-border bg-surface p-3 hover:bg-surface-2"
                     >
                       <span className="label-caps block">{text.where(item)}</span>

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -59,6 +59,41 @@ describe("ValidatePanel", () => {
     expect(links[0]).toHaveTextContent("Cet enseignant n'existe pas.");
     expect(links[1]).toHaveTextContent("× 2");
     expect(links[2]).toHaveTextContent("Au moins un élément est requis.");
+  });
+
+  it("leaves the focus to the row an error leads to, not to its button", async () => {
+    mockApi([
+      {
+        method: "POST",
+        path: "/establishments/E1/validate",
+        body: {
+          valid: false,
+          errors: [
+            {
+              code: "slot_outside_grid",
+              message: "teacher 'T1': slot FRI 0 is outside the grid",
+              entity: "teacher",
+              id: "T1",
+            },
+          ],
+        },
+      },
+    ]);
+    renderWithProviders(<ValidatePanel establishmentId="E1" />);
+    const button = screen.getByRole("button", { name: "Vérifier" });
+
+    // Closed with Escape: the focus goes back to "Vérifier", as Radix does.
+    await userEvent.click(button);
+    await screen.findByText("1 problème à corriger");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+
+    // Closed by following an error: the page it opens focuses the row itself.
+    await userEvent.click(button);
+    await userEvent.click(await within(screen.getByRole("dialog")).findByRole("link"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(button).not.toHaveFocus();
   });
 
   it("says so when the data is valid", async () => {
