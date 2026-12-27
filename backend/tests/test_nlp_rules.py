@@ -194,6 +194,39 @@ def test_other_shapes_go_to_the_next_provider(instance: Instance, sentence: str)
     assert read(sentence, instance, "scenario") is None
 
 
+@pytest.mark.parametrize(
+    ("sentence", "expected"),
+    [
+        ("Enseignant Maths ما يقريش نهار الاثنين", slots((MON, None))),
+        ("Enseignant Maths ما يقراش الثلاثاء الصباح", slots((TUE, 0), (TUE, 1))),
+        ("Enseignant Maths ما يدرّسش يوم الأربعاء", slots((WED, None))),
+        ("Enseignant Maths لا يدرّس يوم الخميس", slots((Day.THU, None))),
+        ("Enseignant Maths ma y9rich nhar el thnin", slots((MON, None))),
+        ("Enseignant Maths may9rich el jom3a ba3d 13h", slots((FRI, 2), (FRI, 3))),
+        ("Enseignant Maths ma ydarrech nhar ethleth 9bal 10h", slots((TUE, 0))),
+        ("Enseignant Maths n'enseigne pas le lundi", slots((MON, None))),
+    ],
+)
+def test_not_teaching_is_unavailable(
+    instance: Instance, sentence: str, expected: tuple[DaySlot, ...]
+) -> None:
+    assert changes(instance, sentence) == (TeacherUnavailable(teacher_id="T2", slots=expected),)
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Enseignant Maths y9ra ken nhar ethleth",
+        "Enseignant Maths يقري كان نهار الثلاثاء",
+        "Enseignant Maths n'enseigne que le mardi",
+        "Enseignant Maths enseigne seulement le mardi",
+    ],
+)
+def test_teaching_only_on_a_day_is_for_a_model(instance: Instance, sentence: str) -> None:
+    # "Only Tuesday": the rules never turn it into "unavailable on Tuesday".
+    assert read(sentence, instance, "scenario") is None
+
+
 def test_the_teachers_page_takes_teacher_changes_only(instance: Instance) -> None:
     assert changes(instance, "T2 absent lundi", target="unavailability") == (
         TeacherUnavailable(

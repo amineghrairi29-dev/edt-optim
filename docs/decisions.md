@@ -1599,14 +1599,20 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
   12h40 dans l'école étudiée, sans question. La carte de confirmation montre les créneaux exacts, l'admin
   corrige si besoin. Sans pause : une période qui commence avant midi est du matin.
 - Heures sans « h » : 1 à 6 veulent dire 13 à 18 h (« ba3d 3 » = après 15 h).
+- Verbes d'enseignement : « ne pas enseigner » = indisponible (« ما يقريش », « ma y9rich »,
+  « ما يدرّسش », « لا يدرّس », « n'enseigne pas »), lu par les règles ; la forme positive est
+  un mot connu (jamais masqué ni pris pour un nom). « Seulement » (« y9ra ken nhar ethleth »,
+  « n'enseigne que le mardi ») va au modèle : les règles ne le lisent jamais comme
+  « indisponible mardi ». Le prompt du modèle a un glossaire de ces verbes.
 - Darija latine : 3, 7, 9… sont des lettres, sauf dans une heure : un chiffre suivi de h, de
   « : » ou d'un autre chiffre reste un chiffre (« ba3d 9h », « 3h », « 9:30 »).
 
 ### Évaluation
-- `python -m nlp.eval` : 110 phrases écrites à la main avec leur sens, sur une instance
+- `python -m nlp.eval` : 125 phrases écrites à la main avec leur sens, sur une instance
   synthétique. Juste = exactement les mêmes créneaux (« lundi » = ses quatre périodes), les
   mêmes salles et poids, les mêmes questions ; « pas de réponse » est compté à part de faux.
-- Le score des règles (89/110 justes, 0 faux au départ) est enregistré dans
+- Le score des règles (89/110 justes, 0 faux au départ ; 100/125 avec les verbes
+  d'enseignement) est enregistré dans
   `data/nlp/rules-score.json` et tenu par un test : il ne bouge que par un commit explicite.
 - La CI n'appelle aucun modèle : fournisseur factice, et le transport réseau de httpx refuse
   toute requête pendant les tests. Le score d'Ollama ou de Groq se mesure à la main

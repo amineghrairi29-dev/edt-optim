@@ -287,6 +287,34 @@ UNAVAILABLE = (
     "msafra",
     "3andou conge",
     "3andha conge",
+    # Not teaching = unavailable (on a teachers' timetable there is nothing else to do).
+    "n enseigne pas",
+    "لا يدرس",
+    "لا تدرس",
+    "لن يدرس",
+    "لن تدرس",
+    "ما يقريش",
+    "ما تقريش",
+    "ما يقراش",
+    "ما تقراش",
+    "مايقريش",
+    "ماتقريش",
+    "ما يدرسش",
+    "ما تدرسش",
+    "ma y9rich",
+    "ma t9rich",
+    "may9rich",
+    "mat9rich",
+    "ma y9arich",
+    "ma t9arich",
+    "ma y9rach",
+    "ma t9rach",
+    "ma ya9rich",
+    "ma ydarrech",
+    "ma tdarrech",
+    "ma ydarresch",
+    "ma tdarresch",
+    "ma ydarrsch",
 )
 CLOSE = (
     "ferme",
@@ -476,6 +504,23 @@ DEFER = (
     "jeya",
     "jeyya",
     "ghodwa",
+    # "Only" (teaches only on Tuesday): the other days, for a model to work out.
+    "seulement",
+    "uniquement",
+    "que le",
+    "que les",
+    "ken nhar",
+    "ken el",
+    "ken fi",
+    "y9ra ken",
+    "t9ra ken",
+    "كان نهار",
+    "كان يوم",
+    "كان في",
+    "يقري كان",
+    "تقري كان",
+    "يقرا كان",
+    "فقط",
 )
 
 # Common words: never part of a name on their own, never "an unknown name".
@@ -487,5 +532,15 @@ STOPWORDS = (
     "disponible dispo venir vient viendra travailler enseigner donner faire etre avoir "
     "في من على الى عن مع هو هي هم يوم نهار كل لا ما الحصص حصص دروس الدروس يكون تكون "
     "nhar fi fel f mel men w el l li eli elli howa hiya houma 3la 3al ma mouch mch yji tji "
-    "ykoun tkoun yo9ra t9ari y9ari 9raya l9raya fih fiha kol"
+    "ykoun tkoun yo9ra t9ari y9ari 9raya l9raya fih fiha kol "
+    "enseigne enseignent يقري تقري يقرا تقرا يقريو يدرس تدرس يدرسو 9ra y9ra t9ra y9rou "
+    "ydarres tdarres ydarress"
+)
+
+# For a model's prompt (nlp.model.SYSTEM): what the teaching verbs mean.
+TEACHING = (
+    "- Teaching verbs in darija: يقري / يقرا / y9ra / t9ra and يدرّس / ydarres mean "
+    '"teaches"; negated (ما يقريش, ma y9rich, ما يدرّسش, لا يدرّس) they mean "does not '
+    'teach": teacher_unavailable. كان / ken / فقط before a day means "only": unavailable on '
+    "the other days of the grid."
 )

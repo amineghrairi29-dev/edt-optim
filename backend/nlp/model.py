@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, TypedDict
 
 from nlp import rules, slots
+from nlp.lexicon import TEACHING
 from nlp.models import (
     ALLOWED,
     Interpretation,
@@ -127,7 +128,8 @@ def context(instance: Instance, target: Target, aliases: Aliases | None = None) 
     return "\n".join(lines)
 
 
-SYSTEM = """You translate one sentence typed by a school administrator into changes to a \
+SYSTEM = (
+    """You translate one sentence typed by a school administrator into changes to a \
 weekly timetable's constraints. The sentence may be in French, Arabic or Tunisian darija \
 (Arabic or Latin letters; in Latin darija 3, 7, 9 are letters, but a digit before h or : is \
 an hour). Teachers and rooms appear as ids (T2, R1); X1, X2... are masked words (a word \
@@ -137,6 +139,9 @@ Rules:
 - Use only the ids, days, periods and change types listed below. A slot without a period \
 is the whole day.
 - teacher_unavailable: the teacher cannot teach then. teacher_avoid: they would rather not.
+"""
+    + TEACHING
+    + """
 - close_slot / open_slot: no class at all then / a day or period opened.
 - Never invent: if a person is unclear, ask (unknown_name, ambiguous_name); if the \
 sentence asks for something no change type expresses (a date, one week, a room closed on \
@@ -145,6 +150,7 @@ day_not_in_grid; if it is a choice or unclear, ask not_understood.
 - Answer with JSON of the given schema only. Never write a timetable.
 
 """
+)
 
 
 @dataclass
