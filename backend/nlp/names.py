@@ -93,13 +93,18 @@ class NameIndex:
         for e in self._entities:
             whole = _alike(seq, e.skeletons)
             by_id = n == 1 and words[0] == e.norm_id
-            # One word alone, sure not to be a lookalike: spelled as in the name, long, or
-            # after a title.
-            sure = n > 1 or after_title or min(map(len, seq[0])) > _SHORT
+            # One word alone, sure not to be a lookalike: spelled as in the name, long (the
+            # skeleton that matches, not the word without a prefix: "Ferjouli" in Arabic
+            # starts with the letter of "and then"), or after a title.
+            sure = n > 1 or after_title
             part = all(w not in COMMON for w in words) and any(
                 _alike(seq, e.skeletons[i : i + n])
                 and any(e.distinctive[i : i + n])
-                and (sure or words[0] == e.words[i])
+                and (
+                    sure
+                    or words[0] == e.words[i]
+                    or max(map(len, seq[0] & e.skeletons[i])) > _SHORT
+                )
                 for i in range(len(e.skeletons) - n + 1)
             )
             if whole or by_id or part:

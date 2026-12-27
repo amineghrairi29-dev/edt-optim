@@ -84,3 +84,13 @@ def test_arabic_spellings_of_latin_names(instance: Instance) -> None:
     # word for "attending" has the skeleton of Haddouri.
     assert find(instance, "لا يستطيع الحضور يوم الاثنين") == ([], [])
     assert find(instance, "Haddouri absent") == ([("T2",)], [])  # spelled as in the name
+
+
+def test_a_surname_alone_in_arabic_when_its_skeleton_is_long(instance: Instance) -> None:
+    # "Ferjouli" in Arabic starts with the letter of "and then": without it, the skeleton is
+    # short, but the one that matches is long.
+    assert find(instance, "فرجولي غائب يوم الخميس") == ([("T3",)], [])
+    # "Haddouri" has three consonants, like ordinary Arabic words ("present"): alone, in
+    # another script, it is no name; with a title it is.
+    assert find(instance, "حدوري غائب يوم الخميس") == ([], [])
+    assert find(instance, "الأستاذ حدوري غائب يوم الخميس") == ([("T2",)], [])
