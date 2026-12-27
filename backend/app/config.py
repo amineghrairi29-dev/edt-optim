@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # its URL is set; Groq when its key is set and an establishment allows it. Journal rows
     # older than nlp_journal_days are purged.
     nlp_ollama_url: str = ""
-    nlp_ollama_model: str = "qwen3:4b"
+    nlp_ollama_model: str = "qwen3.5:4b"
     groq_api_key: SecretStr = SecretStr("")
     nlp_groq_model: str = "openai/gpt-oss-20b"
     nlp_journal_days: int = Field(default=180, ge=1)

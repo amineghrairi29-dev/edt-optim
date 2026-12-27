@@ -64,7 +64,7 @@ services:
       SOLVER_NUM_WORKERS: ${SOLVER_NUM_WORKERS:-8}
       # Ollama on the host machine: http://host.docker.internal:11434 (not localhost).
       NLP_OLLAMA_URL: ${NLP_OLLAMA_URL:-}
-      NLP_OLLAMA_MODEL: ${NLP_OLLAMA_MODEL:-qwen3:4b}
+      NLP_OLLAMA_MODEL: ${NLP_OLLAMA_MODEL:-qwen3.5:4b}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       NLP_GROQ_MODEL: ${NLP_GROQ_MODEL:-openai/gpt-oss-20b}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}

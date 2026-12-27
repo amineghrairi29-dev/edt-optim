@@ -1649,9 +1649,12 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
   (`--provider ollama|groq`).
 
 ### Ollama
-- Modèle configurable (`NLP_OLLAMA_MODEL`). Deux tailles proposées, famille Qwen :
-  `qwen3:4b` (défaut, tient sur un PC de bureau) et `qwen3:8b` (lit mieux, ~8 Go de mémoire
-  libre). Température 0, schéma JSON passé en `format`.
+- Modèle configurable (`NLP_OLLAMA_MODEL`), défaut `qwen3.5:4b`. Mesuré le 2026-12-27
+  (docs/benchmarks.md) : après les règles, il ne reçoit que 12 phrases sur 143 et donne le
+  même résultat que `qwen3.5:9b` (0 sortie fausse), 2,5 fois plus vite. Il tient dans 6 Go de
+  mémoire vidéo (3,2 Go) ; le 9b (6,5 Go) déborde en mémoire centrale, et Ollama 0.40 plante
+  par moments en le chargeant (erreur CUDA, réponse 500). Température 0, raisonnement coupé
+  (`think: false`), schéma JSON passé en `format`.
 
 ### Groq : conditions vérifiées le 2026-12-26
 - **Entraînement** : contrat de services, §4.2 (modifié le 22 juin 2026) : « Groq is not

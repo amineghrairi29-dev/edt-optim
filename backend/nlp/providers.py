@@ -7,8 +7,9 @@ words of the lexicon and numbers only. Failures are raised as ``ProviderError``;
 shows a short message and the admin can still use the form.
 
 Configuration by environment (the API's settings read the same names):
-NLP_OLLAMA_URL (http://localhost:11434), NLP_OLLAMA_MODEL (qwen3:4b; qwen3:8b reads better
-on a machine with 8 GB of free memory), GROQ_API_KEY, NLP_GROQ_MODEL (openai/gpt-oss-20b).
+NLP_OLLAMA_URL (http://localhost:11434), NLP_OLLAMA_MODEL (qwen3.5:4b: it fits in 6 GB of video
+memory and, after the rules, reads as well as qwen3.5:9b; docs/benchmarks.md),
+GROQ_API_KEY, NLP_GROQ_MODEL (openai/gpt-oss-20b).
 Groq's terms are noted in docs/decisions.md.
 """
 
@@ -23,7 +24,7 @@ from nlp.model import Message
 from nlp.models import Provider
 
 OLLAMA_URL = "http://localhost:11434"
-OLLAMA_MODEL = "qwen3:4b"
+OLLAMA_MODEL = "qwen3.5:4b"
 GROQ_URL = "https://api.groq.com/openai/v1"
 GROQ_MODEL = "openai/gpt-oss-20b"
 
