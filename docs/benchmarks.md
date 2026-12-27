@@ -380,3 +380,63 @@ l'autre. La même commande régénère ces tableaux dans le rapport privé (sect
 - **1 / 1 est retenu** : même coût, les deux cibles tenues avec de la marge dans chaque run,
   pas de préférence entre les deux critères. 2 / 1 reste un réglage valable si l'école tient
   davantage à libérer la fin de journée que le samedi.
+
+## Contraintes en langage naturel (Ollama)
+
+Mesuré le 2026-12-27 sur le code `e01a118` : jeu `data/nlp/eval.jsonl` (143 phrases : 55 FR,
+28 arabe, 23 darija en lettres arabes, 37 darija en lettres latines), Ollama 0.40 local,
+RTX 4050 portable (6 Go de mémoire vidéo), 16 Go de RAM, GPU libre, température 0,
+raisonnement coupé. Reproduire :
+`python -m nlp.eval --provider ollama --model qwen3.5:4b --json out.json` (`--model-only`
+pour sauter les règles).
+
+Une sortie **fausse** est un changement affirmé qui ne correspond pas à l'attendu ; une
+**question** (nom ambigu, phrase non comprise) laisse l'admin décider et n'est pas une erreur.
+
+| | Règles + qwen3.5:4b | Règles + qwen3.5:9b | qwen3.5:4b seul |
+|---|---|---|---|
+| Exact | **133 / 143 (93 %)** | 132 / 143 (92 %) | 57 / 143 (40 %) |
+| Sorties fausses | **0** | **0** | 53 |
+| Questions au lieu de l'attendu | 10 | 6 | 33 |
+| Erreurs du fournisseur | 0 | 5 | 0 |
+| Phrases envoyées au modèle | 12 | 12 | 138 |
+| Latence par appel, moyenne / max | 7,4 s / 11,3 s | 18,6 s / 25,9 s | 5,5 s / 13,5 s |
+
+Par langue (exact / total) :
+
+| Langue | Règles + 4b | Règles + 9b | 4b seul |
+|---|---|---|---|
+| Français | 52 / 55 | 51 / 55 | 28 / 55 |
+| Arabe | 26 / 28 | 26 / 28 | 16 / 28 |
+| Darija (lettres arabes) | 19 / 23 | 19 / 23 | 9 / 23 |
+| Darija (lettres latines) | 36 / 37 | 36 / 37 | 4 / 37 |
+
+Par type attendu (exact / total) :
+
+| Type | Règles + 4b | Règles + 9b | 4b seul |
+|---|---|---|---|
+| Indisponibilité enseignant | 72 / 75 | 72 / 75 | 38 / 75 |
+| Créneau à éviter | 10 / 11 | 10 / 11 | 5 / 11 |
+| Fermer un créneau | 10 / 10 | 10 / 10 | 0 / 10 |
+| Ouvrir un créneau | 4 / 4 | 4 / 4 | 0 / 4 |
+| Retirer une salle | 7 / 7 | 7 / 7 | 7 / 7 |
+| Poids d'un critère | 0 / 3 | 0 / 3 | 0 / 3 |
+| Question : date précise | 11 / 11 | 11 / 11 | 0 / 11 |
+| Question : nom ambigu | 2 / 4 | 2 / 4 | 2 / 4 |
+| Question : nom inconnu | 3 / 3 | 3 / 3 | 3 / 3 |
+| Question : jour hors grille | 4 / 4 | 4 / 4 | 0 / 4 |
+| Question : non géré | 4 / 4 | 4 / 4 | 0 / 4 |
+| Question : non compris | 6 / 7 | 5 / 7 | 2 / 7 |
+
+- Les règles lisent seules 129 phrases sur 143, sans sortie fausse ; le modèle ne reçoit que
+  le reste. Le modèle seul affirme 53 changements faux : il reste derrière les règles et le
+  contrôle qui refuse un identifiant ou un type de changement absent de la phrase.
+- **qwen3.5:4b est le défaut proposé** : même exactitude que le 9b après les règles, 2,5 fois
+  plus rapide, et il tient dans la mémoire vidéo (3,2 Go). Le 9b (6,5 Go) déborde en mémoire
+  centrale ; ses 5 erreurs sont des réponses 500 d'Ollama, qui plante en chargeant le modèle
+  (erreur CUDA). Pour la même raison, la mesure « 9b seul » n'a pas pu aller au bout : le
+  modèle ne se chargeait plus.
+- Les 10 questions restantes (4b) : les 3 poids de critère (le modèle ne les propose pas), un
+  nom de famille arabe court cité seul (4 phrases), un prénom porté par deux enseignants (2
+  phrases : une question est posée, mais « non compris » au lieu de « nom ambigu ») et une
+  phrase en darija latine.
