@@ -4,6 +4,10 @@ import { expect, test } from "@playwright/test";
 
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
 
+// Widths are measured: without the entrance flip (rotateX under a perspective), a tile
+// caught mid-animation looks wider than its lane. The layout is the same either way.
+test.use({ reducedMotion: "reduce" });
+
 test("a section lecture and a split group: subgroups side by side in the group view", async ({
   page,
 }) => {
