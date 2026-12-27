@@ -178,6 +178,7 @@ export function EntityScreen<K extends EntityKind>({
           grid={grid.data}
           teachers={rows.data as EntityRow<"teachers">[]}
           onSaved={invalidate}
+          onOpenForm={(id) => open({ mode: "edit", id })}
         />
       )}
 
@@ -333,11 +334,14 @@ function TeacherSentence({
   grid,
   teachers,
   onSaved,
+  onOpenForm,
 }: {
   establishmentId: string;
   grid: TimeGrid;
   teachers: EntityRow<"teachers">[];
   onSaved: () => Promise<unknown>;
+  /** The teacher's form, for what a sentence cannot say (a precise date). */
+  onOpenForm: (id: string) => void;
 }) {
   const names = new Map(teachers.map((t) => [t.id, t.name || t.id]));
   return (
@@ -356,6 +360,7 @@ function TeacherSentence({
         }
         await onSaved();
       }}
+      onOpenForm={(id) => id && onOpenForm(id)}
     />
   );
 }

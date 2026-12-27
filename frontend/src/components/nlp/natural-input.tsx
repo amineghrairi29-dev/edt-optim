@@ -116,6 +116,7 @@ export function NaturalInput({
   scenarioId,
   context,
   onApply,
+  onOpenForm,
 }: {
   establishmentId: string;
   target: Target;
@@ -124,6 +125,9 @@ export function NaturalInput({
   context: NlpContext;
   /** Saves the accepted changes (the scenario's PATCH, the teachers' PATCH...). */
   onApply: (changes: ScenarioChange[]) => Promise<unknown>;
+  /** Opens the page's form (a teacher's, when the sentence named one): what a sentence
+   * cannot say yet, such as a precise date, is entered there as the typical week. */
+  onOpenForm?: (teacherId: string | undefined) => void;
 }) {
   const t = useTranslations("nlp");
   const id = useId();
@@ -203,6 +207,7 @@ export function NaturalInput({
           context={context}
           target={target}
           onApply={onApply}
+          onOpenForm={onOpenForm}
           onDone={reset}
         />
       )}
@@ -219,6 +224,7 @@ function ConfirmationCard({
   context,
   target,
   onApply,
+  onOpenForm,
   onDone,
 }: {
   establishmentId: string;
@@ -229,6 +235,7 @@ function ConfirmationCard({
   context: NlpContext;
   target: Target;
   onApply: (changes: ScenarioChange[]) => Promise<unknown>;
+  onOpenForm?: (teacherId: string | undefined) => void;
   onDone: () => void;
 }) {
   const t = useTranslations("nlp");
@@ -287,11 +294,27 @@ function ConfirmationCard({
       </div>
       {questions.length > 0 && (
         <ul className="flex list-disc flex-col gap-1 ps-5 text-[13px]">
-          {questions.map((q, i) => (
-            <li key={i}>
-              <bdi>{question(q)}</bdi>
-            </li>
-          ))}
+          {questions.map((q, i) => {
+            const teacher = q.candidates?.find((c) => c.kind === "teacher")?.id;
+            // The teachers' page opens a teacher's form: one must be named.
+            const form =
+              q.code === "one_off_date" && onOpenForm && (target === "scenario" || teacher);
+            return (
+              <li key={i}>
+                <bdi>{question(q)}</bdi>
+                {form && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto px-1 py-0"
+                    onClick={() => onOpenForm(teacher)}
+                  >
+                    {t("openForm")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {edited.length > 0 && (

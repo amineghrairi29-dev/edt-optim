@@ -143,10 +143,11 @@ is the whole day.
     + TEACHING
     + """
 - close_slot / open_slot: no class at all then / a day or period opened.
-- Never invent: if a person is unclear, ask (unknown_name, ambiguous_name); if the \
-sentence asks for something no change type expresses (a date, one week, a room closed on \
-some days), ask unsupported; a day not in the grid (except to open it), ask \
-day_not_in_grid; if it is a choice or unclear, ask not_understood.
+- Never invent: if a person is unclear, ask (unknown_name, ambiguous_name); a precise \
+date (12/03, tomorrow, next week), ask one_off_date: only the typical week is handled; if \
+the sentence asks for something else no change type expresses (a room closed on some \
+days), ask unsupported; a day not in the grid (except to open it), ask day_not_in_grid; if \
+it is a choice or unclear, ask not_understood.
 - Answer with JSON of the given schema only. Never write a timetable.
 
 """

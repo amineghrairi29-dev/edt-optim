@@ -3579,7 +3579,7 @@ export interface components {
          * QuestionCode
          * @enum {string}
          */
-        QuestionCode: "unknown_name" | "ambiguous_name" | "day_not_in_grid" | "unsupported" | "not_understood" | "invalid_output";
+        QuestionCode: "unknown_name" | "ambiguous_name" | "day_not_in_grid" | "one_off_date" | "unsupported" | "not_understood" | "invalid_output";
         /**
          * Reason
          * @enum {string}

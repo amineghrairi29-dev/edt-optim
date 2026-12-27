@@ -4,9 +4,16 @@ would rather not, closed, opened, without a room) and when (days, morning, after
 
 Cautious by design: ``read`` answers only when the sentence is of a shape it knows, and
 returns None otherwise (the next provider then tries). A word that changes the meaning in a
-way the rules do not follow ("sauf", "ou", "semaine", a date...) sends the sentence on.
+way the rules do not follow ("sauf", "ou", "semaine"...) sends the sentence on.
+
+Two shapes are answered here so that no model ever guesses them:
+- a precise date ("le 12/03", "demain", "la semaine prochaine"): only the typical week is
+  handled, so a ONE_OFF_DATE question, never a change;
+- "only" with days ("seulement le lundi", "ken nhar ethleth", lexicon.ONLY): available only
+  then, so unavailable (or, with "préfère", avoided) on every other slot of the grid.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import time
@@ -26,13 +33,22 @@ from nlp.vocabulary import (
     EVERY_DAY,
     FROM,
     HOUR_WORDS,
+    MONTHS,
     MORNING,
+    NEXT,
+    NEXT_FIRST,
+    ONE_OFF,
+    ONLY,
+    ONLY_NE,
+    ONLY_QUE,
     OPEN,
     ORDINALS,
     PERIOD_WORDS,
+    PREFER,
     REMOVE_ROOM,
     TO,
     UNAVAILABLE,
+    WEEKS,
     WHOLE_DAY,
     Phrase,
     article_free,
@@ -51,6 +67,7 @@ from solver.scenario import (
 )
 
 _NAME = "\u00a7"  # stands for a name in the words read for days and hours
+_DATE = re.compile(r"^\d{1,2}/\d{1,2}(/\d{2,4})?$")  # 12/03, 12/03/2027
 
 
 @dataclass(frozen=True)
@@ -158,7 +175,12 @@ def _day_at(texts: Sequence[str], i: int, grid: TimeGrid) -> tuple[tuple[Day, ..
 
 
 def _schedule(
-    sentence: str, ws: Sequence[Word], texts: Sequence[str], grid: TimeGrid
+    sentence: str,
+    ws: Sequence[Word],
+    texts: Sequence[str],
+    grid: TimeGrid,
+    *,
+    every_day: bool = False,
 ) -> list[tuple[_Day, frozenset[int] | None]] | None:
     """Days, each with its periods (None: the whole day). A part of the day or an hour goes
     with the days just before it ("lundi et mardi matin": both mornings; "lundi matin et
@@ -182,6 +204,8 @@ def _schedule(
             i += 1
     if days:
         groups.append((days, whens))
+    elif whens and every_day:  # "seulement le matin": every morning
+        groups.append(([_Day(tuple(grid.days), "")], whens))
     elif whens:
         return None  # a time with no day: not for the rules
     result: list[tuple[_Day, frozenset[int] | None]] = []
@@ -205,13 +229,76 @@ def _day_slots(day: Day, periods: frozenset[int] | None) -> list[DaySlot]:
     return [DaySlot(day=day, period=p) for p in sorted(periods)]
 
 
+def one_off(sentence: str, ws: Sequence[Word], texts: Sequence[str]) -> str | None:
+    """The words of a precise date in the sentence, as typed, or None: a date written out
+    (12/03), a month, "demain", "cette semaine", a day, week or month "prochain"."""
+
+    def span(i: int, j: int) -> str:
+        return sentence[ws[i].start : ws[j - 1].end]
+
+    for i, text in enumerate(texts):
+        if _DATE.match(text) or text in MONTHS:
+            start = i - 1 if i > 0 and texts[i - 1].isdigit() else i
+            return span(start, i + 1)
+        if (p := match_at(texts, i, ONE_OFF)) is not None:
+            return span(i, i + len(p))
+        unit = _unit_at(texts, i)
+        if unit is not None:
+            if (p := match_at(texts, i + unit, NEXT)) is not None:
+                return span(i, i + unit + len(p))
+            if i > 0 and (texts[i - 1],) in NEXT_FIRST:
+                return span(i - 1, i + unit)
+    return None
+
+
+def _unit_at(texts: Sequence[str], i: int) -> int | None:
+    """The length of a day or of "semaine", "mois" at ``texts[i]``."""
+    if (p := match_at(texts, i, WEEKS)) is not None:
+        return len(p)
+    if (p := match_at(texts, i, DAYS)) is not None:
+        return len(p)
+    if (article_free(texts[i]),) in DAYS:
+        return 1
+    return None
+
+
+def _only(texts: Sequence[str]) -> bool:
+    """ "seulement", "ken nhar" (lexicon.ONLY), or "ne ... que"."""
+    if contains(texts, ONLY):
+        return True
+    ne = next((i for i, t in enumerate(texts) if t in ONLY_NE), None)
+    return ne is not None and any(t in ONLY_QUE for t in texts[ne + 1 :])
+
+
+def _question(code: QuestionCode, about: str | None) -> Interpretation:
+    return Interpretation(provider="rules", questions=(Question(code=code, about=about),))
+
+
 def read(sentence: str, instance: Instance, target: Target) -> Interpretation | None:
     """The sentence understood, or None when it is not of a shape the rules know."""
     ws = words(sentence)
     texts = [w.text for w in ws]
-    if not texts or contains(texts, DEFER) or any("/" in t for t in texts):
+    if not texts:
         return None
-    mentions, questions = NameIndex(instance).find(sentence, ws)
+    index = NameIndex(instance)
+    if (date := one_off(sentence, ws, texts)) is not None:
+        # Whoever it is about: a date is not a change of the typical week.
+        mentions, _ = index.find(sentence, ws)
+        return Interpretation(
+            provider="rules",
+            questions=(
+                Question(
+                    code=QuestionCode.ONE_OFF_DATE,
+                    about=date,
+                    candidates=tuple(
+                        m.resolved for m in mentions if m.resolved and m.resolved.kind == "teacher"
+                    ),
+                ),
+            ),
+        )
+    if contains(texts, DEFER) or any("/" in t for t in texts):
+        return None
+    mentions, questions = index.find(sentence, ws)
     if questions:  # names first: no guess on who is meant
         return Interpretation(provider="rules", questions=questions)
     free = list(texts)
@@ -219,6 +306,8 @@ def read(sentence: str, instance: Instance, target: Target) -> Interpretation | 
         free[m.start : m.end] = [_NAME] * (m.end - m.start)
     teachers = _ids(mentions, "teacher")
     rooms = _ids(mentions, "room")
+    if _only(free):
+        return _only_then(sentence, ws, free, teachers, rooms, instance, target)
 
     intents = [
         name
@@ -276,6 +365,51 @@ def read(sentence: str, instance: Instance, target: Target) -> Interpretation | 
             provider="rules",
             questions=(Question(code=QuestionCode.UNSUPPORTED, about=sentence),),
         )
+    return Interpretation(provider="rules", changes=tuple(changes))
+
+
+def _only_then(
+    sentence: str,
+    ws: Sequence[Word],
+    free: Sequence[str],
+    teachers: Sequence[str],
+    rooms: Sequence[str],
+    instance: Instance,
+    target: Target,
+) -> Interpretation:
+    """ "X seulement lundi": every other slot of the grid unavailable (avoided with
+    "préfère"). Anything else with "only" is a question: never a guess, never a model."""
+    grid = instance.grid
+    intents = [g for g in (UNAVAILABLE, AVOID, CLOSE, OPEN, REMOVE_ROOM) if contains(free, g)]
+    schedule = _schedule(sentence, ws, free, grid, every_day=True)
+    if rooms or not teachers or intents or not schedule:
+        # "absent seulement lundi" would be the opposite reading: the admin says which.
+        return _question(QuestionCode.NOT_UNDERSTOOD, sentence)
+    outside = [d for d, _ in schedule for day in d.days if day not in grid.days]
+    if outside:
+        return Interpretation(
+            provider="rules",
+            questions=tuple(
+                Question(code=QuestionCode.DAY_NOT_IN_GRID, about=d.about) for d in outside
+            ),
+        )
+    every = frozenset(range(len(grid.periods)))
+    kept: dict[Day, frozenset[int]] = {}
+    for d, periods in schedule:
+        for day in d.days:
+            kept[day] = kept.get(day, frozenset()) | (every if periods is None else periods)
+    day_slots = [
+        s
+        for day in grid.days
+        if (rest := every - kept.get(day, frozenset()))
+        for s in _day_slots(day, None if rest == every else rest)
+    ]
+    if not day_slots:  # available on every slot: nothing to change
+        return _question(QuestionCode.NOT_UNDERSTOOD, sentence)
+    kind = TeacherAvoid if contains(free, PREFER) else TeacherUnavailable
+    changes: list[Change] = [kind(teacher_id=t, slots=tuple(day_slots)) for t in teachers]
+    if any(c.type not in ALLOWED[target] for c in changes):
+        return _question(QuestionCode.UNSUPPORTED, sentence)
     return Interpretation(provider="rules", changes=tuple(changes))
 
 

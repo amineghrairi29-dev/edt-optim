@@ -1601,18 +1601,30 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
 - Heures sans « h » : 1 à 6 veulent dire 13 à 18 h (« ba3d 3 » = après 15 h).
 - Verbes d'enseignement : « ne pas enseigner » = indisponible (« ما يقريش », « ma y9rich »,
   « ما يدرّسش », « لا يدرّس », « n'enseigne pas »), lu par les règles ; la forme positive est
-  un mot connu (jamais masqué ni pris pour un nom). « Seulement » (« y9ra ken nhar ethleth »,
-  « n'enseigne que le mardi ») va au modèle : les règles ne le lisent jamais comme
-  « indisponible mardi ». Le prompt du modèle a un glossaire de ces verbes.
+  un mot connu (jamais masqué ni pris pour un nom). Le prompt du modèle a un glossaire de ces
+  verbes.
+- **« Seulement » + jours, lu par les règles** (« disponible seulement lundi », « n'enseigne
+  que le mardi », « y9ra ken nhar ethleth », « فقط », « برك ») : disponible seulement alors,
+  donc indisponible sur **tout le reste de la grille** (les autres jours, et les autres
+  créneaux d'un jour cité avec une heure) ; avec « préfère », évité au lieu d'indisponible.
+  La carte liste les jours concernés. « Que » ne vaut « seulement » qu'après un « ne ».
+  Tout autre « seulement » est une question aux règles, jamais un modèle : « absent seulement
+  lundi » (sens inverse), une salle, pas de nom, pas de jour.
+- **Dates précises : pas encore gérées, dit clairement.** Seule la semaine type existe. Une
+  date (« 12/03 », « 3 avril », « demain », « غدوة », « la semaine prochaine », « lundi
+  prochain », « الاثنين الجاي ») donne la question `one_off_date`, avant tout autre examen :
+  aucun changement proposé, aucun modèle appelé. La carte propose d'ouvrir le formulaire (celui
+  de l'enseignant nommé, ou celui des changements du scénario). « Jeya » avant un jour n'est
+  pas une date (« jeya nhar letnin » : elle vient lundi) : seul « prochain » précède le jour.
 - Darija latine : 3, 7, 9… sont des lettres, sauf dans une heure : un chiffre suivi de h, de
   « : » ou d'un autre chiffre reste un chiffre (« ba3d 9h », « 3h », « 9:30 »).
 
 ### Évaluation
-- `python -m nlp.eval` : 125 phrases écrites à la main avec leur sens, sur une instance
+- `python -m nlp.eval` : 143 phrases écrites à la main avec leur sens, sur une instance
   synthétique. Juste = exactement les mêmes créneaux (« lundi » = ses quatre périodes), les
   mêmes salles et poids, les mêmes questions ; « pas de réponse » est compté à part de faux.
 - Le score des règles (89/110 justes, 0 faux au départ ; 100/125 avec les verbes
-  d'enseignement) est enregistré dans
+  d'enseignement ; 123/143 avec les dates et « seulement ») est enregistré dans
   `data/nlp/rules-score.json` et tenu par un test : il ne bouge que par un commit explicite.
 - La CI n'appelle aucun modèle : fournisseur factice, et le transport réseau de httpx refuse
   toute requête pendant les tests. Le score d'Ollama ou de Groq se mesure à la main

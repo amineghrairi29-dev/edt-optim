@@ -33,6 +33,7 @@ class QuestionCode(StrEnum):
     UNKNOWN_NAME = "unknown_name"  # a name that matches nobody
     AMBIGUOUS_NAME = "ambiguous_name"  # a name that matches several
     DAY_NOT_IN_GRID = "day_not_in_grid"  # a day the grid does not have
+    ONE_OFF_DATE = "one_off_date"  # a precise date: only the typical week is handled
     UNSUPPORTED = "unsupported"  # understood, but no change of this page says it
     NOT_UNDERSTOOD = "not_understood"
     INVALID_OUTPUT = "invalid_output"  # a model's answer failed validation twice

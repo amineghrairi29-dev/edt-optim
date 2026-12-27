@@ -504,23 +504,148 @@ DEFER = (
     "jeya",
     "jeyya",
     "ghodwa",
-    # "Only" (teaches only on Tuesday): the other days, for a model to work out.
+)
+
+# A precise date: only the typical week is handled, the rules say so (nlp.rules.one_off).
+# Read before DEFER, which names some of these words too.
+ONE_OFF = (
+    "demain",
+    "apres demain",
+    "aujourd hui",
+    "ce soir",
+    "cette semaine",
+    "ce mois",
+    "ce mois ci",
+    "غدوه",
+    "غدا",
+    "بعد غدوه",
+    "بعد غد",
+    "اليوم هذا",
+    "هذا الاسبوع",
+    "هذا الشهر",
+    "هالجمعه",
+    "ghodwa",
+    "ghadwa",
+    "8odwa",
+    "ba3d ghodwa",
+    "lyoum",
+    "lioum",
+    "hal jem3a",
+    "hal jom3a",
+    "hal chhar",
+)
+# "Next" and "last", after a day, a week or a month ("lundi prochain", "الاثنين الجاي").
+NEXT = (
+    "prochain",
+    "prochaine",
+    "prochains",
+    "prochaines",
+    "passe",
+    "passee",
+    "الجاي",
+    "الجايه",
+    "القادم",
+    "القادمه",
+    "المقبل",
+    "المقبله",
+    "الماضي",
+    "الماضيه",
+    "اللي جاي",
+    "اللي جايه",
+    "jey",
+    "jeya",
+    "jeyya",
+    "ejjey",
+    "ejjeya",
+    "ejjeyya",
+    "eli jey",
+    "elli jey",
+    "eli jeya",
+    "elli jeya",
+    "lfeyet",
+    "elfeyet",
+)
+# Only these "next" words may come first ("prochain lundi"); in Arabic the word "coming"
+# before a day says someone comes ("jeya nhar letnin": she comes on Monday).
+NEXT_FIRST = ("prochain", "prochaine")
+WEEKS = (
+    "semaine",
+    "semaines",
+    "mois",
+    "اسبوع",
+    "الاسبوع",
+    "جمعه",
+    "الجمعه",
+    "شهر",
+    "الشهر",
+    "jem3a",
+    "jom3a",
+    "ejjem3a",
+    "ejjom3a",
+    "chhar",
+    "echhar",
+)
+MONTHS = (
+    "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre "
+    "جانفي فيفري مارس افريل ماي جوان جويليه اوت سبتمبر اكتوبر نوفمبر ديسمبر "
+    "يناير فبراير ابريل مايو يونيو يوليو اغسطس"
+)
+
+# "Only" before or after days: available only then, unavailable the other days of the grid.
+ONLY = (
     "seulement",
     "uniquement",
-    "que le",
-    "que les",
+    "exclusivement",
     "ken nhar",
     "ken el",
     "ken fi",
+    "ken l",
     "y9ra ken",
     "t9ra ken",
+    "yji ken",
+    "tji ken",
+    "ydarres ken",
+    "tdarres ken",
     "كان نهار",
     "كان يوم",
     "كان في",
     "يقري كان",
     "تقري كان",
     "يقرا كان",
+    "تقرا كان",
+    "يجي كان",
+    "تجي كان",
+    "يدرس كان",
+    "تدرس كان",
     "فقط",
+    "برك",
+    "bark",
+    "berk",
+)
+# "Ne ... que" ("n'enseigne que le mardi"): "que" says "only" when a "ne" comes before it.
+ONLY_NE = ("ne", "n")
+ONLY_QUE = ("que", "qu")
+# With "only", a wish rather than a rule ("préfère venir seulement le lundi"): avoid.
+PREFER = (
+    "prefere",
+    "preferait",
+    "prefererait",
+    "aimerait",
+    "souhaite",
+    "souhaiterait",
+    "يفضل",
+    "تفضل",
+    "يحبذ",
+    "يحب",
+    "تحب",
+    "y7eb",
+    "t7eb",
+    "ykhayer",
+    "tkhayer",
+    "y5ayer",
+    "t5ayer",
+    "yfadhel",
+    "ifadhel",
 )
 
 # Common words: never part of a name on their own, never "an unknown name".

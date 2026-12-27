@@ -41,6 +41,15 @@ FROM = phrases(lexicon.FROM)
 TO = phrases(lexicon.TO)
 HOUR_WORDS = phrases(lexicon.HOUR_WORDS)
 DEFER = phrases(lexicon.DEFER)
+ONE_OFF = phrases(lexicon.ONE_OFF)
+NEXT = phrases(lexicon.NEXT)
+NEXT_FIRST = phrases(lexicon.NEXT_FIRST)
+WEEKS = phrases(lexicon.WEEKS)
+MONTHS = frozenset(tokens(lexicon.MONTHS))
+ONLY = phrases(lexicon.ONLY)
+ONLY_NE = frozenset(tokens(" ".join(lexicon.ONLY_NE)))
+ONLY_QUE = frozenset(tokens(" ".join(lexicon.ONLY_QUE)))
+PREFER = phrases(lexicon.PREFER)
 
 # Single words never read as (part of) a name on their own.
 COMMON: frozenset[str] = frozenset(
@@ -67,10 +76,16 @@ COMMON: frozenset[str] = frozenset(
             TO,
             HOUR_WORDS,
             DEFER,
+            ONE_OFF,
+            NEXT,
+            WEEKS,
+            ONLY,
+            PREFER,
         )
         for phrase in group
         for w in phrase
     }
+    | MONTHS
     | set(tokens(lexicon.STOPWORDS))
 )
 LONGEST = max(len(p) for group in (DAYS, AVOID, UNAVAILABLE, CLOSE, WHOLE_DAY) for p in group)

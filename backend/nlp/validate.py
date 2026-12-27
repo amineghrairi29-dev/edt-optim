@@ -30,7 +30,12 @@ MAX_ITEMS = 20
 
 class ModelQuestion(FrozenModel):
     code: Literal[
-        "unknown_name", "ambiguous_name", "day_not_in_grid", "not_understood", "unsupported"
+        "unknown_name",
+        "ambiguous_name",
+        "day_not_in_grid",
+        "one_off_date",
+        "not_understood",
+        "unsupported",
     ]
     about: str | None = Field(default=None, max_length=200)
 

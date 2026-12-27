@@ -21,7 +21,7 @@ from solver.scenario import (
 )
 from tests.conftest import SAMPLES_DIR
 
-MON, TUE, WED, FRI = Day.MON, Day.TUE, Day.WED, Day.FRI
+MON, TUE, WED, THU, FRI = Day.MON, Day.TUE, Day.WED, Day.THU, Day.FRI
 
 
 @pytest.fixture(scope="module")
@@ -178,8 +178,6 @@ def test_names_and_days_come_back_as_questions(instance: Instance) -> None:
     [
         "T2 absent lundi ou mardi",  # a choice: not for the rules
         "T2 absent toute la semaine sauf lundi",
-        "T2 absent le 12/03",
-        "T2 absent demain",
         "T2 absent",  # no day
         "lundi matin",  # nothing to do
         "T2 absent et fermé lundi",  # two intents
@@ -214,17 +212,119 @@ def test_not_teaching_is_unavailable(
 
 
 @pytest.mark.parametrize(
-    "sentence",
+    ("sentence", "about"),
     [
-        "Enseignant Maths y9ra ken nhar ethleth",
-        "Enseignant Maths يقري كان نهار الثلاثاء",
-        "Enseignant Maths n'enseigne que le mardi",
-        "Enseignant Maths enseigne seulement le mardi",
+        ("T2 absent le 12/03", "12/03"),
+        ("T2 absent le 12/03/2027", "12/03/2027"),
+        ("T2 absent le 3 avril", "3 avril"),
+        ("T2 absent demain", "demain"),
+        ("T2 absent la semaine prochaine", "semaine prochaine"),
+        ("T2 absent lundi prochain", "lundi prochain"),
+        ("T2 absent prochain lundi", "prochain lundi"),
+        ("T2 غائب غدا", "غدا"),
+        ("T2 ما يجيش الاثنين الجاي", "الاثنين الجاي"),
+        ("T2 غائب يوم 15 مارس", "15 مارس"),
+        ("T2 ma yjich ghodwa", "ghodwa"),
+        ("T2 ma yjich nhar el thnin jey", "thnin jey"),
+        ("salle R1 fermée demain", "demain"),
     ],
 )
-def test_teaching_only_on_a_day_is_for_a_model(instance: Instance, sentence: str) -> None:
-    # "Only Tuesday": the rules never turn it into "unavailable on Tuesday".
-    assert read(sentence, instance, "scenario") is None
+def test_a_precise_date_is_said_unhandled(instance: Instance, sentence: str, about: str) -> None:
+    # Only the typical week: a question, never a change, and never for a model to guess.
+    result = read(sentence, instance, "scenario")
+    assert result is not None and result.provider == "rules" and result.changes == ()
+    assert [(q.code, q.about) for q in result.questions] == [(QuestionCode.ONE_OFF_DATE, about)]
+
+
+def test_a_date_question_names_the_teacher_for_the_form(instance: Instance) -> None:
+    result = read("Enseignant Maths absent demain", instance, "unavailability")
+    assert result is not None
+    assert [c.id for c in result.questions[0].candidates] == ["T2"]
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "T2 jeya nhar el thnin",  # "she comes on Monday": "coming" before a day is no date
+        "pas de cours lundi la dernière séance",
+        "T2 absent lundi 14h",
+    ],
+)
+def test_coming_and_hours_are_no_date(instance: Instance, sentence: str) -> None:
+    result = read(sentence, instance, "scenario")
+    assert result is None or all(q.code != QuestionCode.ONE_OFF_DATE for q in result.questions)
+
+
+OTHERS = (MON, TUE, WED, THU, FRI)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "kept"),
+    [
+        ("Enseignant Maths y9ra ken nhar ethleth", TUE),
+        ("Enseignant Maths يقري كان نهار الثلاثاء", TUE),
+        ("Enseignant Maths n'enseigne que le mardi", TUE),
+        ("Enseignant Maths enseigne seulement le mardi", TUE),
+        ("Enseignant Maths disponible uniquement le mardi", TUE),
+        ("Enseignant Maths يدرس يوم الثلاثاء فقط", TUE),
+        ("Enseignant Maths يقري نهار الثلاثاء برك", TUE),
+        ("Enseignant Maths t9ra nhar ethleth bark", TUE),
+        ("Enseignant Maths ma yji ken nhar ethleth", TUE),
+    ],
+)
+def test_only_some_days_is_unavailable_the_others(
+    instance: Instance, sentence: str, kept: Day
+) -> None:
+    expected = slots(*((d, None) for d in OTHERS if d != kept))
+    assert changes(instance, sentence) == (TeacherUnavailable(teacher_id="T2", slots=expected),)
+
+
+def test_only_some_hours_is_unavailable_the_rest_of_the_grid(instance: Instance) -> None:
+    # Available Monday morning only: Monday afternoon and every other day are taken out.
+    assert changes(instance, "T2 disponible seulement lundi matin") == (
+        TeacherUnavailable(
+            teacher_id="T2",
+            slots=slots((MON, 2), (MON, 3), (TUE, None), (WED, None), (THU, None), (FRI, None)),
+        ),
+    )
+    # A time with no day: every day.
+    assert changes(instance, "T2 vient uniquement l'après-midi") == (
+        TeacherUnavailable(
+            teacher_id="T2", slots=tuple(DaySlot(day=d, period=p) for d in OTHERS for p in (0, 1))
+        ),
+    )
+
+
+def test_only_with_a_wish_is_avoided(instance: Instance) -> None:
+    assert changes(instance, "T2 préfère venir seulement le lundi et le mardi") == (
+        TeacherAvoid(teacher_id="T2", slots=slots((WED, None), (THU, None), (FRI, None))),
+    )
+
+
+@pytest.mark.parametrize(
+    ("sentence", "code"),
+    [
+        # "Absent only on Monday": the opposite of "teaches only on Monday". The admin says.
+        ("T2 absent seulement le lundi", QuestionCode.NOT_UNDERSTOOD),
+        ("T2 ما يقريش كان نهار الاثنين", QuestionCode.NOT_UNDERSTOOD),
+        ("salle R1 seulement le lundi", QuestionCode.NOT_UNDERSTOOD),
+        ("seulement le lundi", QuestionCode.NOT_UNDERSTOOD),  # nobody
+        ("T2 seulement", QuestionCode.NOT_UNDERSTOOD),  # no day
+        ("T2 disponible seulement tous les jours", QuestionCode.NOT_UNDERSTOOD),  # no change
+        ("T2 disponible seulement samedi", QuestionCode.DAY_NOT_IN_GRID),
+    ],
+)
+def test_only_otherwise_is_a_question(
+    instance: Instance, sentence: str, code: QuestionCode
+) -> None:
+    assert questions(instance, sentence) == [code]
+
+
+def test_que_without_ne_is_no_only(instance: Instance) -> None:
+    # "Je veux que T2 soit absent lundi": "que" is "that" here.
+    assert changes(instance, "je veux que T2 soit absent lundi") == (
+        TeacherUnavailable(teacher_id="T2", slots=slots((MON, None))),
+    )
 
 
 def test_the_teachers_page_takes_teacher_changes_only(instance: Instance) -> None:

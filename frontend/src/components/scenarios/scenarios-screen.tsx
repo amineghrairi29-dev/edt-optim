@@ -3,7 +3,7 @@
 import { FilePlus2, Play, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import {
@@ -205,6 +205,7 @@ function ScenarioPanel({
   const running = solving(scenario.data);
   const comparison = useScenarioComparison(e, termId, id);
   const base = useVersionInstance(e, scenario.data?.base_version_id ?? null);
+  const formRef = useRef<HTMLDivElement>(null);
   const update = useUpdateScenario(e, termId, id);
   const remove = useDeleteScenario(e, termId);
   const draft = useCreateVersion(e);
@@ -351,14 +352,21 @@ function ScenarioPanel({
               rooms: base.data.rooms,
             }}
             onApply={(accepted) => update.mutateAsync({ changes: [...changes, ...accepted] })}
+            onOpenForm={() => {
+              const form = formRef.current;
+              form?.scrollIntoView({ block: "nearest" });
+              form?.querySelector<HTMLElement>("button, input")?.focus();
+            }}
           />
         )}
         {canEdit && (
-          <ChangeForm
-            base={base.data}
-            pending={update.isPending}
-            onAdd={(change) => save([...changes, change])}
-          />
+          <div ref={formRef}>
+            <ChangeForm
+              base={base.data}
+              pending={update.isPending}
+              onAdd={(change) => save([...changes, change])}
+            />
+          </div>
         )}
       </section>
 

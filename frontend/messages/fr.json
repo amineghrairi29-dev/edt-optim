@@ -1169,6 +1169,7 @@
     "read": "Lire la phrase",
     "reading": "Lecture par le modèle de langue…",
     "understood": "Ce qui a été compris",
+    "openForm": "Ouvrir le formulaire",
     "by": {
       "rules": "Lu par les règles",
       "ollama": "Lu par le modèle local",
@@ -1188,6 +1189,7 @@
       "unknown_name": "« {about} » : personne de ce nom. Vérifiez l'orthographe.",
       "ambiguous_name": "« {about} » désigne plusieurs personnes : {candidates}. Écrivez le nom complet.",
       "day_not_in_grid": "« {about} » n'est pas un jour de la grille.",
+      "one_off_date": "« {about} » : indisponibilité ponctuelle (une date précise), pas encore gérée. Seule la semaine type compte : saisissez-la dans le formulaire.",
       "unsupported": "Ce changement n'existe pas ici : utilisez le formulaire.",
       "not_understood": "Phrase non comprise : reformulez-la ou utilisez le formulaire.",
       "invalid_output": "Le modèle n'a pas donné de réponse valable : reformulez ou utilisez le formulaire."

@@ -49,7 +49,11 @@ function read(overrides: Partial<NlpInterpretation> = {}): NlpInterpretation {
   };
 }
 
-function setup(first: NlpInterpretation, then: NlpInterpretation = first) {
+function setup(
+  first: NlpInterpretation,
+  then: NlpInterpretation = first,
+  onOpenForm?: (teacherId: string | undefined) => void,
+) {
   const api = mockApi([
     { method: "POST", path: URL, status: first.status === "queued" ? 202 : 200, body: first },
     { path: `${URL}/i1`, body: then },
@@ -62,6 +66,7 @@ function setup(first: NlpInterpretation, then: NlpInterpretation = first) {
       target="unavailability"
       context={CONTEXT}
       onApply={onApply}
+      onOpenForm={onOpenForm}
     />,
   );
   return { ...api, onApply };
@@ -163,6 +168,43 @@ describe("NaturalInput", () => {
     expect(card).toHaveTextContent(
       "« Karim » désigne plusieurs personnes : Selma Bou Zarnad, Karim Haddouri. Écrivez le nom complet.",
     );
+  });
+
+  it("says a precise date is not handled yet and opens the teacher's form", async () => {
+    const onOpenForm = vi.fn();
+    const dated = (candidates: { id: string; kind: "teacher" }[]) =>
+      read({
+        result: {
+          changes: [],
+          questions: [{ code: "one_off_date", about: "le 12/03", candidates }],
+        },
+      });
+    setup(dated([{ id: "T2", kind: "teacher" }]), undefined, onOpenForm);
+    await type("Karim Haddouri absent le 12/03");
+    const card = await screen.findByRole("region", { name: "Ce qui a été compris" });
+    expect(card).toHaveTextContent(
+      "« le 12/03 » : indisponibilité ponctuelle (une date précise), pas encore gérée.",
+    );
+    expect(within(card).queryByRole("list", { name: "Ce qui a été compris" })).toBeNull();
+    await userEvent.click(within(card).getByRole("button", { name: "Ouvrir le formulaire" }));
+    expect(onOpenForm).toHaveBeenCalledWith("T2");
+  });
+
+  it("offers no teacher's form when the date names no teacher", async () => {
+    setup(
+      read({
+        result: {
+          changes: [],
+          questions: [{ code: "one_off_date", about: "demain", candidates: [] }],
+        },
+      }),
+      undefined,
+      vi.fn(),
+    );
+    await type("absent demain");
+    const card = await screen.findByRole("region", { name: "Ce qui a été compris" });
+    expect(card).toHaveTextContent("« demain » : indisponibilité ponctuelle");
+    expect(within(card).queryByRole("button", { name: "Ouvrir le formulaire" })).toBeNull();
   });
 
   it("waits for the language model, then shows its reading", async () => {
