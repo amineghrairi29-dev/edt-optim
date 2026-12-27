@@ -11,6 +11,8 @@ téléphone des étudiants.
 
 ![L'emploi du temps d'un groupe, généré : 0 conflit, vérifié](docs/screenshots/readme-timetable-fr.png)
 
+![La génération : les tuiles se placent au fil des meilleures solutions du solveur](docs/screenshots/readme-generation-fr.gif)
+
 <table>
   <tr>
     <td width="22%"><img src="docs/screenshots/c2-public-fr.png" alt="L'emploi du temps d'un groupe sur le téléphone d'un étudiant, en français"></td>

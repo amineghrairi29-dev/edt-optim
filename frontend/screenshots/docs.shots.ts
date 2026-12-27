@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -32,12 +32,14 @@ import fr from "../messages/fr.json";
  *   d2-*: phase D, item 2: a sentence read by the rules on the teachers page (Latin
  *         darija, every change still to decide) and on a scenario, the setting that
  *         allows an online model
- *   readme-*: the head of the README: a fuller timetable (s.json, synthetic names), Zellige
+ *   readme-*: the head of the README: a fuller timetable (s.json, synthetic names), Zellige,
+ *             and the GIF of its generation (frames assembled by gif.py)
  */
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
 const SMALL = resolve(__dirname, "../../data/samples/s.json");
 const OUT = resolve(repository, "docs/screenshots");
 const COMPRESS = resolve(__dirname, "compress.py");
+const GIF = resolve(__dirname, "gif.py");
 const FILL_GROUPS = resolve(__dirname, "../e2e/helpers/fill-groups.py");
 const LOCALES = { fr, ar } as const;
 type Locale = keyof typeof LOCALES;
@@ -590,4 +592,48 @@ test("README screenshot", async ({ page, context, baseURL }) => {
   await expect(page.locator("[data-tile]").first()).toBeVisible();
   await settle(page);
   await shoot(page, "readme-timetable-fr");
+});
+
+test.describe("README GIF", () => {
+  // The tiles' entrance is what the GIF shows: motion on, for this test only.
+  test.use({ reducedMotion: "no-preference" });
+
+  test("README GIF", async ({ page, context, baseURL }, testInfo) => {
+    await setLocale(context, "fr", baseURL!);
+    await page.goto("/");
+    await page.getByLabel("Nom de l'établissement").fill("Centre de démonstration");
+    await page.getByRole("button", { name: "Nouvel établissement" }).click();
+    await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
+    await page.getByLabel("Fichier Instance (.json)").setInputFiles(SMALL);
+    await expect(page.getByText(/Import terminé/)).toBeVisible();
+    await page.getByRole("navigation").getByRole("link", { name: "Emploi du temps" }).click();
+    await page.getByText("Rapide").click();
+    await settle(page);
+    await expect(page.getByText(/Import terminé/)).toBeHidden({ timeout: 20_000 });
+
+    // Frames as fast as the browser gives them, from the empty grid until 2.5 s after the
+    // verified badge; gif.py keeps one every 150 ms.
+    const frames = testInfo.outputPath("frames");
+    mkdirSync(frames, { recursive: true });
+    const start = Date.now();
+    const times: number[] = [];
+    const frame = async () => {
+      times.push(Date.now() - start);
+      const name = `f${String(times.length).padStart(4, "0")}.png`;
+      await page.screenshot({ path: resolve(frames, name) });
+    };
+    for (let i = 0; i < 4; i++) await frame();
+    await page.getByRole("button", { name: "Générer" }).click();
+    const verified = page.getByText("0 conflit, vérifié");
+    let end = Date.now() + 30_000;
+    while (Date.now() < end) {
+      await frame();
+      if (end - Date.now() > 2500 && (await verified.isVisible())) end = Date.now() + 2500;
+    }
+    await expect(verified).toBeVisible();
+    writeFileSync(resolve(frames, "times.json"), JSON.stringify(times));
+    execFileSync(python, [GIF, frames, resolve(OUT, "readme-generation-fr.gif")], {
+      stdio: "inherit",
+    });
+  });
 });

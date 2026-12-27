@@ -28,3 +28,4 @@ rétablie ensuite, et les captures `c1-*` et `c2-*` gardent les couleurs Zellige
 | `c4-admin-ocean-{fr,ar}.png` | Écran Emploi du temps avec la charte Océan et le logo à côté du nom |
 | `c4-public-ocean-{fr,ar}.png` | Page publique d'un groupe sur téléphone avec la charte Océan (thème jour) |
 | `readme-timetable-fr.png` | En-tête du README : écran Emploi du temps, charte Zellige, jeu `data/samples/s.json` (noms synthétiques) |
+| `readme-generation-fr.gif` | La même génération animée : grille vide, tuiles qui se placent, badge vérifié. Images assemblées par `frontend/screenshots/gif.py` (720 px, une image au plus toutes les 150 ms, 128 couleurs) |

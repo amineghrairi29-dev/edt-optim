@@ -10,6 +10,8 @@ University and training-centre timetables with no conflict, computed by a constr
 
 ![The timetable of a group, generated: 0 conflict, verified](docs/screenshots/readme-timetable-fr.png)
 
+![Generation: the tiles are placed as the solver finds better solutions](docs/screenshots/readme-generation-fr.gif)
+
 <table>
   <tr>
     <td width="22%"><img src="docs/screenshots/c2-public-fr.png" alt="A group's timetable on a student's phone, in French"></td>
