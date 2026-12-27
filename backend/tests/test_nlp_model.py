@@ -8,7 +8,7 @@ import pytest
 from nlp.model import FakeClient, context, interpret, with_model
 from nlp.models import QuestionCode
 from solver.models import Day, Instance
-from solver.scenario import DaySlot, TeacherUnavailable
+from solver.scenario import CloseSlot, DaySlot, TeacherUnavailable
 
 NAMES = {"T1": "Selma Bou Zarnad", "T2": "Karim Haddouri", "T3": "Karim Ferjouli"}
 
@@ -71,6 +71,21 @@ def test_a_teacher_the_sentence_does_not_name_is_refused(instance: Instance) -> 
     assert result.changes == ()
     assert [q.code for q in result.questions] == [QuestionCode.INVALID_OUTPUT]
     assert "T1 is not in the sentence" in client.calls[1][-1]["content"]
+
+
+CLOSE_MONDAY = '{"changes": [{"type": "close_slot", "slot": {"day": "MON"}}], "questions": []}'
+
+
+def test_a_slot_closed_when_the_sentence_closes_nothing_is_refused(instance: Instance) -> None:
+    # A greeting read as "open Monday", a weight as "close the last period": guesses.
+    client = FakeClient({"3aslema lundi": [CLOSE_MONDAY, CLOSE_MONDAY]})
+    result = with_model("3aslema lundi", instance, "scenario", client)
+    assert result.changes == ()
+    assert "close_slot: the sentence says nothing of the kind" in client.calls[1][-1]["content"]
+    client = FakeClient({"lundi fermé, sauf erreur": CLOSE_MONDAY})
+    assert with_model("lundi fermé, sauf erreur", instance, "scenario", client).changes == (
+        CloseSlot(slot=DaySlot(day=Day.MON)),
+    )
 
 
 def test_a_named_teacher_passes_the_check(instance: Instance) -> None:

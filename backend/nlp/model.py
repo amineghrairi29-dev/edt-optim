@@ -5,9 +5,10 @@ establishment's own ids are typed by its admins and may be names) and, as contex
 aliases and the grid: never a name, whoever runs the model. For an online model, every other
 word that is not of the lexicon or a number is masked as well (X1, X2): a name the matcher
 missed does not leave. The answer is read back with the real ids. Its answer
-must be JSON of ``validate.ModelOutput``, and name no teacher or room the sentence does not
-name (a model guesses an id rather than ask); an answer that fails the checks is sent back
-once with the errors (one repair attempt), then becomes an INVALID_OUTPUT question. A name the
+must be JSON of ``validate.ModelOutput``, and stand on the sentence: no teacher or room the
+sentence does not name, no closed or opened slot nor weight it does not speak of (a model
+guesses rather than ask); an answer that fails the checks is sent back once with the errors
+(one repair attempt), then becomes an INVALID_OUTPUT question. A name the
 matcher finds ambiguous or unknown is asked about before any model is called.
 
 ``interpret`` is the chain: the rules first, the model only for what they leave.
@@ -33,7 +34,7 @@ from nlp.models import (
 from nlp.names import NameIndex, pseudonymize
 from nlp.normalize import normalize, words
 from nlp.validate import check, output_schema
-from nlp.vocabulary import COMMON
+from nlp.vocabulary import CLOSE, COMMON, OPEN, WEIGHT_WORDS, contains
 from solver.models import Instance, Weights
 
 
@@ -207,17 +208,15 @@ def with_model(
     ]
     schema = output_schema()
     named = {c.id for m in mentions if (c := m.resolved) is not None}
+    said = [w.text for w in ws]
     for attempt in range(2):
         raw = client.complete(messages, schema)
         result = check(aliases.read_back(raw), instance, target, client.provider)
         if isinstance(result, Interpretation):
-            strays = _unnamed(result, named)
-            if not strays:
+            unfounded = _unfounded(result, named, said)
+            if not unfounded:
                 return result
-            result = [
-                f"{id_} is not in the sentence: use only the ids it contains, or ask"
-                for id_ in strays
-            ]
+            result = unfounded
         if attempt == 0:
             messages += [
                 {"role": "assistant", "content": raw},
@@ -232,15 +231,30 @@ def with_model(
     )
 
 
-def _unnamed(result: Interpretation, named: set[str]) -> list[str]:
-    """The teachers and rooms of the changes that the sentence does not name."""
+# A change of these types needs one of these words in the sentence.
+_SPOKEN_OF = {"close_slot": CLOSE, "open_slot": OPEN, "set_weight": WEIGHT_WORDS}
+
+
+def _unfounded(result: Interpretation, named: set[str], said: Sequence[str]) -> list[str]:
+    """What the changes say that the sentence does not: a teacher or room it does not name,
+    a slot closed or opened, a weight, when it says nothing of the kind."""
     ids = {
         id_
         for change in result.changes
         for key in ("teacher_id", "room_id")
         if isinstance(id_ := getattr(change, key, None), str)
     }
-    return sorted(ids - named)
+    errors = [
+        f"{id_} is not in the sentence: use only the ids it contains, or ask"
+        for id_ in sorted(ids - named)
+    ]
+    kinds = sorted({c.type for c in result.changes if c.type in _SPOKEN_OF})
+    errors += [
+        f"{kind}: the sentence says nothing of the kind; ask not_understood instead"
+        for kind in kinds
+        if not contains(said, _SPOKEN_OF[kind])
+    ]
+    return errors
 
 
 def interpret(

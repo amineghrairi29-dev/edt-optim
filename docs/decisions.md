@@ -1625,7 +1625,10 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
 - **Le modèle ne nomme que ce que la phrase nomme.** Un changement dont l'enseignant ou la
   salle n'est pas reconnu dans la phrase est renvoyé une fois au modèle, puis devient
   `invalid_output`. Mesuré : sur une salutation (« 3aslema ») ou un poids, qwen3.5:4b
-  inventait une indisponibilité de T1. Conséquence assumée : un nom de famille arabe seul à
+  inventait une indisponibilité de T1. De même, un créneau fermé ou ouvert, ou un poids,
+  exige un mot de la phrase qui en parle (lexique `CLOSE`, `OPEN`, `WEIGHT_WORDS`) :
+  qwen3.5:9b ouvrait lundi 8h30 pour « 3aslema » et fermait le dernier créneau pour « le poids
+  des créneaux tardifs ». Conséquence assumée : un nom de famille arabe seul à
   trois consonnes (« حدوري ») n'est pas reconnu (il ressemble à des mots courants : « حاضر »)
   et le modèle ne peut plus le deviner : c'est une question. Un nom seul plus long l'est :
   « فرجولي » se compare par le squelette qui correspond (« frjl »), pas par sa forme sans le

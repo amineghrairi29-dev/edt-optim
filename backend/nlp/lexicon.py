@@ -403,6 +403,24 @@ FEMININE = "ه"
 FEMININE_KEPT = "لله"
 
 # A kind of room, in each script: "القاعه 2" names the room "Salle 2".
+# A weight of the score is named ("le poids des trous", "le critère du samedi"): without one
+# of these words, a model's set_weight is a guess.
+WEIGHT_WORDS = (
+    "poids",
+    "critere",
+    "criteres",
+    "ponderation",
+    "coefficient",
+    "penalite",
+    "وزن",
+    "الوزن",
+    "معيار",
+    "المعيار",
+    "معايير",
+    "wazn",
+    "el wazn",
+)
+
 ROOM_KINDS = {
     "salle": ("salle", "قاعه", "القاعه"),
     "labo": ("labo", "laboratoire", "مخبر", "المخبر"),

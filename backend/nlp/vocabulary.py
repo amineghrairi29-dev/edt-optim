@@ -25,6 +25,7 @@ UNAVAILABLE = phrases(lexicon.UNAVAILABLE)
 CLOSE = phrases(lexicon.CLOSE)
 OPEN = phrases(lexicon.OPEN)
 REMOVE_ROOM = phrases(lexicon.REMOVE_ROOM)
+WEIGHT_WORDS = phrases(lexicon.WEIGHT_WORDS)
 ROOM_WORDS = phrases(lexicon.ROOM_WORDS)
 # Each room word, normalized: its kind ("salle", "labo", "amphi").
 ROOM_KIND = {
@@ -68,6 +69,7 @@ COMMON: frozenset[str] = frozenset(
             CLOSE,
             OPEN,
             REMOVE_ROOM,
+            WEIGHT_WORDS,
             ROOM_WORDS,
             TITLES,
             PERIOD_WORDS,
