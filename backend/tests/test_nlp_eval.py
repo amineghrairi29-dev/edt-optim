@@ -10,12 +10,16 @@ from nlp.eval import (
     atoms,
     evaluate,
     expected_answers,
+    judge,
+    kind,
     load_cases,
     load_instance,
     model_reader,
     rules_reader,
     score,
 )
+from nlp.models import Interpretation, Question, QuestionCode
+from nlp.providers import ProviderError
 from solver.models import Day, Instance
 from solver.scenario import CloseSlot, DaySlot, TeacherUnavailable
 
@@ -69,3 +73,32 @@ def test_the_same_slots_said_two_ways_are_the_same(instance: Instance) -> None:
     closed = [CloseSlot(slot=DaySlot(day=Day.MON, period=p)) for p in range(4)]
     assert atoms([CloseSlot(slot=DaySlot(day=Day.MON))], instance) == atoms(closed, instance)
     assert atoms([whole], instance) != atoms(closed, instance)
+
+
+def test_a_false_change_is_wrong_a_question_only_is_asked(
+    cases: list[Case], instance: Instance
+) -> None:
+    case = next(c for c in cases if c.id == "fr-001")  # Haddouri (T2) absent Monday
+    other = TeacherUnavailable(teacher_id="T1", slots=(DaySlot(day=Day.MON),))
+    asked = Question(code=QuestionCode.NOT_UNDERSTOOD, about=case.sentence)
+    assert judge(case, Interpretation(provider="ollama", changes=(other,)), instance) == "wrong"
+    assert judge(case, Interpretation(provider="ollama", questions=(asked,)), instance) == "asked"
+    assert judge(case, None, instance) == "none"
+    assert kind(case) == "teacher_unavailable"
+    assert kind(next(c for c in cases if c.expected.questions == ("unsupported",))).startswith(
+        "question:unsupported"
+    )
+
+
+def test_model_readings_are_timed_and_provider_errors_counted(
+    cases: list[Case], instance: Instance
+) -> None:
+    two = cases[:2]
+
+    def down(case: Case, inst: Instance) -> Interpretation | None:
+        raise ProviderError("ollama", "unreachable", "test")
+
+    s = score(evaluate(down, two, instance))
+    assert (s.errors, s.right, len(s.seconds)) == (2, 0, 2)
+    # The rules alone: nothing is timed as a model's reading.
+    assert score(evaluate(rules_reader, two, instance)).seconds == ()
