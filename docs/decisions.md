@@ -1616,6 +1616,20 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
   aucun changement proposé, aucun modèle appelé. La carte propose d'ouvrir le formulaire (celui
   de l'enseignant nommé, ou celui des changements du scénario). « Jeya » avant un jour n'est
   pas une date (« jeya nhar letnin » : elle vient lundi) : seul « prochain » précède le jour.
+- **« Sauf » lu par les règles** (« sauf », « ما عدا », « إلا », « ma 3ada », « ella ») : ce
+  qui est dit avant (toute la grille si aucun jour, « toute la semaine », « كل نهار »), moins
+  ce qui est dit après ; « préfère éviter » donne un évitement. Sans enseignant, sans
+  « absent » ou « évite », ou s'il ne reste rien : une question.
+- **Un choix est une question** (« lundi ou mardi », « او », « ولا », « walla ») : seul
+  l'admin sait lequel. Mesuré : qwen3.5:4b proposait les deux jours (ou toute la semaine).
+- **Le modèle ne nomme que ce que la phrase nomme.** Un changement dont l'enseignant ou la
+  salle n'est pas reconnu dans la phrase est renvoyé une fois au modèle, puis devient
+  `invalid_output`. Mesuré : sur une salutation (« 3aslema ») ou un poids, qwen3.5:4b
+  inventait une indisponibilité de T1. Conséquence assumée : un nom de famille arabe seul à
+  trois consonnes (« حدوري ») n'est pas reconnu (il ressemble à des mots courants : « حاضر »)
+  et le modèle ne peut plus le deviner : c'est une question. Un nom seul plus long l'est :
+  « فرجولي » se compare par le squelette qui correspond (« frjl »), pas par sa forme sans le
+  préfixe « ف ».
 - Darija latine : 3, 7, 9… sont des lettres, sauf dans une heure : un chiffre suivi de h, de
   « : » ou d'un autre chiffre reste un chiffre (« ba3d 9h », « 3h », « 9:30 »).
 
@@ -1624,7 +1638,8 @@ poids), à valider un par un. Jamais un emploi du temps : le solveur reste seul 
   synthétique. Juste = exactement les mêmes créneaux (« lundi » = ses quatre périodes), les
   mêmes salles et poids, les mêmes questions ; « pas de réponse » est compté à part de faux.
 - Le score des règles (89/110 justes, 0 faux au départ ; 100/125 avec les verbes
-  d'enseignement ; 123/143 avec les dates et « seulement ») est enregistré dans
+  d'enseignement ; 129/143 avec les dates, « seulement », « sauf » et les choix) est
+  enregistré dans
   `data/nlp/rules-score.json` et tenu par un test : il ne bouge que par un commit explicite.
 - La CI n'appelle aucun modèle : fournisseur factice, et le transport réseau de httpx refuse
   toute requête pendant les tests. Le score d'Ollama ou de Groq se mesure à la main

@@ -131,8 +131,8 @@ def named_ids(mini_data: dict[str, Any]) -> Instance:
 
 
 def test_aliases_go_out_and_real_ids_come_back(named_ids: Instance) -> None:
-    sentence = "Selma Bou Zarnad absente lundi ou mardi, plutôt lundi"
-    client = FakeClient({"T1 absente lundi ou mardi, plutôt lundi": ANSWER})
+    sentence = "Selma Bou Zarnad absente lundi mais pas mardi, plutôt lundi"
+    client = FakeClient({"T1 absente lundi mais pas mardi, plutôt lundi": ANSWER})
     result = with_model(sentence, named_ids, "scenario", client)
     assert result.changes == (
         TeacherUnavailable(teacher_id="BOUZARNAD", slots=(DaySlot(day=Day.MON),)),
@@ -161,9 +161,9 @@ def test_online_models_see_masks_for_unknown_words(named_ids: Instance) -> None:
     assert mask(text, aliases) == ("Mme T1 et X1 absents lundi après 14h30, X1 X2 le 2e créneau")
     client = FakeClient(is_online=True)
     with_model(
-        "Selma Bou Zarnad et Trabelsi absentes lundi ou mardi", named_ids, "scenario", client
+        "Selma Bou Zarnad et Trabelsi absentes lundi mais pas mardi", named_ids, "scenario", client
     )
     user = client.calls[0][1]["content"]
-    assert user == "T1 et X1 absentes lundi ou mardi"
-    result = with_model("Karim Haddouri absent lundi ou mardi", named_ids, "scenario", client)
+    assert user == "T1 et X1 absentes lundi mais pas mardi"
+    result = with_model("Karim Haddouri absent lundi mais pas mardi", named_ids, "scenario", client)
     assert [q.code for q in result.questions] == [QuestionCode.NOT_UNDERSTOOD]

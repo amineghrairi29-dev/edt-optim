@@ -19,6 +19,8 @@ from nlp.eval import (
     score,
 )
 from nlp.models import Interpretation, Question, QuestionCode
+from nlp.names import NameIndex
+from nlp.normalize import words
 from nlp.providers import ProviderError
 from solver.models import Day, Instance
 from solver.scenario import CloseSlot, DaySlot, TeacherUnavailable
@@ -50,9 +52,17 @@ def test_every_expected_answer_passes_the_model_checks(
     cases: list[Case], instance: Instance
 ) -> None:
     """A fake model giving the expected answers scores them all: each expectation names
-    known ids, days of the grid, and applies to the instance."""
-    s = score(evaluate(model_reader(expected_answers(cases, instance)), cases, instance))
-    assert (s.right, s.wrong) == (s.total, 0)
+    known ids, days of the grid, and applies to the instance. All but those naming a teacher
+    the sentence names in a way not recognized (a short surname alone, in Arabic): a model
+    answer naming them is refused, as a guess."""
+    results = evaluate(model_reader(expected_answers(cases, instance)), cases, instance)
+    index = NameIndex(instance)
+    refused = [r for r in results if r.outcome != "right"]
+    assert all(r.outcome == "asked" for r in refused)
+    for r in refused:
+        mentions, _ = index.find(r.case.sentence, words(r.case.sentence))
+        assert mentions == (), r.case.id
+    assert len(refused) <= 4
 
 
 def test_the_rules_keep_their_recorded_score(cases: list[Case], instance: Instance) -> None:

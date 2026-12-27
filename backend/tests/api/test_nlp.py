@@ -24,7 +24,7 @@ from nlp.providers import ProviderError
 from tests.api.conftest import NewClient, add_member, assert_problem, imported, make_user, sign_in
 from tests.api.scenario_helpers import create, published
 
-AMBIGUOUS = "Enseignant Français absent lundi ou mardi"  # "ou": not for the rules
+AMBIGUOUS = "Enseignant Français absent lundi mais pas mardi"  # "ou": not for the rules
 
 
 def url(eid: str, *rest: str) -> str:
@@ -174,7 +174,7 @@ def test_the_worker_reads_with_the_first_model_that_answers(
 ) -> None:
     eid = imported(client)
     rid = _queued(client, eid)
-    fake = FakeClient({"T2 absent lundi ou mardi": _answer("T2")})
+    fake = FakeClient({"T2 absent lundi mais pas mardi": _answer("T2")})
     models: list[ModelClient] = [Down(), fake]
     status = run_nlp(rid, lambda: nullcontext(session), get_settings(), given(*models))
     assert status is db.JobStatus.SUCCEEDED
@@ -182,7 +182,7 @@ def test_the_worker_reads_with_the_first_model_that_answers(
     assert (body["status"], body["provider"], body["sent"]) == (
         "succeeded",
         "fake",
-        "T2 absent lundi ou mardi",
+        "T2 absent lundi mais pas mardi",
     )
     assert body["result"]["changes"][0]["teacher_id"] == "T2"
     assert "Français" not in json.dumps(fake.calls)

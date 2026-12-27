@@ -10,11 +10,13 @@ Two shapes are answered here so that no model ever guesses them:
 - a precise date ("le 12/03", "demain", "la semaine prochaine"): only the typical week is
   handled, so a ONE_OFF_DATE question, never a change;
 - "only" with days ("seulement le lundi", "ken nhar ethleth", lexicon.ONLY): available only
-  then, so unavailable (or, with "préfère", avoided) on every other slot of the grid.
+  then, so unavailable (or, with "préfère", avoided) on every other slot of the grid;
+- "except" ("absent toute la semaine sauf lundi"): the slots said before it but those after;
+- a choice ("lundi ou mardi", "walla"): a question, only the admin knows.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import time
 
@@ -27,10 +29,12 @@ from nlp.vocabulary import (
     AFTERNOON,
     AVOID,
     BEFORE,
+    CHOICE,
     CLOSE,
     DAYS,
     DEFER,
     EVERY_DAY,
+    EXCEPT,
     FROM,
     HOUR_WORDS,
     MONTHS,
@@ -296,7 +300,7 @@ def read(sentence: str, instance: Instance, target: Target) -> Interpretation | 
                 ),
             ),
         )
-    if contains(texts, DEFER) or any("/" in t for t in texts):
+    if contains(_without(texts, EVERY_DAY), DEFER) or any("/" in t for t in texts):
         return None
     mentions, questions = index.find(sentence, ws)
     if questions:  # names first: no guess on who is meant
@@ -306,6 +310,10 @@ def read(sentence: str, instance: Instance, target: Target) -> Interpretation | 
         free[m.start : m.end] = [_NAME] * (m.end - m.start)
     teachers = _ids(mentions, "teacher")
     rooms = _ids(mentions, "room")
+    if contains(free, CHOICE):
+        return _question(QuestionCode.NOT_UNDERSTOOD, sentence)
+    if (cut := _first(free, EXCEPT)) is not None:
+        return _except_then(sentence, ws, free, cut, teachers, rooms, instance, target)
     if _only(free):
         return _only_then(sentence, ws, free, teachers, rooms, instance, target)
 
@@ -393,24 +401,114 @@ def _only_then(
                 Question(code=QuestionCode.DAY_NOT_IN_GRID, about=d.about) for d in outside
             ),
         )
-    every = frozenset(range(len(grid.periods)))
-    kept: dict[Day, frozenset[int]] = {}
-    for d, periods in schedule:
-        for day in d.days:
-            kept[day] = kept.get(day, frozenset()) | (every if periods is None else periods)
-    day_slots = [
-        s
-        for day in grid.days
-        if (rest := every - kept.get(day, frozenset()))
-        for s in _day_slots(day, None if rest == every else rest)
-    ]
+    day_slots = _slots_of(_minus(_whole(grid), _atoms(schedule, grid)), grid)
     if not day_slots:  # available on every slot: nothing to change
         return _question(QuestionCode.NOT_UNDERSTOOD, sentence)
     kind = TeacherAvoid if contains(free, PREFER) else TeacherUnavailable
+    return _teacher_changes(kind, teachers, day_slots, sentence, target)
+
+
+def _except_then(
+    sentence: str,
+    ws: Sequence[Word],
+    free: Sequence[str],
+    cut: tuple[int, int],
+    teachers: Sequence[str],
+    rooms: Sequence[str],
+    instance: Instance,
+    target: Target,
+) -> Interpretation:
+    """ "X absent toute la semaine sauf lundi": what is said before "sauf" (the whole grid
+    when no day is), but what is said after. Anything else with "except" is a question."""
+    grid = instance.grid
+    start, end = cut
+    before = [t if i < start else "" for i, t in enumerate(free)]
+    after = [t if i >= end else "" for i, t in enumerate(free)]
+    avoid, unavailable = contains(free, AVOID), contains(free, UNAVAILABLE)
+    others = [g for g in (CLOSE, OPEN, REMOVE_ROOM) if contains(free, g)]
+    kept = _schedule(sentence, ws, after, grid, every_day=True)
+    if rooms or not teachers or others or not (avoid or unavailable) or not kept:
+        return _question(QuestionCode.NOT_UNDERSTOOD, sentence)
+    said = _schedule(sentence, ws, before, grid, every_day=True) or []
+    outside = [d for d, _ in (*said, *kept) for day in d.days if day not in grid.days]
+    if outside:
+        return Interpretation(
+            provider="rules",
+            questions=tuple(
+                Question(code=QuestionCode.DAY_NOT_IN_GRID, about=d.about) for d in outside
+            ),
+        )
+    base = _atoms(said, grid) if said else _whole(grid)
+    day_slots = _slots_of(_minus(base, _atoms(kept, grid)), grid)
+    if not day_slots:
+        return _question(QuestionCode.NOT_UNDERSTOOD, sentence)
+    kind = TeacherAvoid if avoid else TeacherUnavailable
+    return _teacher_changes(kind, teachers, day_slots, sentence, target)
+
+
+_Atoms = dict[Day, frozenset[int]]
+
+
+def _whole(grid: TimeGrid) -> _Atoms:
+    return {day: frozenset(range(len(grid.periods))) for day in grid.days}
+
+
+def _atoms(schedule: Sequence[tuple[_Day, frozenset[int] | None]], grid: TimeGrid) -> _Atoms:
+    every = frozenset(range(len(grid.periods)))
+    atoms: _Atoms = {}
+    for d, periods in schedule:
+        for day in d.days:
+            atoms[day] = atoms.get(day, frozenset()) | (every if periods is None else periods)
+    return atoms
+
+
+def _minus(base: _Atoms, taken: _Atoms) -> _Atoms:
+    return {day: rest for day, ps in base.items() if (rest := ps - taken.get(day, frozenset()))}
+
+
+def _slots_of(atoms: _Atoms, grid: TimeGrid) -> list[DaySlot]:
+    every = frozenset(range(len(grid.periods)))
+    return [
+        s
+        for day in grid.days
+        if day in atoms
+        for s in _day_slots(day, None if atoms[day] == every else atoms[day])
+    ]
+
+
+def _teacher_changes(
+    kind: type[TeacherAvoid] | type[TeacherUnavailable],
+    teachers: Sequence[str],
+    day_slots: Sequence[DaySlot],
+    sentence: str,
+    target: Target,
+) -> Interpretation:
     changes: list[Change] = [kind(teacher_id=t, slots=tuple(day_slots)) for t in teachers]
     if any(c.type not in ALLOWED[target] for c in changes):
         return _question(QuestionCode.UNSUPPORTED, sentence)
     return Interpretation(provider="rules", changes=tuple(changes))
+
+
+def _first(texts: Sequence[str], group: Iterable[Phrase]) -> tuple[int, int] | None:
+    """Where the first phrase of ``group`` starts and ends."""
+    for i in range(len(texts)):
+        if (p := match_at(texts, i, group)) is not None:
+            return i, i + len(p)
+    return None
+
+
+def _without(texts: Sequence[str], group: Iterable[Phrase]) -> list[str]:
+    """The words, those of the phrases of ``group`` blanked ("toute la semaine" is every
+    day, not the word "semaine" that defers)."""
+    out = list(texts)
+    i = 0
+    while i < len(out):
+        if (p := match_at(out, i, group)) is not None:
+            out[i : i + len(p)] = [""] * len(p)
+            i += len(p)
+        else:
+            i += 1
+    return out
 
 
 def _ids(mentions: Sequence[Mention], kind: str) -> list[str]:

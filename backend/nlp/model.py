@@ -5,8 +5,9 @@ establishment's own ids are typed by its admins and may be names) and, as contex
 aliases and the grid: never a name, whoever runs the model. For an online model, every other
 word that is not of the lexicon or a number is masked as well (X1, X2): a name the matcher
 missed does not leave. The answer is read back with the real ids. Its answer
-must be JSON of ``validate.ModelOutput``; an answer that fails the checks is sent back once
-with the errors (one repair attempt), then becomes an INVALID_OUTPUT question. A name the
+must be JSON of ``validate.ModelOutput``, and name no teacher or room the sentence does not
+name (a model guesses an id rather than ask); an answer that fails the checks is sent back
+once with the errors (one repair attempt), then becomes an INVALID_OUTPUT question. A name the
 matcher finds ambiguous or unknown is asked about before any model is called.
 
 ``interpret`` is the chain: the rules first, the model only for what they leave.
@@ -205,11 +206,18 @@ def with_model(
         {"role": "user", "content": text},
     ]
     schema = output_schema()
+    named = {c.id for m in mentions if (c := m.resolved) is not None}
     for attempt in range(2):
         raw = client.complete(messages, schema)
         result = check(aliases.read_back(raw), instance, target, client.provider)
         if isinstance(result, Interpretation):
-            return result
+            strays = _unnamed(result, named)
+            if not strays:
+                return result
+            result = [
+                f"{id_} is not in the sentence: use only the ids it contains, or ask"
+                for id_ in strays
+            ]
         if attempt == 0:
             messages += [
                 {"role": "assistant", "content": raw},
@@ -222,6 +230,17 @@ def with_model(
     return Interpretation(
         provider=client.provider, questions=(Question(code=QuestionCode.INVALID_OUTPUT),)
     )
+
+
+def _unnamed(result: Interpretation, named: set[str]) -> list[str]:
+    """The teachers and rooms of the changes that the sentence does not name."""
+    ids = {
+        id_
+        for change in result.changes
+        for key in ("teacher_id", "room_id")
+        if isinstance(id_ := getattr(change, key, None), str)
+    }
+    return sorted(ids - named)
 
 
 def interpret(

@@ -25,7 +25,7 @@ def unavailable(teacher: str, day: str) -> str:
     return json.dumps({"changes": [change]})
 
 
-SENTENCE = "Selma Bou Zarnad absente lundi ou mardi, plutôt lundi"  # not for the rules
+SENTENCE = "Selma Bou Zarnad absente lundi mais pas mardi, plutôt lundi"  # not for the rules
 
 
 def sent(client: FakeClient) -> str:
@@ -33,7 +33,7 @@ def sent(client: FakeClient) -> str:
 
 
 def test_the_model_sees_ids_never_names(instance: Instance) -> None:
-    text = "T1 absente lundi ou mardi, plutôt lundi"
+    text = "T1 absente lundi mais pas mardi, plutôt lundi"
     client = FakeClient({text: unavailable("T1", "MON")})
     result = interpret(SENTENCE, instance, "scenario", client)
     assert result.provider == "fake"
@@ -45,7 +45,7 @@ def test_the_model_sees_ids_never_names(instance: Instance) -> None:
 
 
 def test_one_repair_attempt_with_the_errors(instance: Instance) -> None:
-    text = "T1 absente lundi ou mardi, plutôt lundi"
+    text = "T1 absente lundi mais pas mardi, plutôt lundi"
     client = FakeClient({text: [unavailable("T9", "MON"), unavailable("T1", "MON")]})
     result = with_model(SENTENCE, instance, "scenario", client)
     assert len(result.changes) == 1
@@ -55,7 +55,7 @@ def test_one_repair_attempt_with_the_errors(instance: Instance) -> None:
 
 
 def test_two_bad_answers_become_a_question(instance: Instance) -> None:
-    text = "T1 absente lundi ou mardi, plutôt lundi"
+    text = "T1 absente lundi mais pas mardi, plutôt lundi"
     client = FakeClient({text: ["not json", unavailable("T1", "SUN")]})
     result = with_model(SENTENCE, instance, "scenario", client)
     assert result.changes == ()
@@ -63,9 +63,28 @@ def test_two_bad_answers_become_a_question(instance: Instance) -> None:
     assert len(client.calls) == 2
 
 
+def test_a_teacher_the_sentence_does_not_name_is_refused(instance: Instance) -> None:
+    # A model guesses an id rather than ask: the answer is sent back once, then is a question.
+    text = "bonjour"
+    client = FakeClient({text: [unavailable("T1", "MON"), unavailable("T2", "MON")]})
+    result = with_model(text, instance, "scenario", client)
+    assert result.changes == ()
+    assert [q.code for q in result.questions] == [QuestionCode.INVALID_OUTPUT]
+    assert "T1 is not in the sentence" in client.calls[1][-1]["content"]
+
+
+def test_a_named_teacher_passes_the_check(instance: Instance) -> None:
+    text = "T1 absente lundi, mais pas le matin"
+    client = FakeClient({text: unavailable("T1", "MON")})
+    result = with_model(
+        "Selma Bou Zarnad absente lundi, mais pas le matin", instance, "scenario", client
+    )
+    assert result.changes == (TeacherUnavailable(teacher_id="T1", slots=(DaySlot(day=Day.MON),)),)
+
+
 def test_names_are_asked_about_before_any_model(instance: Instance) -> None:
     client = FakeClient()
-    result = with_model("Karim absent lundi ou mardi", instance, "scenario", client)
+    result = with_model("Karim absent lundi mais pas mardi", instance, "scenario", client)
     assert [q.code for q in result.questions] == [QuestionCode.AMBIGUOUS_NAME]
     assert client.calls == []
 

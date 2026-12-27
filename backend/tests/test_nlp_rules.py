@@ -176,8 +176,8 @@ def test_names_and_days_come_back_as_questions(instance: Instance) -> None:
 @pytest.mark.parametrize(
     "sentence",
     [
-        "T2 absent lundi ou mardi",  # a choice: not for the rules
-        "T2 absent toute la semaine sauf lundi",
+        "T2 absent lundi, mais pas le matin",  # "mais": not for the rules
+        "T2 absent une semaine sur deux",
         "T2 absent",  # no day
         "lundi matin",  # nothing to do
         "T2 absent et fermé lundi",  # two intents
@@ -318,6 +318,61 @@ def test_only_otherwise_is_a_question(
     instance: Instance, sentence: str, code: QuestionCode
 ) -> None:
     assert questions(instance, sentence) == [code]
+
+
+@pytest.mark.parametrize(
+    ("sentence", "expected"),
+    [
+        ("T2 absent toute la semaine sauf lundi", slots(*((d, None) for d in OTHERS[1:]))),
+        ("T2 absent sauf le lundi et le mardi", slots((WED, None), (THU, None), (FRI, None))),
+        ("T2 غائب كل الأسبوع ما عدا الاثنين", slots(*((d, None) for d in OTHERS[1:]))),
+        ("T2 ما يجيش كل نهار إلا الاثنين", slots(*((d, None) for d in OTHERS[1:]))),
+        ("T2 ma yjich kol nhar ella nhar el thnin", slots(*((d, None) for d in OTHERS[1:]))),
+        # Before "sauf", the days said; after it, the slots taken out of them.
+        ("T2 absent lundi et mardi sauf le matin", slots((MON, 2), (MON, 3), (TUE, 2), (TUE, 3))),
+    ],
+)
+def test_except_takes_slots_out(
+    instance: Instance, sentence: str, expected: tuple[DaySlot, ...]
+) -> None:
+    assert changes(instance, sentence) == (TeacherUnavailable(teacher_id="T2", slots=expected),)
+
+
+def test_except_with_a_wish_is_avoided(instance: Instance) -> None:
+    assert changes(instance, "T2 préfère éviter tous les jours sauf le mercredi") == (
+        TeacherAvoid(
+            teacher_id="T2", slots=slots((MON, None), (TUE, None), (THU, None), (FRI, None))
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "T2 absent sauf",  # nothing after
+        "salle R1 fermée sauf lundi",
+        "absent toute la semaine sauf lundi",  # nobody
+        "T2 tous les jours sauf lundi",  # no intent
+        "T2 absent lundi sauf lundi",  # nothing left
+    ],
+)
+def test_except_otherwise_is_a_question(instance: Instance, sentence: str) -> None:
+    assert questions(instance, sentence) == [QuestionCode.NOT_UNDERSTOOD]
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "T2 absent lundi ou mardi",
+        "T2 ou Enseignant Gestion absent lundi",
+        "T2 غائب الاثنين او الثلاثاء",
+        "T2 ما يجيش الاثنين ولا الثلاثاء",
+        "T2 ma yjich el thnin walla ethleth",
+    ],
+)
+def test_a_choice_is_asked_never_guessed(instance: Instance, sentence: str) -> None:
+    # Only the admin knows which: a question from the rules, no model.
+    assert questions(instance, sentence) == [QuestionCode.NOT_UNDERSTOOD]
 
 
 def test_que_without_ne_is_no_only(instance: Instance) -> None:

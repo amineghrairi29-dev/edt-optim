@@ -137,7 +137,20 @@ DAYS: dict[Day, tuple[str, ...]] = {
     Day.SAT: ("samedi", "السبت", "سبت", "sebt", "essebt", "sabt", "ssebt"),
     Day.SUN: ("dimanche", "الاحد", "احد", "a7ad", "l7ad", "la7ad", "el7ad"),
 }
-EVERY_DAY = ("tous les jours", "chaque jour", "كل يوم", "كل الايام", "kol nhar")
+EVERY_DAY = (
+    "tous les jours",
+    "chaque jour",
+    "toute la semaine",
+    "semaine entiere",
+    "كل يوم",
+    "كل الايام",
+    "كل نهار",
+    "كل الاسبوع",
+    "الاسبوع كامل",
+    "طول الاسبوع",
+    "kol nhar",
+    "kol youm",
+)
 
 MORNING = (
     "matin",
@@ -470,11 +483,6 @@ HOUR_WORDS = ("h", "heure", "heures", "الساعه", "ساعه", "sa3a", "essa3
 
 # Words that change what the rules would read: the sentence goes to a model instead.
 DEFER = (
-    "sauf",
-    "excepte",
-    "hormis",
-    "a part",
-    "ou",
     "mais",
     "sinon",
     "semaine",
@@ -485,26 +493,36 @@ DEFER = (
     "prochaine",
     "dernier mois",
     "fois",
-    "ما عدا",
-    "باستثناء",
-    "الا",
-    "او",
     "لكن",
     "اما",
     "اسبوع",
     "الاسبوع",
     "غدوه",
     "غدا",
-    "ma 3ada",
-    "ella",
-    "walla",
-    "wala",
-    "ولا",
     "ama",
     "jeya",
     "jeyya",
     "ghodwa",
 )
+
+# "Except" ("absent toute la semaine sauf lundi"): the days before it, but those after.
+EXCEPT = (
+    "sauf",
+    "excepte",
+    "hormis",
+    "a part",
+    "a l exception de",
+    "ما عدا",
+    "ماعدا",
+    "باستثناء",
+    "الا",
+    "ma 3ada",
+    "ma3ada",
+    "ella",
+    "illa",
+)
+# A choice ("lundi ou mardi", "walla"): only the admin knows, the rules ask.
+CHOICE = ("ou", "ou bien", "او", "walla", "wala", "wella", "ولا", "والا")
 
 # A precise date: only the typical week is handled, the rules say so (nlp.rules.one_off).
 # Read before DEFER, which names some of these words too.

@@ -41,6 +41,8 @@ FROM = phrases(lexicon.FROM)
 TO = phrases(lexicon.TO)
 HOUR_WORDS = phrases(lexicon.HOUR_WORDS)
 DEFER = phrases(lexicon.DEFER)
+EXCEPT = phrases(lexicon.EXCEPT)
+CHOICE = phrases(lexicon.CHOICE)
 ONE_OFF = phrases(lexicon.ONE_OFF)
 NEXT = phrases(lexicon.NEXT)
 NEXT_FIRST = phrases(lexicon.NEXT_FIRST)
@@ -76,6 +78,8 @@ COMMON: frozenset[str] = frozenset(
             TO,
             HOUR_WORDS,
             DEFER,
+            EXCEPT,
+            CHOICE,
             ONE_OFF,
             NEXT,
             WEEKS,
