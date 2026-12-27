@@ -18,8 +18,8 @@ import ar from "../messages/ar.json";
 import fr from "../messages/fr.json";
 
 /**
- * Screenshots of phase C for the documentation, in French and Arabic, from the end-to-end
- * sample (mini-nested.json: pseudonyms only). Stable names; compressed by compress.py.
+ * Screenshots for the documentation, in French and Arabic, from the end-to-end sample
+ * (mini-nested.json) and, for the README, s.json: synthetic names only. Stable names; compressed by compress.py.
  *   c1-*: versions, publication, changes (desktop)
  *   c2-*: the public page of a group (phone), its holiday state, the public access panel
  *   c4-*: the charter panel, then the Océan preset with a synthetic logo (no text), on an
@@ -32,8 +32,10 @@ import fr from "../messages/fr.json";
  *   d2-*: phase D, item 2: a sentence read by the rules on the teachers page (Latin
  *         darija, every change still to decide) and on a scenario, the setting that
  *         allows an online model
+ *   readme-*: the head of the README: a fuller timetable (s.json, synthetic names), Zellige
  */
 const NESTED = resolve(__dirname, "../../data/samples/mini-nested.json");
+const SMALL = resolve(__dirname, "../../data/samples/s.json");
 const OUT = resolve(repository, "docs/screenshots");
 const COMPRESS = resolve(__dirname, "compress.py");
 const FILL_GROUPS = resolve(__dirname, "../e2e/helpers/fill-groups.py");
@@ -572,3 +574,20 @@ async function moveOneSession(page: Page) {
   await submit.click();
   await expect(edit).toBeHidden();
 }
+
+test("README screenshot", async ({ page, context, baseURL }) => {
+  await setLocale(context, "fr", baseURL!);
+  await page.goto("/");
+  await page.getByLabel("Nom de l'établissement").fill("Centre de démonstration");
+  await page.getByRole("button", { name: "Nouvel établissement" }).click();
+  await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
+  await page.getByLabel("Fichier Instance (.json)").setInputFiles(SMALL);
+  await expect(page.getByText(/Import terminé/)).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Emploi du temps" }).click();
+  await page.getByText("Rapide").click();
+  await page.getByRole("button", { name: "Générer" }).click();
+  await expect(page.getByText("0 conflit, vérifié")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-tile]").first()).toBeVisible();
+  await settle(page);
+  await shoot(page, "readme-timetable-fr");
+});
