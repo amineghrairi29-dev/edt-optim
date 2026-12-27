@@ -51,6 +51,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The whole history: tests/test_private_data.py reads the commit messages.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v6
         with:

@@ -60,6 +60,13 @@ GENERIC_ROOM = re.compile(r"^(amphi|salle|tp|bib|labo)( \d+)?$")
 
 ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 
+# The acronym of the institution studied in phase B, assembled here so that this file does
+# not hold it. Since the commit that gave everything neutral names (RENAMED), it is in no
+# tracked file, no path and no commit message. Only letters count as neighbours: the word
+# before "_extract" or "-q" is caught, a random hash in a lock file (letters around) is not.
+ACRONYM = re.compile(r"(?<![a-z])" + "".join(("i", "s", "g")) + r"(?![a-z])", re.IGNORECASE)
+RENAMED = "3c220b361c10374451d48bb74f557c10df2ab5d5"
+
 
 def _git(*args: str) -> str:
     return subprocess.run(
@@ -98,6 +105,21 @@ def test_no_private_file_is_tracked() -> None:
 
 def test_only_the_synthetic_pdf_is_tracked() -> None:
     assert {p for p in _tracked() if p.lower().endswith(".pdf")} <= ALLOWED_PDFS
+
+
+def test_no_acronym_of_the_institution_in_tracked_files_or_paths() -> None:
+    found = {p for p in _tracked() if ACRONYM.search(p) or ((t := _text(p)) and ACRONYM.search(t))}
+    assert found == set(), f"the acronym of the studied institution in: {sorted(found)}"
+
+
+def test_no_acronym_of_the_institution_in_commit_messages_since_the_rename() -> None:
+    _tracked()
+    here = ["git", "-C", str(REPO), "cat-file", "-e", f"{RENAMED}^{{commit}}"]
+    if subprocess.run(here, capture_output=True).returncode != 0:
+        pytest.skip("shallow checkout: the rename commit is not here")
+    log = _git("log", "--format=%h %B%x00", f"{RENAMED}^..HEAD").split("\0")
+    found = [m.split()[0] for m in log if m.strip() and ACRONYM.search(m)]
+    assert found == [], f"the acronym of the studied institution in commits: {found}"
 
 
 def test_arabic_script_only_in_known_files() -> None:
