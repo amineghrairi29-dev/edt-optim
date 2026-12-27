@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import redis
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -168,11 +169,17 @@ def test_instance_is_the_snapshot_taken_at_start(client: TestClient) -> None:
     assert "L6" in {lesson.id for lesson in instance.lessons}
 
 
+def _database_now(session: Session) -> datetime:
+    """The time the reaper compares with: the database's ``now()``, which stands still for
+    the whole test (one outer transaction), not this process's clock."""
+    return session.scalars(select(func.now())).one()
+
+
 def test_stuck_running_run_is_reaped(client: TestClient, session: Session) -> None:
     eid = imported(client)
     run = session.get_one(db.SolveRun, uuid.UUID(str(_start(client, eid, time_limit_s=10)["id"])))
     run.job_status = db.JobStatus.RUNNING
-    run.started_at = datetime.now(UTC) - timedelta(seconds=10 + 121)  # limit + margin passed
+    run.started_at = _database_now(session) - timedelta(seconds=10 + 121)  # limit + margin passed
     session.commit()
 
     detail = client.get(f"/establishments/{eid}/solves/{run.id}").json()
@@ -186,7 +193,7 @@ def test_running_run_within_its_limit_is_kept(client: TestClient, session: Sessi
     eid = imported(client)
     run = session.get_one(db.SolveRun, uuid.UUID(str(_start(client, eid, time_limit_s=10)["id"])))
     run.job_status = db.JobStatus.RUNNING
-    run.started_at = datetime.now(UTC) - timedelta(seconds=60)
+    run.started_at = _database_now(session) - timedelta(seconds=60)
     session.commit()
 
     assert client.get(f"/establishments/{eid}/solves/{run.id}").json()["job_status"] == "running"
