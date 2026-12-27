@@ -31,7 +31,7 @@ def transport(
     return httpx.MockTransport(record)
 
 
-def test_ollama_gets_the_schema_at_temperature_zero() -> None:
+def test_ollama_gets_the_schema_without_reasoning_and_with_limits() -> None:
     seen: list[httpx.Request] = []
     reply = httpx.Response(200, json={"message": {"role": "assistant", "content": ANSWER}})
     client = OllamaClient(
@@ -43,8 +43,27 @@ def test_ollama_gets_the_schema_at_temperature_zero() -> None:
     assert body["model"] == "qwen3:8b"
     assert body["stream"] is False
     assert body["format"] == output_schema()
-    assert body["options"] == {"temperature": 0}
+    assert body["think"] is False
+    assert body["options"] == {"temperature": 0, "num_predict": 1024}
     assert not client.online
+
+
+def test_ollama_waits_a_bounded_time() -> None:
+    seen: list[httpx.Request] = []
+    reply = httpx.Response(200, json={"message": {"content": ANSWER}})
+    OllamaClient(timeout=45, transport=transport(lambda r: reply, seen)).complete(MESSAGES, {})
+    assert seen[0].extensions["timeout"] == {"connect": 45, "read": 45, "write": 45, "pool": 45}
+
+
+def test_an_answer_cut_by_the_token_limit_is_refused() -> None:
+    # What a thinking model does when its reasoning eats the budget: no answer, "length".
+    reply = httpx.Response(
+        200, json={"message": {"content": ""}, "done_reason": "length", "eval_count": 1024}
+    )
+    client = OllamaClient(transport=transport(lambda r: reply, []))
+    with pytest.raises(ProviderError) as error:
+        client.complete(MESSAGES, {})
+    assert (error.value.provider, error.value.code) == ("ollama", "bad_response")
 
 
 def test_groq_gets_the_key_and_a_json_schema() -> None:

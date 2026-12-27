@@ -68,6 +68,8 @@ class OllamaClient:
     url: str = OLLAMA_URL
     model: str = OLLAMA_MODEL
     timeout: float = 120.0  # a small model on a CPU
+    # The answer is a short JSON: a few changes. Far past it, the model is looping.
+    max_tokens: int = 1024
     transport: httpx.BaseTransport | None = None  # tests
 
     @property
@@ -84,7 +86,10 @@ class OllamaClient:
             "messages": list(messages),
             "stream": False,
             "format": dict(schema),
-            "options": {"temperature": 0},
+            # Reasoning models (qwen3, qwen3.5) think by default: hundreds of tokens before
+            # the answer, which then does not come within the limit. The schema is enough.
+            "think": False,
+            "options": {"temperature": 0, "num_predict": self.max_tokens},
         }
         data = _post(
             "ollama",
@@ -94,9 +99,12 @@ class OllamaClient:
             transport=self.transport,
         )
         try:
-            return str(data["message"]["content"])
+            content = str(data["message"]["content"])
         except (KeyError, TypeError) as exc:
             raise ProviderError("ollama", "bad_response", "no message") from exc
+        if data.get("done_reason") == "length":
+            raise ProviderError("ollama", "bad_response", f"cut at {self.max_tokens} tokens")
+        return content
 
 
 @dataclass(frozen=True)
